@@ -122,8 +122,10 @@ export class IpcClient {
 
     ipcLog.debug(`Sending command ${requestId}`);
 
-    // Step 1: Write .py script file with fsync
-    await atomicWrite(scriptPath, scriptContent);
+    // Step 1: Write .py script file with fsync. LF only: the watcher reads
+    // the file in binary mode (utf-8 decode), and IronPython's exec()
+    // rejects '\r' (templates are CRLF on a Windows checkout).
+    await atomicWrite(scriptPath, scriptContent.replace(/\r\n?/g, '\n'));
 
     // Step 2: Write .command.json (triggers watcher)
     const command: IpcCommand = {

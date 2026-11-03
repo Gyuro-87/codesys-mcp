@@ -14,6 +14,7 @@ import { HeadlessExecutor } from './headless';
 import { ScriptManager } from './script-manager';
 import { ExecutorProxy } from './executor-proxy';
 import { parseResultJson } from './result-parser';
+import { parseCompileOutput, formatCompileSummary } from './compile-messages';
 import { serverLog, setLogLevel } from './logger';
 
 let SERVER_VERSION = '0.0.0';
@@ -23,6 +24,10 @@ try {
 } catch {
   // package.json not found at runtime; fall through with the placeholder.
 }
+
+/** compile_project: re-read compile messages until stable (precompile is asynchronous). */
+const COMPILE_SETTLE_INTERVAL_MS = 1000;
+const COMPILE_SETTLE_MAX_READS = 8;
 
 /** Resolve a file path to an absolute normalized path */
 function resolvePath(filePath: string, workspaceDir: string): string {
@@ -521,63 +526,58 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     async (args: { projectFilePath: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
-        'compile_project', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open']
+        'compile_project', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open', '_message_store']
       );
       const result = await executor.executeScript(script, 120_000); // 120s timeout for compile
 
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-
-      // Parse structured compile messages if present
-      let compileMessages: Array<{ severity: string; text: string; object?: string; line?: number }> = [];
-      const msgStartMarker = '### COMPILE_MESSAGES_START ###';
-      const msgEndMarker = '### COMPILE_MESSAGES_END ###';
-      const msgStartIdx = result.output.indexOf(msgStartMarker);
-      const msgEndIdx = result.output.indexOf(msgEndMarker);
-      if (msgStartIdx !== -1 && msgEndIdx !== -1 && msgStartIdx < msgEndIdx) {
-        try {
-          const jsonStr = result.output.substring(msgStartIdx + msgStartMarker.length, msgEndIdx).trim();
-          compileMessages = JSON.parse(jsonStr);
-        } catch {
-          // JSON parse failed, ignore
-        }
-      }
-
-      // Build response message
-      let message: string;
-      let isError = !success;
-
       if (!success) {
-        message = `Failed initiating compilation for ${args.projectFilePath}. Output:\n${result.output}`;
-      } else if (compileMessages.length > 0) {
-        const errors = compileMessages.filter((m) => m.severity === 'error');
-        const warnings = compileMessages.filter((m) => m.severity === 'warning');
-        const formatMsg = (m: { severity: string; text: string; object?: string; line?: number }) => {
-          const loc = m.object ? (m.line != null ? ` [${m.object}:${m.line}]` : ` [${m.object}]`) : '';
-          return `${m.severity.toUpperCase()}: ${m.text}${loc}`;
+        return {
+          content: [{ type: 'text' as const, text: `Failed initiating compilation for ${args.projectFilePath}. Output:\n${result.output}` }],
+          isError: true,
         };
-
-        message = `Compilation complete for ${args.projectFilePath}.\n`;
-        message += `${errors.length} error(s), ${warnings.length} warning(s).\n`;
-        if (errors.length > 0) {
-          message += '\nErrors:\n' + errors.map(formatMsg).join('\n');
-          isError = true;
-        }
-        if (warnings.length > 0) {
-          message += '\nWarnings:\n' + warnings.map(formatMsg).join('\n');
-        }
-      } else {
-        // No structured messages available — fall back to old behavior
-        message = `Compilation initiated for ${args.projectFilePath}.`;
-        const hasCompileErrors =
-          result.output.includes('Compile complete --') &&
-          !/ 0 error\(s\),/.test(result.output);
-        if (hasCompileErrors) {
-          message += ' WARNING: Build command reported errors. Use get_compile_messages for details.';
-          isError = true;
-        }
       }
 
-      return { content: [{ type: 'text' as const, text: message }], isError };
+      // Syntax errors are posted by the background precompiler (Precompile
+      // category) only while the IDE is idle, i.e. after the compile script
+      // has returned. Re-read the message store in separate IPC calls until
+      // two consecutive reads agree.
+      const readScript = scriptManager.prepareScriptWithHelpers(
+        'get_compile_messages', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open', '_message_store']
+      );
+      const signature = (s: ReturnType<typeof parseCompileOutput>) =>
+        `${s.errors.length}/${s.warnings.length}/${s.messages.length}`;
+      // Only re-reads are compared with each other (never with the compile
+      // output itself), so at least two idle gaps always pass.
+      let summary = parseCompileOutput(result.output);
+      let prevSig: string | null = null;
+      let settled = false;
+      let waitedMs = 0;
+      for (let i = 0; i < COMPILE_SETTLE_MAX_READS; i++) {
+        await new Promise((r) => setTimeout(r, COMPILE_SETTLE_INTERVAL_MS));
+        waitedMs += COMPILE_SETTLE_INTERVAL_MS;
+        const reread = await executor.executeScript(readScript);
+        if (!(reread.success && reread.output.includes('SCRIPT_SUCCESS'))) break;
+        const next = parseCompileOutput(reread.output);
+        if (!next.parsed) break;
+        summary = next;
+        const sig = signature(next);
+        if (sig === prevSig) {
+          settled = true;
+          break;
+        }
+        prevSig = sig;
+      }
+      if (summary.meta) {
+        summary.meta.settled = settled;
+        summary.meta.settle_ms = waitedMs;
+      }
+
+      const { text, isError } = formatCompileSummary(
+        summary,
+        `Compilation complete for ${args.projectFilePath}.`
+      );
+      return { content: [{ type: 'text' as const, text }], isError };
     }
   );
 
@@ -590,7 +590,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     async (args: { projectFilePath: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
-        'get_compile_messages', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open']
+        'get_compile_messages', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open', '_message_store']
       );
       const result = await executor.executeScript(script);
 
@@ -599,51 +599,11 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         return formatToolResponse(result, '');
       }
 
-      // Parse structured messages
-      let compileMessages: Array<{ severity: string; text: string; object?: string; line?: number }> = [];
-      const msgStartMarker = '### COMPILE_MESSAGES_START ###';
-      const msgEndMarker = '### COMPILE_MESSAGES_END ###';
-      const msgStartIdx = result.output.indexOf(msgStartMarker);
-      const msgEndIdx = result.output.indexOf(msgEndMarker);
-      if (msgStartIdx !== -1 && msgEndIdx !== -1 && msgStartIdx < msgEndIdx) {
-        try {
-          const jsonStr = result.output.substring(msgStartIdx + msgStartMarker.length, msgEndIdx).trim();
-          compileMessages = JSON.parse(jsonStr);
-        } catch {
-          // JSON parse failed
-        }
-      }
-
-      if (compileMessages.length === 0) {
-        return {
-          content: [{ type: 'text' as const, text: `No compile messages found. The message API may not be available in this CODESYS version.` }],
-          isError: false,
-        };
-      }
-
-      const errors = compileMessages.filter((m) => m.severity === 'error');
-      const warnings = compileMessages.filter((m) => m.severity === 'warning');
-      const formatMsg = (m: { severity: string; text: string; object?: string; line?: number }) => {
-        const loc = m.object ? (m.line != null ? ` [${m.object}:${m.line}]` : ` [${m.object}]`) : '';
-        return `${m.severity.toUpperCase()}: ${m.text}${loc}`;
-      };
-
-      let message = `${errors.length} error(s), ${warnings.length} warning(s), ${compileMessages.length} total message(s).\n`;
-      if (errors.length > 0) {
-        message += '\nErrors:\n' + errors.map(formatMsg).join('\n');
-      }
-      if (warnings.length > 0) {
-        message += '\nWarnings:\n' + warnings.map(formatMsg).join('\n');
-      }
-      const others = compileMessages.filter((m) => m.severity !== 'error' && m.severity !== 'warning');
-      if (others.length > 0) {
-        message += '\nOther:\n' + others.map(formatMsg).join('\n');
-      }
-
-      return {
-        content: [{ type: 'text' as const, text: message }],
-        isError: errors.length > 0,
-      };
+      const { text, isError } = formatCompileSummary(
+        parseCompileOutput(result.output),
+        `Messages from the last build of ${args.projectFilePath}:`
+      );
+      return { content: [{ type: 'text' as const, text }], isError };
     }
   );
 

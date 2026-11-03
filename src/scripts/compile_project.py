@@ -11,22 +11,9 @@ except ImportError:
     except Exception:
         StringIO = None
 
-# Build / code-check message category GUIDs (CODESYS V3 internal).
-# These are the categories that contain the actual compile-time errors /
-# warnings, discovered via system.get_message_categories().
-#
-# - 'Build'                  : 97F48D64-A2A3-4856-B640-75C046E37EA9
-# - 'Additional code checks' : 220493A1-F49B-4416-9A3F-A545DB707CBE
-# - 'Precompile'             : 217BC73E-759B-4A3C-BFA1-991C938A6541
-#
-# These are kept only as a fallback when system.get_message_categories()
-# enumeration fails. The script now scans every category the runtime
-# exposes (see "Discover all message categories dynamically" below).
-COMPILE_CATEGORY_GUIDS = [
-    '97F48D64-A2A3-4856-B640-75C046E37EA9',  # Build
-    '220493A1-F49B-4416-9A3F-A545DB707CBE',  # Additional code checks
-    '217BC73E-759B-4A3C-BFA1-991C938A6541',  # Precompile
-]
+# Message categories and collection live in the _message_store helper
+# (compile_message_categories / clear_message_categories /
+# collect_compile_messages / emit_compile_messages).
 
 # --- Stable post-mortem debug file ---
 # Mirror every print() this script emits to a file at a deterministic
@@ -81,7 +68,6 @@ try:
     primary_project = ensure_project_open(PROJECT_FILE_PATH)
     project_name = os.path.basename(PROJECT_FILE_PATH)
 
-    # --- Locate the application to compile ---
     # --- Locate target: application (standard project) OR pool root (library) ---
     #
     # Standard `.project` files have an Application node under which Build
@@ -151,77 +137,12 @@ try:
     except Exception as save_err:
         print("WARN: Pre-build save failed (continuing): %s" % save_err)
 
-    # --- Discover all message categories dynamically ---
-    #
-    # Hardcoded GUIDs (Build / Additional code checks / Precompile) cover the
-    # common cases but on bigger projects compile errors land in OTHER
-    # categories too (e.g. Library Manager, POU-specific, project-tree).
-    # Enumerate every category exposed by the runtime; fall back to the
-    # hardcoded triple if enumeration fails. Each entry is (Guid, name_str).
-    # NOTE: Guid is the .NET type exposed as script_engine.Guid, not a Python
-    # builtin -- using bare Guid("{...}") raises NameError silently.
-    all_categories = []
-    enum_used = "unknown"
-    try:
-        cats = script_engine.system.get_message_categories() if hasattr(
-            script_engine.system, 'get_message_categories'
-        ) else None
-        if cats is not None:
-            enum_used = "dynamic"
-            for cat in cats:
-                cat_guid = None
-                cat_name = None
-                try:
-                    if hasattr(cat, 'guid'):
-                        cat_guid = cat.guid
-                        cat_name = getattr(cat, 'description', None) or getattr(cat, 'name', None)
-                    elif isinstance(cat, (tuple, list)) and len(cat) > 0:
-                        cat_guid = cat[0]
-                        if len(cat) > 1:
-                            cat_name = cat[1]
-                    else:
-                        # Probably a bare Guid
-                        cat_guid = cat
-                except Exception:
-                    pass
-                if cat_guid is None:
-                    continue
-                if cat_name is None:
-                    try:
-                        cat_name = script_engine.system.get_message_category_description(cat_guid)
-                    except Exception:
-                        cat_name = str(cat_guid)
-                all_categories.append((cat_guid, cat_name))
-    except Exception as cat_enum_err:
-        print("WARN: get_message_categories() enumeration failed: %s" % cat_enum_err)
-
-    if not all_categories:
-        print("DEBUG: Dynamic enumeration empty -- falling back to hardcoded compile categories.")
-        enum_used = "fallback"
-        for guid_str in COMPILE_CATEGORY_GUIDS:
-            try:
-                cat_guid = script_engine.Guid('{%s}' % guid_str)
-                try:
-                    cat_name = script_engine.system.get_message_category_description(cat_guid)
-                except Exception:
-                    cat_name = guid_str
-                all_categories.append((cat_guid, cat_name))
-            except Exception as fallback_err:
-                print("WARN: hardcoded fallback for %s failed: %s" % (guid_str, fallback_err))
-
-    print("DEBUG: %d message categories will be scanned (source: %s)"
-          % (len(all_categories), enum_used))
-    for idx, (cg, cn) in enumerate(all_categories):
-        print("DEBUG:   [%d] %s   (guid=%s)" % (idx, cn, cg))
-
-    # --- Clear cached messages in every discovered category ---
-    # Without this, get_message_objects() returns stale entries from prior
-    # builds and severity counts are wrong.
-    for cat_guid, cat_name in all_categories:
-        try:
-            script_engine.system.clear_messages(cat_guid)
-        except Exception as clr_err:
-            print("WARN: clear_messages('%s') failed: %s" % (cat_name, clr_err))
+    # --- Clear stale messages ---
+    # Without this, get_message_objects() returns entries from prior builds
+    # and the counts are wrong. Active categories + known compile categories.
+    pre_categories = compile_message_categories(script_engine)
+    print("DEBUG: clearing %d message categories before build" % len(pre_categories))
+    clear_message_categories(script_engine, pre_categories)
 
     # --- Trigger build ---
     # Dispatch based on project kind:
@@ -318,148 +239,22 @@ try:
             "Target '%s' (kind=%s) supports no known compile entry point." % (app_name, project_kind)
         )
 
-    # --- Collect messages from every compile category ---
-    #
-    # No severity_filter_mask passed to get_message_objects(): the bitwise OR
-    # of Severity enum members is fragile across CODESYS versions (Severity is
-    # sometimes a plain Enum, not [Flags]) and produces silent under-counts
-    # where Warning messages come through but Error messages do not. On
-    # AB 2.9 / CODESYS V3.5 SP19 this reproduces deterministically: a project
-    # with 2 errors + 1 warning returns 1 entry (the warning), 0 errors.
-    # Fetch everything and filter Python-side via the decoded severity string
-    # -- robust across runtime versions.
-    messages = []
-    severity_labels = {}
-    try:
-        Severity = script_engine.Severity
-        severity_labels = {
-            Severity.FatalError: 'fatal',
-            Severity.Error: 'error',
-            Severity.Warning: 'warning',
-            Severity.Information: 'info',
-            Severity.Text: 'text',
-        }
-    except Exception as se_err:
-        print("WARN: Could not set up severity labels: %s" % se_err)
-
-    def _sev_to_string(sev):
-        try:
-            return severity_labels.get(sev, str(sev).lower())
-        except Exception:
-            return 'unknown'
-
-    # Severities worth reporting. Info/text are noise (Build started, etc.).
-    KEEP_SEVS = ('fatal', 'error', 'warning')
-
-    # Helper to extract message fields uniformly.
-    def _build_entry(msg, cat_name_override=None, sev_str_override=None):
-        sev_str = sev_str_override or _sev_to_string(getattr(msg, 'severity', None))
-        entry = {
-            'category': cat_name_override or 'unknown',
-            'severity': sev_str,
-            'text': getattr(msg, 'text', getattr(msg, 'message', str(msg))),
-        }
-        if hasattr(msg, 'prefix') and hasattr(msg, 'number'):
-            try:
-                entry['code'] = "%s%s" % (msg.prefix, msg.number)
-            except Exception:
-                pass
-        if hasattr(msg, 'object_name'):
-            entry['object'] = msg.object_name
-        elif hasattr(msg, 'source'):
-            entry['object'] = str(msg.source)
-        if hasattr(msg, 'line_number'):
-            entry['line'] = msg.line_number
-        elif hasattr(msg, 'position'):
-            entry['line'] = msg.position
-        return entry
-
-    # Iterate the dynamic category list. Print a per-category severity
-    # histogram unconditionally for diagnostic purposes (even when empty)
-    # so the watcher.log captures the full state.
-    seen_keys = set()
-    for cat_guid, cat_name in all_categories:
-        try:
-            cat_msgs = script_engine.system.get_message_objects(cat_guid)
-            if cat_msgs is None:
-                print("DEBUG: category '%s': get_message_objects returned None" % cat_name)
-                continue
-            counts = {}
-            collected_in_cat = 0
-            for msg in cat_msgs:
-                sev_raw = getattr(msg, 'severity', None)
-                sev_str = _sev_to_string(sev_raw)
-                counts[sev_str] = counts.get(sev_str, 0) + 1
-                if sev_str not in KEEP_SEVS:
-                    continue
-                collected_in_cat += 1
-                entry = _build_entry(msg, cat_name_override=cat_name)
-                key = (entry.get('category'), entry.get('text'), entry.get('object'), entry.get('line'))
-                if key in seen_keys:
-                    continue
-                seen_keys.add(key)
-                messages.append(entry)
-            print("DEBUG: category '%s' (%d msgs total, %d kept): %s"
-                  % (cat_name, sum(counts.values()), collected_in_cat, counts))
-        except Exception as cat_err:
-            print("WARN: failed to collect messages for category '%s': %s"
-                  % (cat_name, cat_err))
-
-    # Defensive: ALSO query without a category filter. This catches messages
-    # emitted into categories that get_message_categories() did not return
-    # (newly-created categories, or categories owned by plugins not loaded
-    # at enumeration time).
-    try:
-        if hasattr(script_engine.system, 'get_message_objects'):
-            global_msgs = script_engine.system.get_message_objects()
-            if global_msgs is not None:
-                global_counts = {}
-                added_from_global = 0
-                for msg in global_msgs:
-                    sev_raw = getattr(msg, 'severity', None)
-                    sev_str = _sev_to_string(sev_raw)
-                    global_counts[sev_str] = global_counts.get(sev_str, 0) + 1
-                    if sev_str not in KEEP_SEVS:
-                        continue
-                    entry = _build_entry(msg, cat_name_override='(global)')
-                    key = (None, entry.get('text'), entry.get('object'), entry.get('line'))
-                    # Don't double-count messages already captured per-category.
-                    # Match on (text, object, line) ignoring category.
-                    alt_key_cat = lambda kc: (kc, entry.get('text'), entry.get('object'), entry.get('line'))
-                    if any(alt_key_cat(c) in seen_keys for c in (entry.get('category'), 'unknown')):
-                        # already covered (matched on (cat, text, obj, line)); leave it
-                        # but the seen_keys is per-cat so global one with category=(global)
-                        # might still slip in. Use a separate global de-dup:
-                        pass
-                    if key in seen_keys:
-                        continue
-                    seen_keys.add(key)
-                    messages.append(entry)
-                    added_from_global += 1
-                print("DEBUG: GLOBAL get_message_objects() (no category filter): %d msgs total, %d added from global path: %s"
-                      % (sum(global_counts.values()), added_from_global, global_counts))
-    except Exception as global_err:
-        print("WARN: global get_message_objects() failed: %s" % global_err)
-
-    # --- Serialize as JSON between markers for the Node.js side to parse ---
-    for entry in messages:
-        for k in ('text', 'object', 'severity', 'category', 'code'):
-            if k in entry:
-                entry[k] = _to_unicode(entry[k])
-
-    messages_json = json.dumps(messages, ensure_ascii=False, default=_json_default)
-    if isinstance(messages_json, unicode):
-        messages_json_bytes = messages_json.encode('utf-8')
-    else:
-        messages_json_bytes = messages_json
-    sys.stdout.write("### COMPILE_MESSAGES_START ###\n")
-    sys.stdout.write(messages_json_bytes)
-    sys.stdout.write("\n### COMPILE_MESSAGES_END ###\n")
-    sys.stdout.flush()
+    # --- Collect messages ---
+    # Re-enumerate AFTER the build: categories that received their first
+    # message during this build are only "active" now.
+    post_categories = compile_message_categories(script_engine)
+    print("DEBUG: %d message categories will be scanned" % len(post_categories))
+    # NOTE: syntax errors come from the background precompiler (Precompile
+    # category) and only appear once this script has returned and the IDE
+    # is idle - system.delay() inside the script does not let it run. The
+    # server therefore re-reads via get_compile_messages until stable.
+    messages, meta = collect_compile_messages(script_engine, post_categories)
+    emit_compile_messages(messages, meta)
 
     print("Compile Initiated For Application: %s" % app_name)
     print("In Project: %s" % project_name)
     print("Message Count: %d" % len(messages))
+    print("Build category read: %s" % meta.get(u'build_category_read'))
     print("SCRIPT_SUCCESS: Application compilation initiated.")
     print("DEBUG: post-mortem debug trace at %s" % _COMPILE_DEBUG_PATH)
     _flush_debug_to_file()

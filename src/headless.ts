@@ -45,8 +45,10 @@ export class HeadlessExecutor implements ScriptExecutor {
 
     try {
       // Write script to temp file
+      // utf-8 + coding header: 'latin1' truncated every char above U+00FF
+      // (e.g. Hungarian o/u with double acute became 'Q'/'q').
       const normalized = scriptContent.replace(/\r\n/g, '\n');
-      fs.writeFileSync(tempFilePath, normalized, 'latin1');
+      fs.writeFileSync(tempFilePath, `# -*- coding: utf-8 -*-\n${normalized}`, 'utf-8');
       headlessLog.debug(`Temp script written: ${tempFilePath}`);
 
       // Build command

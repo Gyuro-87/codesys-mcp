@@ -18,7 +18,7 @@ IPC_BASE_DIR = "{IPC_BASE_DIR}"
 COMMANDS_DIR = os.path.join(IPC_BASE_DIR, "commands")
 RESULTS_DIR = os.path.join(IPC_BASE_DIR, "results")
 POLL_INTERVAL = 50  # milliseconds
-WATCHER_VERSION = "0.3.0"
+WATCHER_VERSION = "0.3.1"
 
 # --- Error capture file (written before anything else can fail) ---
 _ERROR_FILE = os.path.join(IPC_BASE_DIR, "watcher_error.txt")
@@ -107,14 +107,57 @@ try:
         except:
             pass
 
+    # --- Text encoding helpers ---
+    # IronPython 2.7: str IS unicode, and "bytes" produced by
+    # u.encode('utf-8') are just a str whose chars are all <= 0xFF. Scripts
+    # emit their structured payloads that way (emit_result & co.), while
+    # plain print() of a real unicode value yields chars > 0xFF. The result
+    # file must carry real text, so every captured chunk is normalised:
+    # a chunk that is entirely byte-range and decodes as utf-8 is decoded,
+    # anything else is kept as-is.
+    import re as _re
+    _NON_BYTE_RE = _re.compile(u'[^\x00-\xff]')
+    _NON_ASCII_RE = _re.compile(u'[^\x00-\x7f]')
+
+    def _normalize_chunk(s):
+        try:
+            if not isinstance(s, unicode):
+                s = str(s)
+            if _NON_ASCII_RE.search(s) is None or _NON_BYTE_RE.search(s) is not None:
+                return s
+            return s.encode('latin-1').decode('utf-8')
+        except Exception:
+            return s
+
+    def _read_script_source(script_path):
+        # Node writes the script as utf-8. Text-mode open() would map each
+        # byte to one char, turning "\xc5\x91" (o with double acute) into
+        # two garbage chars inside every string literal. Read raw bytes and
+        # decode explicitly; cp1252 only as a fallback for foreign files.
+        with open(script_path, "rb") as f:
+            raw = f.read()
+        if raw[:3] == '\xef\xbb\xbf':
+            raw = raw[3:]
+        try:
+            text = raw.decode('utf-8')
+        except UnicodeDecodeError:
+            text = raw.decode('cp1252')
+        # Text-mode open() used to translate CRLF; exec() rejects '\r'.
+        return text.replace(u'\r\n', u'\n').replace(u'\r', u'\n')
+
+    def _dumps(obj):
+        # ensure_ascii=True hits IronPython's defective decode path (see
+        # _text_utils.py); atomic_write encodes the unicode result as utf-8.
+        return json.dumps(obj, ensure_ascii=False)
+
     # --- Output Capture ---
     class OutputCapture:
         def __init__(self):
             self._buffer = []
         def write(self, s):
-            self._buffer.append(str(s))
+            self._buffer.append(_normalize_chunk(s))
         def writelines(self, lines):
-            self._buffer.extend([str(l) for l in lines])
+            self._buffer.extend([_normalize_chunk(l) for l in lines])
         def flush(self):
             pass
         def getvalue(self):
@@ -146,11 +189,10 @@ try:
             script_path = command_data.get("scriptPath", "")
             if not os.path.exists(script_path):
                 raise IOError("Script file not found: %s" % script_path)
-            with open(script_path, "r") as f:
-                script_code = f.read()
+            script_code = _read_script_source(script_path)
         except Exception as read_err:
             _log("Error reading command: %s" % read_err)
-            atomic_write(result_path, json.dumps({
+            atomic_write(result_path, _dumps({
                 "requestId": request_id,
                 "success": False,
                 "output": "",
@@ -244,11 +286,11 @@ try:
 
         # Write result (file I/O - safe from bg thread)
         if shared_result[0]:
-            atomic_write(result_path, json.dumps(shared_result[0]))
+            atomic_write(result_path, _dumps(shared_result[0]))
             _log("Result written: success=%s" % shared_result[0].get("success"))
         else:
             _log("ERROR: No result after timeout")
-            atomic_write(result_path, json.dumps({
+            atomic_write(result_path, _dumps({
                 "requestId": request_id,
                 "success": False,
                 "output": "",
