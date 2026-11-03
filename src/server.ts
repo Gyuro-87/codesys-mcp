@@ -16,6 +16,10 @@ import { ExecutorProxy } from './executor-proxy';
 import { parseResultJson } from './result-parser';
 import { parseCompileOutput, formatCompileSummary } from './compile-messages';
 import { serverLog, setLogLevel } from './logger';
+import {
+  TextListRowInput, TextListSummary, TextListContent, SetTextListResult,
+  encodeTextListPayload, formatTextListIndex, formatTextList, formatSetTextListResult,
+} from './textlists';
 
 let SERVER_VERSION = '0.0.0';
 try {
@@ -694,6 +698,123 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         result,
         `Folder '${args.folderName}' created in '${sanParentPath}' of ${args.projectFilePath}. Project saved.`
       );
+    }
+  );
+
+  // ─── Text List Tools ─────────────────────────────────────────────────
+
+  const TEXTLIST_HELPERS_RO = ['_text_utils', 'require_project_open', 'find_object_by_path', '_textlist_utils'];
+  const TEXTLIST_HELPERS_RW = ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_textlist_utils'];
+
+  s.tool(
+    'list_textlists',
+    'Lists the text lists in the open project (path, languages, row count). Read-only.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the currently-open project)."),
+      parentPath: z.string().optional().describe("Optional subtree to search (e.g. 'Application'). Default: whole project."),
+    },
+    async (args: { projectFilePath: string; parentPath?: string }) => {
+      const script = scriptManager.prepareScriptWithHelpers(
+        'list_textlists',
+        {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          PARENT_PATH: args.parentPath ? sanitizePouPath(args.parentPath) : '',
+        },
+        TEXTLIST_HELPERS_RO
+      );
+      const result = await executor.executeScript(script);
+      const success = result.success && result.output.includes('SCRIPT_SUCCESS');
+      if (!success) return formatToolResponse(result, '');
+      const parsed = parseResultJson<{ textlists: TextListSummary[] }>(result.output);
+      if (!parsed.ok) {
+        return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
+      }
+      return { content: [{ type: 'text' as const, text: formatTextListIndex(parsed.data.textlists) }], isError: false };
+    }
+  );
+
+  s.tool(
+    'get_textlist',
+    'Reads a text list: languages and rows (id, default text, translations per language) as JSON. Read-only.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the currently-open project)."),
+      path: z.string().min(1).describe("Text list path, e.g. 'Application/TL_DiagItem'."),
+    },
+    async (args: { projectFilePath: string; path: string }) => {
+      const script = scriptManager.prepareScriptWithHelpers(
+        'get_textlist',
+        {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          TEXTLIST_PATH: sanitizePouPath(args.path),
+        },
+        TEXTLIST_HELPERS_RO
+      );
+      const result = await executor.executeScript(script);
+      const success = result.success && result.output.includes('SCRIPT_SUCCESS');
+      if (!success) return formatToolResponse(result, '');
+      const parsed = parseResultJson<TextListContent>(result.output);
+      if (!parsed.ok) {
+        return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
+      }
+      return { content: [{ type: 'text' as const, text: formatTextList(parsed.data) }], isError: false };
+    }
+  );
+
+  s.tool(
+    'set_textlist',
+    'Creates or updates a text list (rows, languages). merge adds missing rows; replace sets exact content. Saves project.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      path: z.string().min(1).describe("Text list path; parent must be the application or project root, e.g. 'Application/TL_DiagItem'. Created if missing."),
+      rows: z.array(z.object({
+        id: z.string().min(1).describe("Row ID (for enum text lists: the numeric value as string)."),
+        text: z.string().describe("Default text."),
+        translations: z.record(z.string()).optional().describe("Translations keyed by language column name."),
+      })).describe("Rows to apply."),
+      languages: z.array(z.string().min(1)).optional().describe("Language columns to ensure. In replace mode, other columns are removed."),
+      languageTemplate: z.string().optional().describe("Copy language columns from this text list path (merged with 'languages')."),
+      mode: z.enum(['merge', 'replace']).optional().describe("merge (default): add missing rows, existing ones only change with overwriteTexts. replace: exact content, rows not listed are removed."),
+      overwriteTexts: z.boolean().optional().describe("merge mode: overwrite differing texts/translations (default false = report as conflict)."),
+      fillMissingTranslations: z.boolean().optional().describe("Fill empty translations with the default text (default false)."),
+      dryRun: z.boolean().optional().describe("Report the planned changes without modifying or saving (default false)."),
+    },
+    async (args: {
+      projectFilePath: string;
+      path: string;
+      rows: TextListRowInput[];
+      languages?: string[];
+      languageTemplate?: string;
+      mode?: 'merge' | 'replace';
+      overwriteTexts?: boolean;
+      fillMissingTranslations?: boolean;
+      dryRun?: boolean;
+    }) => {
+      const payload = encodeTextListPayload({
+        rows: args.rows,
+        languages: args.languages,
+        languageTemplate: args.languageTemplate ? sanitizePouPath(args.languageTemplate) : undefined,
+        mode: args.mode ?? 'merge',
+        overwriteTexts: args.overwriteTexts ?? false,
+        fillMissingTranslations: args.fillMissingTranslations ?? false,
+        dryRun: args.dryRun ?? false,
+      });
+      const script = scriptManager.prepareScriptWithHelpers(
+        'set_textlist',
+        {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          TEXTLIST_PATH: sanitizePouPath(args.path),
+          PAYLOAD_B64: payload,
+        },
+        TEXTLIST_HELPERS_RW
+      );
+      const result = await executor.executeScript(script, 120_000);
+      const success = result.success && result.output.includes('SCRIPT_SUCCESS');
+      if (!success) return formatToolResponse(result, '');
+      const parsed = parseResultJson<SetTextListResult>(result.output);
+      if (!parsed.ok) {
+        return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
+      }
+      return { content: [{ type: 'text' as const, text: formatSetTextListResult(parsed.data) }], isError: false };
     }
   );
 

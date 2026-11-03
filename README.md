@@ -3,8 +3,9 @@
 > Maintained for CODESYS V3.5 SP20 Patch 5. Highlights, see [CHANGELOG](CHANGELOG.md):
 > - UTF-8 script transport: non-ASCII tool parameters (e.g. Hungarian comments in `set_pou_code`) reach CODESYS intact; previously they arrived as mojibake.
 > - Reliable compile results: the Build category is always read, syntax errors from the background precompiler (Precompile category) are reported, messages are not de-duplicated, and unreliable or truncated results are flagged.
+> - Text list tools: `list_textlists`, `get_textlist`, `set_textlist`.
 
-MCP server that exposes the CODESYS V3.5 IDE scripting API as 41 tools and 3 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
+MCP server that exposes the CODESYS V3.5 IDE scripting API as 44 tools and 3 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
 
@@ -103,6 +104,16 @@ Environment variables:
 | `search_code` | Regex or literal substring search across every textual POU/Method/Property/DUT/GVL body |
 | `find_references` | Word-boundary search for a symbol; wraps `search_code` |
 | `rename_symbol` | Textual rename across all POU bodies. Two-phase plan + apply; `dryRun=true` by default |
+
+### Text lists
+
+| Tool | Description |
+|---|---|
+| `list_textlists` | List text lists (path, languages, row count) in the project or under `parentPath`. The global text list is flagged read-only |
+| `get_textlist` | Read languages and rows (`id`, default text, translations per language) as JSON |
+| `set_textlist` | Create or update a text list under the application or project root. `mode`: `merge` (default; existing rows change only with `overwriteTexts`, otherwise reported as conflicts) or `replace` (exact rows; unlisted rows and, if `languages` is given, unlisted language columns are removed). `languageTemplate` copies the columns of another list, `fillMissingTranslations` fills empty translations with the default text, `dryRun` reports without changing. Saves the project |
+
+Delete a text list with `delete_object`. CODESYS keeps a hidden bookkeeping row (`0000-0000-{...}-Version`) in each text list; these tools never show, count or remove it. The global text list (visualization texts) is read-only here.
 
 ### Online / runtime
 
