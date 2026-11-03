@@ -2,6 +2,7 @@
   "name": "codesys-mcp-hc",
   "version": "0.6.3",
   "description": "MCP server for CODESYS with persistent UI instance and file-based IPC",
+  "private": true,
   "main": "dist/server.js",
   "bin": {
     "codesys-mcp-hc": "dist/bin.js"
@@ -27,11 +28,15 @@
     "persistent",
     "ui"
   ],
+  "author": "László Gyurkovics",
   "repository": {
     "type": "git",
     "url": "https://github.com/Gyuro-87/codesys-mcp-hc.git"
   },
   "homepage": "https://github.com/Gyuro-87/codesys-mcp-hc#readme",
+  "bugs": {
+    "url": "https://github.com/Gyuro-87/codesys-mcp-hc/issues"
+  },
   "license": "MIT",
   "engines": {
     "node": ">=18"
