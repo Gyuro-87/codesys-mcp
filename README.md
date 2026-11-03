@@ -1,5 +1,9 @@
 # codesys-mcp-hc
 
+> Maintained for CODESYS V3.5 SP20 Patch 5. Highlights, see [CHANGELOG](CHANGELOG.md):
+> - UTF-8 script transport: non-ASCII tool parameters (e.g. Hungarian comments in `set_pou_code`) reach CODESYS intact; previously they arrived as mojibake.
+> - Reliable compile results: the Build category is always read, syntax errors from the background precompiler (Precompile category) are reported, messages are not de-duplicated, and unreliable or truncated results are flagged.
+
 MCP server that exposes the CODESYS V3.5 IDE scripting API as 41 tools and 3 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
@@ -13,8 +17,8 @@ Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per comm
 ## Install
 
 ```bash
-git clone <repository-url>
-cd Codesys-MCP
+git clone https://github.com/Gyuro-87/codesys-mcp-hc.git
+cd codesys-mcp-hc
 npm install
 npm run build
 npm link
