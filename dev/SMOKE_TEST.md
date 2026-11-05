@@ -61,6 +61,16 @@ aiVals : ARRAY[0..9] OF INT; xBtn : BOOL;`.
 | V9 | `delete_visu_elements(path="Application/VIS_Main", elements=["fr"])`, then `compile_project` | Removed; 0 errors |
 | V10 | `add_visu_elements` with type `Nope`, property `Position.Z`, frame reference `VIS_Nope`; `get_visualization(path="Application/Visualization Manager")` | Clear errors, nothing changed |
 
+WebVisu check (needs the local `CODESYS Control Win V3 - x64` service,
+started as administrator; simulation mode serves no WebVisu): set
+simulation off, `connect_to_device(ipAddress="127.0.0.1")`,
+`start_stop_application(action="start")`, open
+`http://localhost:8080/webvisu.htm`. Headless alternative: Edge with
+`--headless=new --remote-debugging-port=9222` plus a small CDP script
+(`Input.dispatchMouseEvent`, `Page.captureScreenshot`; Node 20 needs
+`--experimental-websocket`). `disconnect_from_device` afterwards; check
+`Logged In: False`.
+
 ## Notes
 
 - `connect_to_device` is known to fail with `Stack empty` after enabling
