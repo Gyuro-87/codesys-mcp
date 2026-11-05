@@ -20,6 +20,12 @@ import {
   TextListRowInput, TextListSummary, TextListContent, SetTextListResult,
   encodeTextListPayload, formatTextListIndex, formatTextList, formatSetTextListResult,
 } from './textlists';
+import {
+  AddElementSpec, UpdateElementSpec, VisuSummary, RawVisualization, CreateResult, InterfaceResult,
+  AddResult, UpdateResult, DeleteResult, VisuValidationError, prepareAddElements, prepareUpdates,
+  encodeVisuPayload, formatVisuIndex, formatVisualization, formatCreateResult, formatInterfaceResult,
+  formatAddResult, formatUpdateResult, formatDeleteResult, formatElementTypes,
+} from './visu';
 
 let SERVER_VERSION = '0.0.0';
 try {
@@ -815,6 +821,222 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
       }
       return { content: [{ type: 'text' as const, text: formatSetTextListResult(parsed.data) }], isError: false };
+    }
+  );
+
+  // ─── Visualization Tools ─────────────────────────────────────────────
+
+  const VISU_HELPERS_RO = ['_text_utils', 'require_project_open', 'find_object_by_path', '_visu_utils'];
+  const VISU_HELPERS_RW = ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_visu_utils'];
+  const VISU_TEMPLATE_FILE = path.join(__dirname, 'scripts', 'assets', 'visu_templates.export');
+
+  const zPropValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+  const zProps = z.record(zPropValue).optional()
+    .describe("Properties by editor path, e.g. {'Texts.Text': '%d', 'Text variables.Text variable': 'x.iVal', 'State variables.Invisible': 'n = 0'}. See list_visu_element_types.");
+  const zShortcuts = {
+    name: z.string().optional().describe("Element name (unique per visualization)."),
+    x: z.number().int().optional(),
+    y: z.number().int().optional(),
+    width: z.number().int().optional(),
+    height: z.number().int().optional(),
+    text: z.string().optional().describe("Static text (Texts.Text), may contain a format like '%d', '%.1f', '%s', '%t[yyyy.MM.dd HH:mm]'."),
+  };
+  const zEvent = z.enum(['OnMouseClick', 'OnMouseDown', 'OnMouseUp', 'OnMouseMove', 'OnMouseEnter', 'OnMouseLeave', 'OnValueChanged', 'OnDialogClosed']);
+  const zAction = z.object({
+    event: zEvent.optional().describe("Default OnMouseClick."),
+    type: z.enum(['ChangeShownVisualization', 'WriteVariable', 'ExecuteST']),
+    visualization: z.string().optional().describe("ChangeShownVisualization: target visualization name."),
+    variable: z.string().optional().describe("WriteVariable: variable (empty = text output variable)."),
+    inputType: z.string().optional().describe("WriteVariable: 'Default' or a dialog, e.g. 'VisuDialogs.Numpad'."),
+    min: z.union([z.string(), z.number()]).optional(),
+    max: z.union([z.string(), z.number()]).optional(),
+    dialogTitle: z.string().optional(),
+    password: z.boolean().optional(),
+    useTextOutputVariable: z.boolean().optional(),
+    code: z.string().optional().describe("ExecuteST: ST code."),
+  });
+  const zFrame = z.object({
+    references: z.array(z.string().min(1)).optional().describe("Referenced visualization names (in order)."),
+    params: z.record(z.string()).optional().describe("Interface parameter -> expression, e.g. {'stItem': 'GVL.astDiagView[5]'}; 'VIS.param' with several references."),
+  }).optional().describe("Frame elements only.");
+  const zDryRun = z.boolean().optional().describe("Report the planned changes without modifying or saving (default false).");
+
+  /** Run a prepared visu script, parse RESULT_JSON, format it. */
+  const runVisu = async <T>(script: string, fmt: (data: T) => string, timeoutMs = 120_000) => {
+    const result = await executor.executeScript(script, timeoutMs);
+    const success = result.success && result.output.includes('SCRIPT_SUCCESS');
+    if (!success) return formatToolResponse(result, '');
+    const parsed = parseResultJson<T>(result.output);
+    if (!parsed.ok) return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
+    return { content: [{ type: 'text' as const, text: fmt(parsed.data) }], isError: false };
+  };
+  const validationError = (err: unknown) => {
+    if (err instanceof VisuValidationError) {
+      return { content: [{ type: 'text' as const, text: `Invalid input (nothing changed):\n${err.message}` }], isError: true };
+    }
+    throw err;
+  };
+
+  s.tool(
+    'list_visualizations',
+    'Lists the visualizations in the open project (path, element count, interface). Read-only.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the currently-open project)."),
+      parentPath: z.string().optional().describe("Optional subtree, e.g. 'Application'. Default: whole project."),
+    },
+    async (args: { projectFilePath: string; parentPath?: string }) => runVisu<{ visualizations: VisuSummary[] }>(
+      scriptManager.prepareScriptWithHelpers('list_visualizations', { PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir), PARENT_PATH: args.parentPath ? sanitizePouPath(args.parentPath) : '' }, VISU_HELPERS_RO),
+      (d) => formatVisuIndex(d.visualizations)
+    )
+  );
+
+  s.tool(
+    'get_visualization',
+    'Reads a visualization: interface and elements (uid, type, position, non-default properties, frame params, input actions) as JSON.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the currently-open project)."),
+      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Diag'."),
+      includeDefaults: z.boolean().optional().describe("Also list properties that still have their default value (default false)."),
+    },
+    async (args: { projectFilePath: string; path: string; includeDefaults?: boolean }) => runVisu<RawVisualization>(
+      scriptManager.prepareScriptWithHelpers('get_visualization', { PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir), VISU_PATH: sanitizePouPath(args.path) }, VISU_HELPERS_RO),
+      (d) => formatVisualization(d, args.includeDefaults ?? false)
+    )
+  );
+
+  s.tool(
+    'create_visualization',
+    'Creates a visualization, optionally with an interface (VAR_IN_OUT/VAR_INPUT declaration). Saves project.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      path: z.string().min(1).describe("New visualization path incl. parent, e.g. 'Application/VIS_DiagRow'."),
+      interface: z.string().optional().describe("Interface declaration, e.g. 'VAR_IN_OUT\\n\\tstItem : ST_DiagItem;\\nEND_VAR'."),
+      dryRun: zDryRun,
+    },
+    async (args: { projectFilePath: string; path: string; interface?: string; dryRun?: boolean }) => runVisu<CreateResult>(
+      scriptManager.prepareScriptWithHelpers('create_visualization', {
+        PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+        VISU_PATH: sanitizePouPath(args.path),
+        PAYLOAD_B64: encodeVisuPayload({ interface: args.interface ?? null, dryRun: args.dryRun ?? false }),
+      }, VISU_HELPERS_RW),
+      formatCreateResult
+    )
+  );
+
+  s.tool(
+    'set_visualization_interface',
+    'Reads (no declaration) or replaces the interface of a visualization; frames using it are refreshed. Saves project.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_DiagRow'."),
+      declaration: z.string().optional().describe("Full new declaration (VAR_IN_OUT ... END_VAR). Omit to read the current one."),
+      dryRun: zDryRun,
+    },
+    async (args: { projectFilePath: string; path: string; declaration?: string; dryRun?: boolean }) => runVisu<InterfaceResult>(
+      scriptManager.prepareScriptWithHelpers('set_visualization_interface', {
+        PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+        VISU_PATH: sanitizePouPath(args.path),
+        PAYLOAD_B64: encodeVisuPayload({ declaration: args.declaration ?? null, dryRun: args.dryRun ?? false }),
+      }, args.declaration === undefined ? VISU_HELPERS_RO : VISU_HELPERS_RW),
+      (d) => formatInterfaceResult(d, args.declaration === undefined)
+    )
+  );
+
+  s.tool(
+    'add_visu_elements',
+    'Adds elements (shapes, text field, button, check box, text input, frame...) with properties, actions and frame params. Saves project.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Diag'."),
+      elements: z.array(z.object({
+        type: z.string().min(1).describe("Element type, see list_visu_element_types (e.g. Rectangle, Ellipse, TextField, Button, CheckBox, TextInput, Frame)."),
+        ...zShortcuts,
+        props: zProps,
+        frame: zFrame,
+        actions: z.array(zAction).optional().describe("Input actions to add."),
+        input: z.object({
+          variable: z.string().optional(), inputType: z.string().optional(),
+          min: z.union([z.string(), z.number()]).optional(), max: z.union([z.string(), z.number()]).optional(),
+          dialogTitle: z.string().optional(), password: z.boolean().optional(),
+        }).optional().describe("TextInput only: write-variable settings (limits min/max)."),
+      })).min(1).describe("Elements to add, in z-order."),
+      dryRun: zDryRun,
+    },
+    async (args: { projectFilePath: string; path: string; elements: AddElementSpec[]; dryRun?: boolean }) => {
+      let elements;
+      try { elements = prepareAddElements(args.elements); } catch (err) { return validationError(err); }
+      return runVisu<AddResult>(
+        scriptManager.prepareScriptWithHelpers('add_visu_elements', {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          VISU_PATH: sanitizePouPath(args.path),
+          PAYLOAD_B64: encodeVisuPayload({ elements, dryRun: args.dryRun ?? false }),
+          TEMPLATE_FILE: VISU_TEMPLATE_FILE,
+        }, VISU_HELPERS_RW),
+        formatAddResult
+      );
+    }
+  );
+
+  s.tool(
+    'update_visu_elements',
+    'Changes element properties, frame references/params or adds input actions by uid or name; only given fields change. Saves.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Diag'."),
+      updates: z.array(z.object({
+        element: z.string().min(1).describe("Element uid (from get_visualization) or element name."),
+        ...zShortcuts,
+        props: zProps,
+        frame: zFrame,
+        addActions: z.array(zAction).optional().describe("Input actions to add (existing ones are kept)."),
+      })).min(1),
+      dryRun: zDryRun,
+    },
+    async (args: { projectFilePath: string; path: string; updates: UpdateElementSpec[]; dryRun?: boolean }) => {
+      let updates;
+      try { updates = prepareUpdates(args.updates); } catch (err) { return validationError(err); }
+      return runVisu<UpdateResult>(
+        scriptManager.prepareScriptWithHelpers('update_visu_elements', {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          VISU_PATH: sanitizePouPath(args.path),
+          PAYLOAD_B64: encodeVisuPayload({ updates, dryRun: args.dryRun ?? false }),
+        }, VISU_HELPERS_RW),
+        formatUpdateResult
+      );
+    }
+  );
+
+  s.tool(
+    'delete_visu_elements',
+    'Deletes elements of a visualization by uid or element name. Saves project (a native backup is written first).',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Diag'."),
+      elements: z.array(z.string().min(1)).min(1).describe("Element uids or names."),
+      dryRun: zDryRun,
+    },
+    async (args: { projectFilePath: string; path: string; elements: string[]; dryRun?: boolean }) => runVisu<DeleteResult>(
+      scriptManager.prepareScriptWithHelpers('delete_visu_elements', {
+        PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+        VISU_PATH: sanitizePouPath(args.path),
+        PAYLOAD_B64: encodeVisuPayload({ elements: args.elements, dryRun: args.dryRun ?? false }),
+      }, VISU_HELPERS_RW),
+      formatDeleteResult
+    )
+  );
+
+  s.tool(
+    'list_visu_element_types',
+    'Lists supported visualization element types, or the property paths of one type (kind, default, enum values).',
+    {
+      type: z.string().optional().describe("Element type for the property list, e.g. 'TextField'. Omit for all types."),
+    },
+    async (args: { type?: string }) => {
+      try {
+        return { content: [{ type: 'text' as const, text: formatElementTypes(args.type) }], isError: false };
+      } catch (err) {
+        return validationError(err);
+      }
     }
   );
 
