@@ -42,6 +42,25 @@ If the dev project also has a real PLC reachable, also exercise:
 | 12 | `get_application_state(projectFilePath="<dev-project>")` | `Application: <name>`, `State: <state>` |
 | 13 | `disconnect_from_device(projectFilePath="<dev-project>")` | OK |
 
+## Visualization tools
+
+Throwaway project with an installed device (e.g. CODESYS Control Win V3
+x64; frame parameters need it) and a `PLC_PRG` with `iCount : INT;
+aiVals : ARRAY[0..9] OF INT; xBtn : BOOL;`.
+
+| # | Tool call | Expected |
+|---|-----------|----------|
+| V1 | `create_visualization(path="Application/VIS_Row", interface="VAR_IN_OUT\n\tiVal : INT;\nEND_VAR")` | Created with interface |
+| V2 | `create_visualization(path="Application/VIS_Main")` | Created (no interface) |
+| V3 | `add_visu_elements(path="Application/VIS_Row", elements=[{type:"TextField", name:"txt", text:"%d \u0150", props:{"Text variables.Text variable":"iVal"}}])` | Added; backup path reported |
+| V4 | `add_visu_elements(path="Application/VIS_Main", elements=[{type:"Frame", name:"fr", frame:{references:["VIS_Row"], params:{iVal:"PLC_PRG.aiVals[5]"}}}, {type:"CheckBox", props:{"Variable":"PLC_PRG.xBtn"}}, {type:"TextInput", props:{"Text variables.Text variable":"PLC_PRG.iCount"}, input:{min:0,max:100}}, {type:"Button", text:"Go", props:{"Input configuration.Tap.Variable":"PLC_PRG.xBtn"}, actions:[{type:"ChangeShownVisualization", visualization:"VIS_Row"}]}])` | 4 added |
+| V5 | `compile_project` | 0 errors |
+| V6 | `get_visualization(path="Application/VIS_Main")` | Frame param `iVal = PLC_PRG.aiVals[5]`, input events listed; `\u0150` intact in VIS_Row |
+| V7 | `update_visu_elements(..., dryRun=true, updates=[{element:"fr", x:100}])` | DRY RUN, `Position.X: 0 -> 100`, nothing changed |
+| V8 | `set_visualization_interface(path="Application/VIS_Row", declaration="VAR_IN_OUT\n\tiVal : INT;\nEND_VAR\nVAR_INPUT\n\txFlag : BOOL;\nEND_VAR")` | Frame `fr` refreshed, no dropped params; `get_visualization` shows `xFlag` and keeps `iVal` |
+| V9 | `delete_visu_elements(path="Application/VIS_Main", elements=["fr"])`, then `compile_project` | Removed; 0 errors |
+| V10 | `add_visu_elements` with type `Nope`, property `Position.Z`, frame reference `VIS_Nope`; `get_visualization(path="Application/Visualization Manager")` | Clear errors, nothing changed |
+
 ## Notes
 
 - `connect_to_device` is known to fail with `Stack empty` after enabling

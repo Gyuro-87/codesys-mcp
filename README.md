@@ -4,8 +4,9 @@
 > - UTF-8 script transport: non-ASCII tool parameters (e.g. Hungarian comments in `set_pou_code`) reach CODESYS intact; previously they arrived as mojibake.
 > - Reliable compile results: the Build category is always read, syntax errors from the background precompiler (Precompile category) are reported, messages are not de-duplicated, and unreliable or truncated results are flagged.
 > - Text list tools: `list_textlists`, `get_textlist`, `set_textlist`.
+> - Visualization tools: `list_visualizations`, `get_visualization`, `create_visualization`, `set_visualization_interface`, `add_visu_elements`, `update_visu_elements`, `delete_visu_elements`, `list_visu_element_types` (SP20 P5).
 
-MCP server that exposes the CODESYS V3.5 IDE scripting API as 44 tools and 3 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
+MCP server that exposes the CODESYS V3.5 IDE scripting API as 52 tools and 3 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
 
@@ -114,6 +115,27 @@ Environment variables:
 | `set_textlist` | Create or update a text list under the application or project root. `mode`: `merge` (default; existing rows change only with `overwriteTexts`, otherwise reported as conflicts) or `replace` (exact rows; unlisted rows and, if `languages` is given, unlisted language columns are removed). `languageTemplate` copies the columns of another list, `fillMissingTranslations` fills empty translations with the default text, `dryRun` reports without changing. Saves the project |
 
 Delete a text list with `delete_object`. CODESYS keeps a hidden bookkeeping row (`0000-0000-{...}-Version`) in each text list; these tools never show, count or remove it. The global text list (visualization texts) is read-only here.
+
+### Visualizations
+
+| Tool | Description |
+|---|---|
+| `list_visualizations` | List visualizations (path, element count, whether an interface is declared) in the project or under `parentPath` |
+| `get_visualization` | Interface declaration and elements as JSON: `uid` (stable GUID), `type`, `name`, x/y/width/height, properties that differ from the default (`includeDefaults` for all), frame references with parameter assignments, input events with their actions. Element types unknown to the tools are listed with their CODESYS `TypeName` |
+| `create_visualization` | Create a visualization under the application or a folder, optionally with an interface declaration |
+| `set_visualization_interface` | Read (no `declaration`) or replace the interface (`VAR_IN_OUT` / `VAR_INPUT` ...). Frames that reference the visualization are re-resolved; parameter values are kept by name, dropped ones are reported |
+| `add_visu_elements` | Add elements in z-order: type, shortcuts (`name`, `x`, `y`, `width`, `height`, `text`), `props` by editor path, `actions` (`ChangeShownVisualization`, `WriteVariable` with min/max, `ExecuteST`), `frame` (`references`, `params`) |
+| `update_visu_elements` | Change only the given properties / frame references / parameters of elements addressed by `uid` or element name; `addActions` appends input actions |
+| `delete_visu_elements` | Delete elements by `uid` or element name |
+| `list_visu_element_types` | Supported types, or every property path of one type with kind, default and enum values. No CODESYS call |
+
+Element types: `Rectangle`, `RoundedRectangle`, `Ellipse`, `Line`, `Polygon`, `Polyline`, `BezierCurve`, `Pie`, `Button`, `Image`, `Frame`, `Lamp`, the switch types, `TextField`, `CheckBox` and the preset `TextInput` (TextField + OnMouseClick Write Variable on the text output variable; limits via `input.min` / `input.max`). Use `Rectangle`/`Ellipse` with `Color variables.*` for lamps; the `Lamp` element needs an image configuration. `TextField` and `CheckBox` have no value in the scripting enum and are copied from the bundled template export (`dist/scripts/assets/visu_templates.export`); expression properties of the copy are cleared first.
+
+Property paths are the English display paths of the CODESYS property editor, e.g. `Texts.Text`, `Text variables.Text variable`, `Dynamic texts.Text list`, `Dynamic texts.Text index`, `Color variables.Normal state.Fill color`, `State variables.Invisible`, `Input configuration.Tap.Variable`, `Input configuration.Toggle.Variable`. Frame parameters go through `frame.params` (`{"stItem": "GVL_Sys.astDiagView[5]"}`). Paths and value types (int / bool / enum / string) are checked before CODESYS is called; static style colors and fonts are read-only (use the `... variables` properties). **Variable expressions are not validated by the tools; the compiler does that, so run `compile_project` after every change** (results say `Compile recommended`). The tools assume an English IDE (the paths are localized display names).
+
+Every write accepts `dryRun` (planned diff, nothing changed), writes a native export of the visualization to `<project>.visu-backup/<visu>-<timestamp>.export` next to the project before changing it, and restores that backup automatically if the write phase fails. Only the addressed elements and fields change; other elements, unknown element types and unknown properties are untouched. The Visualization Manager and `__VisualizationStyle` are refused. Text travels as base64(UTF-8 JSON), so accented characters survive.
+
+Limits: existing input actions can be read but not removed or edited (the scripting API only adds). A combo box needs a template element in `visu_templates.export` (not bundled yet). Frame parameters appear only when the referenced visualization's interface is valid and the device is installed. The catalog was generated on SP20 P5 (`dev/visu-catalog-gen.py` regenerates it).
 
 ### Online / runtime
 
