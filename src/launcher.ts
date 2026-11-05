@@ -12,6 +12,7 @@ import { LauncherConfig, LauncherStatus, CodesysState, IpcResult, ScriptExecutor
 import { IpcClient, DEFAULT_IPC_CONFIG } from './ipc';
 import { ScriptManager } from './script-manager';
 import { launcherLog } from './logger';
+import { checkPidIdentity, checkPidIdentityAsync } from './process-check';
 
 const SESSION_DIR_PREFIX = 'codesys-mcp-hc';
 // Cold first-launch of CODESYS V3.5 SP16 Patch 5 takes ~120s on a bench PC
@@ -50,7 +51,8 @@ export class CodesysLauncher implements ScriptExecutor {
    *
    * Adoption rules:
    *   - The session's ready.signal must exist and parse as JSON.
-   *   - The PID recorded in ready.signal must still be alive.
+   *   - The PID recorded in ready.signal must still be alive AND its image
+   *     name must be the configured CODESYS exe (guards against PID reuse).
    *   - The recorded profile must match config.profileName (skip if mismatched).
    *   - When multiple candidates exist, prefer the most-recently-modified
    *     ready.signal (newest live session).
@@ -79,8 +81,17 @@ export class CodesysLauncher implements ScriptExecutor {
             !parsed.python_version.includes(this.config.profileName)) {
           continue;
         }
-        // Liveness check.
-        try { process.kill(parsed.pid, 0); } catch { continue; }
+        // Liveness + identity check. A bare process.kill(pid, 0) accepts a
+        // reused PID owned by an unrelated program; then every call times
+        // out and shutdown would taskkill that program. Only a confirmed
+        // CODESYS exe is adopted; 'unknown' falls back to a fresh spawn.
+        const identity = checkPidIdentity(parsed.pid, this.config.codesysPath);
+        if (identity !== 'match') {
+          if (identity === 'mismatch') {
+            launcherLog.warn(`Skipping session ${ent.name}: PID ${parsed.pid} now belongs to another program (PID reuse)`);
+          }
+          continue;
+        }
         const mtime = fs.statSync(sigPath).mtimeMs;
         candidates.push({ dir, pid: parsed.pid, sig: sigPath, mtime });
       }
@@ -332,7 +343,13 @@ sys.exit(0)
       }
 
       // Force kill if still alive
-      if (this.isRunning() && this.pid !== null) {
+      // Never taskkill a PID that is not confirmed to be our CODESYS exe.
+      const killable = this.pid !== null && this.isRunning() &&
+        checkPidIdentity(this.pid, this.config.codesysPath) === 'match';
+      if (this.pid !== null && this.isRunning() && !killable) {
+        launcherLog.warn(`Not force-killing PID ${this.pid}: not confirmed as ${path.basename(this.config.codesysPath)}`);
+      }
+      if (killable && this.pid !== null) {
         launcherLog.warn('Force-killing CODESYS process');
         try {
           // On Windows, use taskkill for reliable process termination
@@ -394,15 +411,14 @@ sys.exit(0)
     };
   }
 
-  /** Check if the CODESYS process is still alive */
+  /**
+   * Check if the CODESYS process is still alive. A PID now owned by another
+   * program counts as dead; 'unknown' (tasklist failed) counts as alive.
+   */
   isRunning(): boolean {
     if (this.pid === null) return false;
-    try {
-      process.kill(this.pid, 0); // Signal 0 = test if process exists
-      return true;
-    } catch {
-      return false;
-    }
+    const identity = checkPidIdentity(this.pid, this.config.codesysPath);
+    return identity === 'match' || identity === 'unknown';
   }
 
   /** Register callback for state changes */
@@ -422,9 +438,23 @@ sys.exit(0)
   }
 
   private startHealthMonitor(): void {
-    this.healthInterval = setInterval(() => {
-      if (this.state === 'ready' && !this.isRunning()) {
-        launcherLog.error('Health check: CODESYS process died');
+    let checking = false;
+    this.healthInterval = setInterval(async () => {
+      if (this.state !== 'ready' || this.pid === null || checking) return;
+      // Async tasklist so the 5 s check does not block the event loop.
+      checking = true;
+      const pid = this.pid;
+      let identity;
+      try {
+        identity = await checkPidIdentityAsync(pid, this.config.codesysPath);
+      } finally {
+        checking = false;
+      }
+      if (identity === 'match' || identity === 'unknown') return;
+      if (this.state === 'ready' && this.pid === pid) {
+        launcherLog.error(identity === 'mismatch'
+          ? `Health check: PID ${pid} now belongs to another program; CODESYS is gone`
+          : 'Health check: CODESYS process died');
         this.lastError = 'CODESYS process died unexpectedly';
         this.pid = null;
         this.process = null;
