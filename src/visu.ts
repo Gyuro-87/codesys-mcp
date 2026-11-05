@@ -11,7 +11,8 @@
  * Variable expressions are NOT validated here; the compiler does that.
  */
 
-import catalogJson from './visu-catalog.json';
+import * as fs from 'fs';
+import * as path from 'path';
 
 export type PropKind = 'int' | 'bool' | 'string' | 'enum' | 'expression' | 'complex';
 export type PropValue = string | number | boolean | null;
@@ -37,7 +38,17 @@ export interface Catalog {
   types: CatalogType[];
 }
 
-export const CATALOG: Catalog = catalogJson as unknown as Catalog;
+const CATALOG_FILE = path.join(__dirname, 'visu-catalog.json');
+let catalogCache: { mtimeMs: number; data: Catalog } | null = null;
+
+/** The catalog, re-read when the file changes (regenerating it needs no MCP reconnect). */
+export function getCatalog(): Catalog {
+  const mtimeMs = fs.statSync(CATALOG_FILE).mtimeMs;
+  if (!catalogCache || catalogCache.mtimeMs !== mtimeMs) {
+    catalogCache = { mtimeMs, data: JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8')) as Catalog };
+  }
+  return catalogCache.data;
+}
 
 /** Shape discriminator of VisuFbElemSimple ('' = rectangle). */
 const SHAPES: Record<string, string> = {
@@ -130,11 +141,11 @@ export class VisuValidationError extends Error {
 
 export function findType(name: string): CatalogType | undefined {
   const lower = name.toLowerCase();
-  return CATALOG.types.find((t) => t.type.toLowerCase() === lower);
+  return getCatalog().types.find((t) => t.type.toLowerCase() === lower);
 }
 
 export function supportedTypeNames(): string[] {
-  return [...CATALOG.types.map((t) => t.type), ...Object.keys(PRESETS)];
+  return [...getCatalog().types.map((t) => t.type), ...Object.keys(PRESETS)];
 }
 
 export function typeProperties(t: CatalogType): CatalogProperty[] {
@@ -144,7 +155,7 @@ export function typeProperties(t: CatalogType): CatalogProperty[] {
 /** Friendly type name of an existing element (TypeName + shape). */
 export function friendlyType(typeName: string, shape: string | null | undefined): string {
   if (typeName === 'VisuFbElemSimple') return SHAPES[shape ?? ''] ?? 'Rectangle';
-  const t = CATALOG.types.find((c) => c.typeName === typeName);
+  const t = getCatalog().types.find((c) => c.typeName === typeName);
   return t ? t.type : typeName;
 }
 
@@ -291,7 +302,7 @@ export function prepareUpdates(specs: UpdateElementSpec[]): PreparedUpdate[] {
   const problems: string[] = [];
   const all = new Map<string, CatalogProperty>();
   for (const p of UNIVERSAL) all.set(p.path, p);
-  for (const t of CATALOG.types) for (const p of t.properties) if (!all.has(p.path)) all.set(p.path, p);
+  for (const t of getCatalog().types) for (const p of t.properties) if (!all.has(p.path)) all.set(p.path, p);
   const allowed = [...all.values()];
   const seen = new Set<string>();
   const out = specs.map((spec, i) => {
@@ -354,6 +365,9 @@ export interface RawVisualization {
 /** Reported as dedicated fields (or implied by 'type'), not under properties. */
 const HIDDEN_PATHS = new Set(['Position.X', 'Position.Y', 'Position.Width', 'Position.Height', 'Element name', 'Type of element']);
 
+/** Follow from the position (rotation center); only listed with includeDefaults. */
+const DERIVED_PATHS = new Set(['Center.X', 'Center.Y']);
+
 /** Placeholder CODESYS shows for an unset color toggle (= use the tap/toggle variable). */
 const TOGGLE_PLACEHOLDER = '<toggle/tap variable>';
 
@@ -374,6 +388,7 @@ export function shapeElement(raw: RawElement, includeDefaults: boolean): Record<
   const props: Record<string, unknown> = {};
   for (const [path, value] of Object.entries(raw.properties ?? {})) {
     if (HIDDEN_PATHS.has(path)) continue;
+    if (!includeDefaults && DERIVED_PATHS.has(path)) continue;
     const prop = cat?.properties.find((p) => p.path === path);
     if (!includeDefaults && isDefault(value, prop)) continue;
     props[path] = value;
@@ -510,8 +525,8 @@ export function formatElementTypes(type?: string): string {
     const frameNote = t.type === 'Frame' ? ['  frame: {references: [visu], params: {param: expr}} (separate field)'] : [];
     return [head, ...props, ...frameNote].join('\n');
   }
-  const lines = CATALOG.types.map((t) => `- ${t.type} (${t.source}, ${t.properties.length} properties)`);
+  const lines = getCatalog().types.map((t) => `- ${t.type} (${t.source}, ${t.properties.length} properties)`);
   for (const [k, v] of Object.entries(PRESETS)) lines.push(`- ${k} (preset: ${v.description})`);
-  return `${lines.length} element type(s) [catalog: ${CATALOG.generatedWith}]:\n${lines.join('\n')}\n` +
+  return `${lines.length} element type(s) [catalog: ${getCatalog().generatedWith}]:\n${lines.join('\n')}\n` +
     'Shortcuts on add/update: name, x, y, width, height, text. Actions: ChangeShownVisualization, WriteVariable, ExecuteST.';
 }

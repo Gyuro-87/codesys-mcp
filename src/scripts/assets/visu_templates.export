@@ -12,6 +12,22 @@
         <Dictionary Type="{2c41fa04-1834-41c1-816e-303c7aa2c05b}" Name="Properties">
           <Entry>
             <Key>
+              <Single Type="System.Guid">24568a24-c491-472c-a21f-ee5d33859fab</Single>
+            </Key>
+            <Value>
+              <Single Type="{24568a24-c491-472c-a21f-ee5d33859fab}" Method="IArchivable">
+                <Single Name="MemoryReserveForOnlineChange" Type="int">0</Single>
+                <Single Name="ExcludeFromBuild" Type="bool">False</Single>
+                <Single Name="External" Type="bool">False</Single>
+                <Single Name="EnableSystemCall" Type="bool">False</Single>
+                <Single Name="CompilerDefines" Type="string"></Single>
+                <Single Name="LinkAlways" Type="bool">False</Single>
+                <Array Name="Undefines" Type="string" />
+              </Single>
+            </Value>
+          </Entry>
+          <Entry>
+            <Key>
               <Single Type="System.Guid">477d844b-9b2a-407e-90a4-d36fd6dde2fc</Single>
             </Key>
             <Value>
@@ -34,11 +50,11 @@
         </Dictionary>
         <Single Name="TypeGuid" Type="System.Guid">f18bec89-9fef-401d-9953-2f11739a6808</Single>
         <Null Name="EmbeddedTypeGuids" />
-        <Single Name="Timestamp" Type="long">639294693298507362</Single>
+        <Single Name="Timestamp" Type="long">639294726874248415</Single>
       </Single>
       <Single Name="Object" Type="{f18bec89-9fef-401d-9953-2f11739a6808}" Method="IArchivable">
         <Null Name="LastVisuLanguageModelEntry" />
-        <Single Name="UniqueIdGenerator" Type="string">15</Single>
+        <Single Name="UniqueIdGenerator" Type="string">36</Single>
         <Single Name="VisualElemList" Type="{f285c9a3-7019-446b-b98c-ccec3a0af8fa}" Method="IArchivable">
           <List Name="VisualElementList" Type="{ef9d0b20-c96e-48db-b361-2ded4063150e}">
             <Single Type="{f86c2928-8614-4cca-824b-e819ac4d58c4}" Method="IArchivable">
@@ -138,11 +154,11 @@
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">1649127785</Single>
-                    <Single Name="Value" Type="int">142</Single>
+                    <Single Name="Value" Type="int">146</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">357335551</Single>
-                    <Single Name="Value" Type="int">144</Single>
+                    <Single Name="Value" Type="int">147</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">2422045748</Single>
@@ -201,11 +217,11 @@
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">550940142</Single>
-                    <Single Name="Value" Type="int">-752</Single>
+                    <Single Name="Value" Type="int">-748</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">1473355128</Single>
-                    <Single Name="Value" Type="int">-110</Single>
+                    <Single Name="Value" Type="int">-107</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">823443203</Single>
@@ -374,12 +390,12 @@
                     <Single Name="Value" Type="bool">False</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
-                    <Single Name="Id" Type="long">823443203</Single>
-                    <Single Name="Value" Type="string"></Single>
-                  </Single>
-                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">743958181</Single>
                     <Single Name="Value" Type="string">PLC_PRG.xCheckbox</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">823443203</Single>
+                    <Single Name="Value" Type="string">243</Single>
                   </Single>
                 </List>
               </Single>
@@ -395,6 +411,842 @@
               <Array Name="LMGuids" Type="System.Guid" />
               <Dictionary Type="System.Collections.Hashtable" Name="SubElements" />
               <Single Name="VisualElementId" Type="int">3</Single>
+              <List Name="UserManagementAccessRights" Type="System.Collections.ArrayList" />
+              <Single Name="AnimationDuration" Type="string">0</Single>
+              <Single Name="BringToForeground" Type="string"></Single>
+              <Single Name="ElementVersion" Type="byte">1</Single>
+              <Null Name="TabOrder" />
+            </Single>
+            <Single Type="{f86c2928-8614-4cca-824b-e819ac4d58c4}" Method="IArchivable">
+              <Array Name="ConfiguredComplexInputs" Type="{1de566f6-72a7-494c-9353-9a418172c96e}" />
+              <List Name="Elements" Type="System.Collections.ArrayList" />
+              <Null Name="VisualElementDescription" />
+              <Single Name="VisualElemMemberList" Type="{17e26cd1-bb9b-47fe-a3d5-18fcd63b9c96}" Method="IArchivable">
+                <List Name="VisualElemMemberList" Type="{a4b83bea-3742-489c-9fe8-d96d68dba7ab}">
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1988609688</Single>
+                    <Single Name="Value" Type="string">BC2A4FA5-14BB-4918-8204-CD9A59198925</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3649724534</Single>
+                    <Single Name="Value" Type="int">20</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1943969894</Single>
+                    <Single Name="Value" Type="short">5</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1970058906</Single>
+                    <Single Name="Value" Type="int">20</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">686910351</Single>
+                    <Single Name="Value" Type="string">STYLE</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2028009121</Single>
+                    <Single Name="Value" Type="string">HCENTER</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3191134607</Single>
+                    <Single Name="Value" Type="string">VCENTER</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3218484809</Single>
+                    <Single Name="Value" Type="string">NONE</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2919971128</Single>
+                    <Single Name="Value" Type="string">Arial</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1546705513</Single>
+                    <Single Name="Value" Type="short">12</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3398726742</Single>
+                    <Single Name="Value" Type="uint">0</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">596717991</Single>
+                    <Single Name="Value" Type="uint">0</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2814868741</Single>
+                    <Single Name="Value" Type="uint">4278190080</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2812299069</Single>
+                    <Single Name="Value" Type="uint">4292137160</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">494569607</Single>
+                    <Single Name="Value" Type="uint">4278190080</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3719097617</Single>
+                    <Single Name="Value" Type="int">0</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1649127785</Single>
+                    <Single Name="Value" Type="int">169</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">357335551</Single>
+                    <Single Name="Value" Type="int">287</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2422045748</Single>
+                    <Single Name="Value" Type="short">200</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2134141914</Single>
+                    <Single Name="Value" Type="int">30</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1668544811</Single>
+                    <Single Name="Value" Type="{503c5b2e-e80e-4ee7-ae00-c5b93a62b1aa}" Method="IArchivable">
+                      <Single Name="StructuredTypeNodeIsAnimation" Type="bool">False</Single>
+                      <List Name="TypeNodeChildren" Type="System.Collections.ArrayList">
+                        <Single Type="{6c16f79c-dd98-4c29-b3ba-7042e3055542}" Method="IArchivable">
+                          <Single Name="DynamicArrayNodeCounterNode" Type="{f7e1e748-ea0f-4fcb-b563-94837ee17e8d}" Method="IArchivable">
+                            <Single Name="Flags" Type="long">0</Single>
+                            <Single Name="BasicTypeNodeValue" Type="short">2</Single>
+                            <Single Name="BasicTypeNodeAcceptsExpression" Type="bool">False</Single>
+                            <Null Name="BasicTypeNodeFastAccess" />
+                            <Array Name="BasicTypeNodeEnumValues" Type="string" />
+                            <Null Name="EnumValueDisplayTextIds" />
+                            <Null Name="EnumValueVisibilityAttributeValues" />
+                            <Null Name="EnumValueLibraryId" />
+                            <Null Name="DynamicEnumMemberVisibilityCheckerTypeGuid" />
+                            <Null Name="EnumValueDisplayName" />
+                            <List Name="TypeNodeChildren" Type="System.Collections.ArrayList" />
+                            <Single Name="TypeNodeType" Type="{b12a9636-e818-4598-ae0d-fb6a2446102c}" Method="IArchivable">
+                              <Single Name="TypeClass" Type="{16f7aa24-038f-444e-9d81-b001bc091d35}">Int</Single>
+                              <Single Name="QualifiedName" Type="string">INT</Single>
+                              <Single Name="Name" Type="string">INT</Single>
+                            </Single>
+                            <Single Name="TypeNodeName" Type="string">iColumnCount</Single>
+                            <Single Name="TypeNodeAttributes" Type="{c1464dbe-c10d-4717-be8f-63efe8638434}" Method="IArchivable">
+                              <Single Name="AttrFlags" Type="ulong">1</Single>
+                              <Dictionary Type="{02a85e84-ef2d-46fc-93f2-acb0bbff3eda}" Name="TypeNodeAttributesData">
+                                <Entry>
+                                  <Key>
+                                    <Single Type="string">Visible</Single>
+                                  </Key>
+                                  <Value>
+                                    <Single Type="string">False</Single>
+                                  </Value>
+                                </Entry>
+                                <Entry>
+                                  <Key>
+                                    <Single Type="string">''NORMAL__COMMENT</Single>
+                                  </Key>
+                                  <Value>
+                                    <Single Type="string"> This variable holds the current number of columns in the variable "Column"</Single>
+                                  </Value>
+                                </Entry>
+                              </Dictionary>
+                              <Single Name="ConvDone" Type="bool">True</Single>
+                            </Single>
+                            <Single Name="TypeNodeId" Type="short">9</Single>
+                            <Single Name="TypeNodeIdLong" Type="long">1217457711</Single>
+                            <Single Name="LibraryId" Type="string">visuelemswincontrols, 4.7.0.0 (system)</Single>
+                            <Null Name="ElementId" />
+                            <Null Name="DisplayTextId" />
+                            <Null Name="DescriptionTextID" />
+                            <Single Name="DescriptionUseParent" Type="bool">False</Single>
+                          </Single>
+                          <Null Name="DynamicArrayNodeFastAccess" />
+                          <Null Name="ChildTemplate" />
+                          <List Name="TypeNodeChildren" Type="System.Collections.ArrayList" />
+                          <Single Name="TypeNodeType" Type="{b12a9636-e818-4598-ae0d-fb6a2446102c}" Method="IArchivable">
+                            <Single Name="TypeClass" Type="{16f7aa24-038f-444e-9d81-b001bc091d35}">Userdef</Single>
+                            <Single Name="QualifiedName" Type="string">VisuFbTableColumnSimpleComboBoxArray</Single>
+                            <Single Name="Name" Type="string">VisuFbTableColumnSimpleComboBoxArray</Single>
+                          </Single>
+                          <Single Name="TypeNodeName" Type="string">Column</Single>
+                          <Single Name="TypeNodeAttributes" Type="{c1464dbe-c10d-4717-be8f-63efe8638434}" Method="IArchivable">
+                            <Single Name="AttrFlags" Type="ulong">0</Single>
+                            <Dictionary Type="{02a85e84-ef2d-46fc-93f2-acb0bbff3eda}" Name="TypeNodeAttributesData">
+                              <Entry>
+                                <Key>
+                                  <Single Type="string">DisplayTextId</Single>
+                                </Key>
+                                <Value>
+                                  <Single Type="string">TL_ElementProperties.Column</Single>
+                                </Value>
+                              </Entry>
+                              <Entry>
+                                <Key>
+                                  <Single Type="string">DescriptionUseFromParent</Single>
+                                </Key>
+                                <Value>
+                                  <Single Type="string"></Single>
+                                </Value>
+                              </Entry>
+                              <Entry>
+                                <Key>
+                                  <Single Type="string">''NORMAL__COMMENT</Single>
+                                </Key>
+                                <Value>
+                                  <Single Type="string"> Points to an array, that containts the configuration of each column</Single>
+                                </Value>
+                              </Entry>
+                              <Entry>
+                                <Key>
+                                  <Single Type="string">DefaultArraySize</Single>
+                                </Key>
+                                <Value>
+                                  <Single Type="string">100</Single>
+                                </Value>
+                              </Entry>
+                            </Dictionary>
+                            <Single Name="ConvDone" Type="bool">True</Single>
+                          </Single>
+                          <Single Name="TypeNodeId" Type="short">8</Single>
+                          <Single Name="TypeNodeIdLong" Type="long">2702530833</Single>
+                          <Single Name="LibraryId" Type="string">visuelemswincontrols, 4.7.0.0 (system)</Single>
+                          <Null Name="ElementId" />
+                          <Single Name="DisplayTextId" Type="string">TL_ElementProperties.Column</Single>
+                          <Null Name="DescriptionTextID" />
+                          <Single Name="DescriptionUseParent" Type="bool">True</Single>
+                        </Single>
+                        <Single Type="{f7e1e748-ea0f-4fcb-b563-94837ee17e8d}" Method="IArchivable">
+                          <Single Name="Flags" Type="long">0</Single>
+                          <Single Name="BasicTypeNodeValue" Type="short">2</Single>
+                          <Single Name="BasicTypeNodeAcceptsExpression" Type="bool">False</Single>
+                          <Null Name="BasicTypeNodeFastAccess" />
+                          <Array Name="BasicTypeNodeEnumValues" Type="string" />
+                          <Null Name="EnumValueDisplayTextIds" />
+                          <Null Name="EnumValueVisibilityAttributeValues" />
+                          <Null Name="EnumValueLibraryId" />
+                          <Null Name="DynamicEnumMemberVisibilityCheckerTypeGuid" />
+                          <Null Name="EnumValueDisplayName" />
+                          <List Name="TypeNodeChildren" Type="System.Collections.ArrayList" />
+                          <Single Name="TypeNodeType" Type="{b12a9636-e818-4598-ae0d-fb6a2446102c}" Method="IArchivable">
+                            <Single Name="TypeClass" Type="{16f7aa24-038f-444e-9d81-b001bc091d35}">Int</Single>
+                            <Single Name="QualifiedName" Type="string">INT</Single>
+                            <Single Name="Name" Type="string">INT</Single>
+                          </Single>
+                          <Single Name="TypeNodeName" Type="string">iColumnCount</Single>
+                          <Single Name="TypeNodeAttributes" Type="{c1464dbe-c10d-4717-be8f-63efe8638434}" Method="IArchivable">
+                            <Single Name="AttrFlags" Type="ulong">1</Single>
+                            <Dictionary Type="{02a85e84-ef2d-46fc-93f2-acb0bbff3eda}" Name="TypeNodeAttributesData">
+                              <Entry>
+                                <Key>
+                                  <Single Type="string">Visible</Single>
+                                </Key>
+                                <Value>
+                                  <Single Type="string">False</Single>
+                                </Value>
+                              </Entry>
+                              <Entry>
+                                <Key>
+                                  <Single Type="string">''NORMAL__COMMENT</Single>
+                                </Key>
+                                <Value>
+                                  <Single Type="string"> This variable holds the current number of columns in the variable "Column"</Single>
+                                </Value>
+                              </Entry>
+                            </Dictionary>
+                            <Single Name="ConvDone" Type="bool">True</Single>
+                          </Single>
+                          <Single Name="TypeNodeId" Type="short">9</Single>
+                          <Single Name="TypeNodeIdLong" Type="long">1217457711</Single>
+                          <Single Name="LibraryId" Type="string">visuelemswincontrols, 4.7.0.0 (system)</Single>
+                          <Null Name="ElementId" />
+                          <Null Name="DisplayTextId" />
+                          <Null Name="DescriptionTextID" />
+                          <Single Name="DescriptionUseParent" Type="bool">False</Single>
+                        </Single>
+                      </List>
+                      <Single Name="TypeNodeType" Type="{b12a9636-e818-4598-ae0d-fb6a2446102c}" Method="IArchivable">
+                        <Single Name="TypeClass" Type="{16f7aa24-038f-444e-9d81-b001bc091d35}">Userdef</Single>
+                        <Single Name="QualifiedName" Type="string">VisuStructColumnComboBox</Single>
+                        <Single Name="Name" Type="string">VisuStructColumnComboBox</Single>
+                      </Single>
+                      <Single Name="TypeNodeName" Type="string">Columns</Single>
+                      <Single Name="TypeNodeAttributes" Type="{c1464dbe-c10d-4717-be8f-63efe8638434}" Method="IArchivable">
+                        <Single Name="AttrFlags" Type="ulong">344064</Single>
+                        <Dictionary Type="{02a85e84-ef2d-46fc-93f2-acb0bbff3eda}" Name="TypeNodeAttributesData">
+                          <Entry>
+                            <Key>
+                              <Single Type="string">SortFlag</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string">310</Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">DisplayTextId</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string">TL_ElementProperties.Columns</Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">''NORMAL__COMMENT</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string"> the node for this element in the property view should have no value, i.e. ''</Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">Storable</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string">True</Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">conditionalshow</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string">visu_coredev</Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">Editable</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string">False</Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">DescriptionTextId</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string">TL_ElementProperties.Desc_Columns</Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">''DOCU__COMMENT</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string"> This structure contains the definition of the comboboxarray columns.</Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">Category</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string">Standard|Columns</Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">TableColumns</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string"></Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">PreventBlobInitRec</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string">VisuStructRectangle</Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">DynamicArray</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string"></Single>
+                            </Value>
+                          </Entry>
+                          <Entry>
+                            <Key>
+                              <Single Type="string">DisplayValue</Single>
+                            </Key>
+                            <Value>
+                              <Single Type="string"></Single>
+                            </Value>
+                          </Entry>
+                        </Dictionary>
+                        <Single Name="ConvDone" Type="bool">True</Single>
+                      </Single>
+                      <Single Name="TypeNodeId" Type="short">7</Single>
+                      <Single Name="TypeNodeIdLong" Type="long">1668544811</Single>
+                      <Single Name="LibraryId" Type="string">visuelemswincontrols, 4.7.0.0 (system)</Single>
+                      <Null Name="ElementId" />
+                      <Single Name="DisplayTextId" Type="string">TL_ElementProperties.Columns</Single>
+                      <Single Name="DescriptionTextID" Type="string">TL_ElementProperties.Desc_Columns</Single>
+                      <Single Name="DescriptionUseParent" Type="bool">False</Single>
+                    </Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3866084034</Single>
+                    <Single Name="Value" Type="bool">True</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">538318008</Single>
+                    <Single Name="Value" Type="bool">True</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1055805281</Single>
+                    <Single Name="Value" Type="int">40</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1255297995</Single>
+                    <Single Name="Value" Type="int">0</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">4010712728</Single>
+                    <Single Name="Value" Type="bool">True</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2703123772</Single>
+                    <List Name="Value" Type="System.Collections.ArrayList">
+                      <Single Type="{9e842eb2-1463-4af2-b605-4fbb17044f94}" Method="IArchivable">
+                        <Single Name="FontStyle" Type="int">0</Single>
+                        <Single Name="AdditionalFontStyle" Type="ushort">0</Single>
+                        <Single Name="ExplicitColor" Type="int">-11711155</Single>
+                        <Single Name="CanonicalName" Type="string">Font-Standard</Single>
+                        <Single Name="FontName" Type="string">Arial</Single>
+                        <Single Name="DisplayName" Type="string"></Single>
+                        <Single Name="FontSize" Type="int">12</Single>
+                        <Single Name="ScriptIdentification" Type="int">0</Single>
+                        <Single Name="DoubleFontSize" Type="double">0</Single>
+                        <Null Name="NamedColor" />
+                      </Single>
+                    </List>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">493260384</Single>
+                    <Single Name="Value" Type="uint">4294967295</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">135947015</Single>
+                    <Single Name="Value" Type="uint">4278190080</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2678395525</Single>
+                    <Single Name="Value" Type="uint">1</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2340015797</Single>
+                    <Single Name="Value" Type="string">HCENTER</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2565699834</Single>
+                    <Single Name="Value" Type="string">VCENTER</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">390574330</Single>
+                    <Single Name="Value" Type="string"></Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">571893170</Single>
+                    <Single Name="Value" Type="string"></Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">397264524</Single>
+                    <Single Name="Value" Type="string">PLC_PRG.bState</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">72808681</Single>
+                    <Single Name="Value" Type="string">TL_Status</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">4172187234</Single>
+                    <Single Name="Value" Type="string">0</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1636615684</Single>
+                    <Single Name="Value" Type="int">0</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1014161805</Single>
+                    <Single Name="Value" Type="string">1</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3701533217</Single>
+                    <Single Name="Value" Type="string">0</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1098849879</Single>
+                    <Single Name="Value" Type="string">2</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3234392039</Single>
+                    <Single Name="Value" Type="{8fac7628-4f9d-401d-8713-d78d623fa87e}" Method="IArchivable">
+                      <Single Name="DataArrayType" Type="string">TL_STATUS</Single>
+                      <Single Name="ColumnCount" Type="int">2</Single>
+                      <Single Name="RowCount" Type="int">1</Single>
+                      <Single Name="FirstColumnIndex" Type="int">0</Single>
+                      <Single Name="FirstRowIndex" Type="int">0</Single>
+                      <Array Name="ColumnTypes" Type="{16f7aa24-038f-444e-9d81-b001bc091d35}">
+                        <Single Type="{16f7aa24-038f-444e-9d81-b001bc091d35}">String</Single>
+                        <Single Type="{16f7aa24-038f-444e-9d81-b001bc091d35}">String</Single>
+                      </Array>
+                      <Array Name="ColumnNames" Type="string">
+                        <Single Type="string">.m_TextListFile</Single>
+                        <Single Type="string">._stNamespace</Single>
+                      </Array>
+                      <Single Name="BaseType" Type="bool">False</Single>
+                      <Null Name="Bounds" />
+                      <Single Name="ArrayType" Type="{ebaacb5d-5a32-412b-9087-31925070be93}">Invalid</Single>
+                    </Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2597686782</Single>
+                    <Single Name="Value" Type="bool">False</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2880254039</Single>
+                    <Single Name="Value" Type="string"></Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1636817830</Single>
+                    <Single Name="Value" Type="string">%s</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3854506369</Single>
+                    <Single Name="Value" Type="string">TL_Status.m_TextListFile</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2232123230</Single>
+                    <Single Name="Value" Type="string">TL_Status.m_TextListFile</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2685023577</Single>
+                    <Single Name="Value" Type="string">TL_Status.m_TextListFile</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">4036189354</Single>
+                    <Single Name="Value" Type="int">40</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3669839856</Single>
+                    <Single Name="Value" Type="string">HCENTER</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2318311169</Single>
+                    <Single Name="Value" Type="int">1</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3146216842</Single>
+                    <Single Name="Value" Type="int">0</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1882453005</Single>
+                    <Single Name="Value" Type="bool">True</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">175837068</Single>
+                    <Single Name="Value" Type="bool">True</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">550940142</Single>
+                    <Single Name="Value" Type="int">-867</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1473355128</Single>
+                    <Single Name="Value" Type="int">105</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1467829077</Single>
+                    <Single Name="Value" Type="string">%s</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1892666644</Single>
+                    <Single Name="Value" Type="string">TL_Status._stNamespace</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">511219082</Single>
+                    <Single Name="Value" Type="string">TL_Status._stNamespace</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3312258591</Single>
+                    <Single Name="Value" Type="string">TL_Status._stNamespace</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1010392116</Single>
+                    <Single Name="Value" Type="int">40</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1960173153</Single>
+                    <Single Name="Value" Type="string">HCENTER</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1268793537</Single>
+                    <Single Name="Value" Type="int">1</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">368043035</Single>
+                    <Single Name="Value" Type="int">1</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2981964749</Single>
+                    <Single Name="Value" Type="bool">True</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2541022970</Single>
+                    <Single Name="Value" Type="bool">False</Single>
+                  </Single>
+                </List>
+              </Single>
+              <Single Name="VisualElementName" Type="string">ComboBoxTable</Single>
+              <Single Name="VisualElementTypeName" Type="string">VisuFbComboBoxArray</Single>
+              <Single Name="VisualElementIsRectangle" Type="bool">True</Single>
+              <Single Name="VisualElementIdentifier" Type="string">GenElemInst_4</Single>
+              <Null Name="VisualElementOfflinePaintCommands" />
+              <Null Name="VisualElementFrameInformation" />
+              <Dictionary Type="System.Collections.Hashtable" Name="VisualElementInputActions" />
+              <Single Name="VisualElementIdentification" Type="System.Guid">ecc33ca9-9b97-47f2-99c3-b976df033ed7</Single>
+              <Single Name="VisualElementOwningObjectGuid" Type="System.Guid">c39ac3b4-53c9-488a-8396-f744481ae297</Single>
+              <Array Name="LMGuids" Type="System.Guid">
+                <Single Type="System.Guid">ba2113e3-b112-42c3-9571-5f31324e8eef</Single>
+                <Single Type="System.Guid">83811640-29e1-4ff8-9102-c92d4cd9ba8c</Single>
+              </Array>
+              <Dictionary Type="System.Collections.Hashtable" Name="SubElements">
+                <Entry>
+                  <Key>
+                    <Single Type="string">Columns.Column.[0].Template</Single>
+                  </Key>
+                  <Value>
+                    <Single Type="{f86c2928-8614-4cca-824b-e819ac4d58c4}" Method="IArchivable">
+                      <Array Name="ConfiguredComplexInputs" Type="{1de566f6-72a7-494c-9353-9a418172c96e}" />
+                      <List Name="Elements" Type="System.Collections.ArrayList" />
+                      <Null Name="VisualElementDescription" />
+                      <Single Name="VisualElemMemberList" Type="{17e26cd1-bb9b-47fe-a3d5-18fcd63b9c96}" Method="IArchivable">
+                        <List Name="VisualElemMemberList" Type="{a4b83bea-3742-489c-9fe8-d96d68dba7ab}">
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1225741287</Single>
+                            <Single Name="Value" Type="string">VISU_ST_RELATIVE</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1869484343</Single>
+                            <Single Name="Value" Type="short">5</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">494569607</Single>
+                            <Single Name="Value" Type="uint">4278190080</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">2812299069</Single>
+                            <Single Name="Value" Type="uint">4294967295</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">135947015</Single>
+                            <Single Name="Value" Type="uint">4278190080</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">493260384</Single>
+                            <Single Name="Value" Type="uint">4294967295</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">2340015797</Single>
+                            <Single Name="Value" Type="string">HCENTER</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">2565699834</Single>
+                            <Single Name="Value" Type="string">VCENTER</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">4134387352</Single>
+                            <Single Name="Value" Type="string">NONE</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1603690730</Single>
+                            <Single Name="Value" Type="string">Arial</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">4253639993</Single>
+                            <Single Name="Value" Type="short">12</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">2729990903</Single>
+                            <Single Name="Value" Type="uint">0</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1213979116</Single>
+                            <Single Name="Value" Type="uint">0</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">3488306084</Single>
+                            <Single Name="Value" Type="uint">4278190080</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1999528970</Single>
+                            <Single Name="Value" Type="string">&lt;toggle/tap variable&gt;</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">3425622852</Single>
+                            <List Name="Value" Type="System.Collections.ArrayList">
+                              <Single Type="uint">4294967295</Single>
+                            </List>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">885575555</Single>
+                            <List Name="Value" Type="System.Collections.ArrayList">
+                              <Single Type="uint">4278190080</Single>
+                            </List>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">2729504901</Single>
+                            <Single Name="Value" Type="int">0</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1239137909</Single>
+                            <Single Name="Value" Type="int">0</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1054641891</Single>
+                            <Single Name="Value" Type="int">0</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1546887284</Single>
+                            <Single Name="Value" Type="int">150</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">153371798</Single>
+                            <Single Name="Value" Type="int">30</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">3728858389</Single>
+                            <List Name="Value" Type="System.Collections.ArrayList">
+                              <Single Type="{9e842eb2-1463-4af2-b605-4fbb17044f94}" Method="IArchivable">
+                                <Single Name="FontStyle" Type="int">0</Single>
+                                <Single Name="AdditionalFontStyle" Type="ushort">0</Single>
+                                <Single Name="ExplicitColor" Type="int">-16777216</Single>
+                                <Single Name="CanonicalName" Type="string">Font-Heading</Single>
+                                <Single Name="FontName" Type="string">Arial</Single>
+                                <Single Name="DisplayName" Type="string"></Single>
+                                <Single Name="FontSize" Type="int">20</Single>
+                                <Single Name="ScriptIdentification" Type="int">0</Single>
+                                <Single Name="DoubleFontSize" Type="double">0</Single>
+                                <Single Name="NamedColor" Type="{fa491db2-51ff-4bc1-9cd0-ce8c94ff6216}" Method="IArchivable">
+                                  <Single Name="Color" Type="int">-1</Single>
+                                  <Single Name="CanonicalName" Type="string">White</Single>
+                                </Single>
+                              </Single>
+                            </List>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">4171957040</Single>
+                            <List Name="Value" Type="System.Collections.ArrayList">
+                              <Single Type="uint">4294954959</Single>
+                            </List>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1670709118</Single>
+                            <List Name="Value" Type="System.Collections.ArrayList">
+                              <Single Type="uint">4294901760</Single>
+                            </List>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">3254497565</Single>
+                            <Single Name="Value" Type="int">75</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">3070001547</Single>
+                            <Single Name="Value" Type="int">15</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">2764776250</Single>
+                            <Single Name="Value" Type="uint">1</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">3851392753</Single>
+                            <Single Name="Value" Type="string">HCENTER</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">339296383</Single>
+                            <Single Name="Value" Type="string">VCENTER</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">365730219</Single>
+                            <Single Name="Value" Type="string">VISU_ST_RECTANGLE</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1636817830</Single>
+                            <Single Name="Value" Type="string"></Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1409698558</Single>
+                            <Single Name="Value" Type="string"></Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">2477733581</Single>
+                            <Single Name="Value" Type="string">TL_Status.m_TextListFile</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">3719097617</Single>
+                            <Single Name="Value" Type="int">0</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1649127785</Single>
+                            <Single Name="Value" Type="int">10</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">357335551</Single>
+                            <Single Name="Value" Type="int">10</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">2422045748</Single>
+                            <Single Name="Value" Type="int">150</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">2134141914</Single>
+                            <Single Name="Value" Type="int">30</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">390574330</Single>
+                            <Single Name="Value" Type="string"></Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">571893170</Single>
+                            <Single Name="Value" Type="string"></Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">550940142</Single>
+                            <Single Name="Value" Type="int">0</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">1473355128</Single>
+                            <Single Name="Value" Type="int">0</Single>
+                          </Single>
+                          <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                            <Single Name="Id" Type="long">836367082</Single>
+                            <Single Name="Value" Type="string">BS_HOLLOW</Single>
+                          </Single>
+                        </List>
+                      </Single>
+                      <Single Name="VisualElementName" Type="string">Rectangle</Single>
+                      <Single Name="VisualElementTypeName" Type="string">VisuFbElemSimple</Single>
+                      <Single Name="VisualElementIsRectangle" Type="bool">True</Single>
+                      <Single Name="VisualElementIdentifier" Type="string">Columns.Column.[0].Template</Single>
+                      <Null Name="VisualElementOfflinePaintCommands" />
+                      <Null Name="VisualElementFrameInformation" />
+                      <Dictionary Type="System.Collections.Hashtable" Name="VisualElementInputActions" />
+                      <Single Name="VisualElementIdentification" Type="System.Guid">0b500a1f-8001-4165-9ffa-8bc086ac54c0</Single>
+                      <Single Name="VisualElementOwningObjectGuid" Type="System.Guid">c39ac3b4-53c9-488a-8396-f744481ae297</Single>
+                      <Array Name="LMGuids" Type="System.Guid" />
+                      <Dictionary Type="System.Collections.Hashtable" Name="SubElements" />
+                      <Single Name="VisualElementId" Type="int">0</Single>
+                      <List Name="UserManagementAccessRights" Type="System.Collections.ArrayList" />
+                      <Single Name="AnimationDuration" Type="string">0</Single>
+                      <Single Name="BringToForeground" Type="string"></Single>
+                      <Single Name="ElementVersion" Type="byte">1</Single>
+                      <Null Name="TabOrder" />
+                    </Single>
+                  </Value>
+                </Entry>
+              </Dictionary>
+              <Single Name="VisualElementId" Type="int">5</Single>
               <List Name="UserManagementAccessRights" Type="System.Collections.ArrayList" />
               <Single Name="AnimationDuration" Type="string">0</Single>
               <Single Name="BringToForeground" Type="string"></Single>
@@ -784,18 +1636,18 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">FB_Reinit</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">764535b5-2912-44ad-9e21-1e52f76ee047</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
                   <Single Type="string">FB_Exit</Single>
                 </Key>
                 <Value>
                   <Single Type="System.Guid">da60e512-6dee-4596-8eb8-61d08166369a</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
+                  <Single Type="string">FB_Reinit</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">764535b5-2912-44ad-9e21-1e52f76ee047</Single>
                 </Value>
               </Entry>
             </Dictionary>
@@ -935,7 +1787,7 @@
           </Single>
           <Single Name="DialogDut" Type="System.Guid">a1a35fd3-af51-4332-96fe-e6eb1113a1eb</Single>
         </Single>
-        <Single Name="LastUsedIdForIdentifier" Type="int">3</Single>
+        <Single Name="LastUsedIdForIdentifier" Type="int">4</Single>
         <Single Name="TextDocument" Type="{f3878285-8e4f-490b-bb1b-9acbb7eb04db}" Method="IArchivable">
           <Single Name="TextBlobForSerialisation" Type="string">VAR_IN_OUT
 	
@@ -963,8 +1815,8 @@ END_VAR</Single>
               </Key>
               <Value>
                 <Single Type="{6ad3e88f-aee2-4766-a7ea-a8790037ef51}" Method="IArchivable">
-                  <Single Name="Width" Type="int">392</Single>
-                  <Single Name="Height" Type="int">244</Single>
+                  <Single Name="Width" Type="int">396</Single>
+                  <Single Name="Height" Type="int">317</Single>
                 </Single>
               </Value>
             </Entry>
@@ -974,8 +1826,8 @@ END_VAR</Single>
               </Key>
               <Value>
                 <Single Type="{6ad3e88f-aee2-4766-a7ea-a8790037ef51}" Method="IArchivable">
-                  <Single Name="Width" Type="int">393</Single>
-                  <Single Name="Height" Type="int">244</Single>
+                  <Single Name="Width" Type="int">397</Single>
+                  <Single Name="Height" Type="int">317</Single>
                 </Single>
               </Value>
             </Entry>
@@ -985,8 +1837,8 @@ END_VAR</Single>
               </Key>
               <Value>
                 <Single Type="{6ad3e88f-aee2-4766-a7ea-a8790037ef51}" Method="IArchivable">
-                  <Single Name="Width" Type="int">393</Single>
-                  <Single Name="Height" Type="int">244</Single>
+                  <Single Name="Width" Type="int">397</Single>
+                  <Single Name="Height" Type="int">317</Single>
                 </Single>
               </Value>
             </Entry>

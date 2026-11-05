@@ -324,6 +324,16 @@ def vu_find_element(visu, ref):
     return hits[0]
 
 
+def vu_refetch(visu, elem):
+    """Fresh wrapper of elem: after set_frame_references the wrapper of a
+    newly added element keeps a stale ReadOnlyElement (no references)."""
+    uid = vu_uid(elem)
+    for e in vu_elements(visu):
+        if vu_uid(e) == uid:
+            return e
+    raise RuntimeError("Element %s vanished from '%s'." % (uid, visu.get_name()))
+
+
 def vu_unique_name(visu, base):
     names = set([_to_unicode(e.get_property("Element name")) for e in vu_elements(visu)])
     if base not in names:
@@ -383,6 +393,7 @@ def vu_apply_frame(project, visu, elem, frame, label):
             saved = vu_frame_json(elem) or []
             elem.set_frame_references(vu_ref_list(visu, []))
             elem.set_frame_references(vu_ref_list(visu, refs))
+            elem = vu_refetch(visu, elem)
             changes.append((u"frame.references", cur_names, list(refs)))
             # keep parameter values of references that stayed
             for r in saved:
@@ -433,6 +444,7 @@ def vu_refresh_frames_for(project, visu_name):
             names = [r[0] for r in refs]
             e.set_frame_references(vu_ref_list(v, []))
             e.set_frame_references(vu_ref_list(v, names))
+            e = vu_refetch(v, e)
             new_refs = dict(vu_frame_refs(e))
             dropped = []
             for r in saved:

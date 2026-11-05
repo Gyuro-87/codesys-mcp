@@ -1343,7 +1343,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
         'disconnect_from_device', { PROJECT_FILE_PATH: escaped },
-        ['ensure_project_open']
+        ['ensure_project_open', 'ensure_online_connection']
       );
       const result = await executor.executeScript(script);
       return formatToolResponse(result, `Disconnected from device for ${args.projectFilePath}.`);

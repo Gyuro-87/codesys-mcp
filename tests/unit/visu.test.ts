@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as path from 'path';
 import {
-  CATALOG, findType, friendlyType, prepareAddElements, prepareUpdates, encodeVisuPayload,
+  getCatalog, findType, friendlyType, prepareAddElements, prepareUpdates, encodeVisuPayload,
   VisuValidationError, shapeElement, formatVisuIndex, formatAddResult, formatUpdateResult,
   formatDeleteResult, formatInterfaceResult, formatElementTypes, RawElement,
 } from '../../src/visu';
@@ -36,7 +36,7 @@ describe('visu catalog', () => {
     const rect = findType('Rectangle')!;
     expect(rect.properties.find((p) => p.path === 'Position.X')?.kind).toBe('int');
     expect(rect.properties.find((p) => p.path === 'State variables.Invisible')?.kind).toBe('expression');
-    expect(CATALOG.types.every((t) => t.properties.every((p) => p.path !== 'Type of element'))).toBe(true);
+    expect(getCatalog().types.every((t) => t.properties.every((p) => p.path !== 'Type of element'))).toBe(true);
   });
 });
 
@@ -152,7 +152,7 @@ describe('visu formatting', () => {
     uid: 'u1', index: 0, id: 3, typeName: 'VisuFbElemSimple', elementName: 'Rectangle', shape: 'VISU_ST_CIRCLE',
     name: 'lamp', x: 1, y: 2, width: 3, height: 4,
     properties: {
-      'Position.X': 1, 'Type of element': 'VISU_ST_CIRCLE',
+      'Position.X': 1, 'Type of element': 'VISU_ST_CIRCLE', 'Center.X': 12,
       'Color variables.Normal state.Fill color': 'SEL(a, 1, 2)',
       'State variables.Invisible': '',
       'Color variables.Toggle color': '<toggle/tap variable>',
@@ -173,7 +173,8 @@ describe('visu formatting', () => {
 
   it('includeDefaults lists everything except the dedicated fields', () => {
     const e = shapeElement(raw, true) as { properties: Record<string, unknown> };
-    expect(Object.keys(e.properties)).toHaveLength(6);
+    expect(Object.keys(e.properties)).toHaveLength(7);
+    expect(e.properties['Center.X']).toBe(12);
   });
 
   it('keeps the CODESYS TypeName of element types unknown to the tools', () => {
