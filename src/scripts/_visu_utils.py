@@ -1,0 +1,684 @@
+# Shared helpers for the visualization tools (list_visualizations,
+# get_visualization, create_visualization, set_visualization_interface,
+# add/update/delete_visu_elements). Prepended after _text_utils and
+# find_object_by_path.
+#
+# API (SP20 P5, ScriptDriverVisualization.plugin 4.7.0.0, no stub file):
+#   app/folder.create_visualobject(name)
+#   visu.visual_element_list: add_element(VisualElementType), add_element_copy,
+#       remove(elem), remove_id(id), iteration, len()
+#   visu.input_action_factory: create_change_shown_visualization,
+#       create_write_variable, create_write_variable_default,
+#       create_execute_st_code
+#   visu.create_frame_reference(name)   (does NOT check that name exists)
+#   elem.get_property(path) / elem.set_property(path, value)
+#       path = English display path of the property editor, e.g. 'Position.X'
+#   elem.add_input_action(action, InputActionEventType)
+#   elem.set_frame_references(List[IScriptVisualFrameReference])
+#   elem.id is reused after deletes; elem.ReadOnlyElement.Identification
+#   (GUID) is stable and is used as element uid.
+# The visualization interface is not exposed; it is read and written through
+# export_native/import_native (TextDocument/TextBlobForSerialisation).
+
+import System
+
+VU_VISU_TYPE = u"f18bec89-9fef-401d-9953-2f11739a6808"
+VU_VM_TYPE = u"4d3fdb8f-ab50-4c35-9d3a-d4bb9bb9a628"
+VU_STYLE_TYPE = u"8e687a04-7ca7-42d3-be06-fcbda676c5ef"
+VU_NS = "_3S.CoDeSys.ScriptDriverVisualization.VisualObject."
+
+_vu_cache = {}
+
+
+def vu_decode_payload(b64):
+    """Decode a base64(utf-8 JSON) payload sent by the TS layer."""
+    import json
+    if not b64:
+        return {}
+    raw = System.Convert.FromBase64String(b64)
+    return json.loads(System.Text.Encoding.UTF8.GetString(raw))
+
+
+def _vu_assembly(name):
+    for a in System.AppDomain.CurrentDomain.GetAssemblies():
+        if a.GetName().Name == name:
+            return a
+    raise RuntimeError("CODESYS assembly '%s' is not loaded (visualization plugin missing?)." % name)
+
+
+def vu_type(short_name):
+    key = "t:" + short_name
+    if key not in _vu_cache:
+        t = _vu_assembly("ScriptDriverVisualization.plugin").GetType(VU_NS + short_name)
+        if t is None:
+            raise RuntimeError("Visualization scripting type '%s' not found." % short_name)
+        _vu_cache[key] = t
+    return _vu_cache[key]
+
+
+def vu_enum(type_name, value):
+    t = vu_type(type_name)
+    names = list(System.Enum.GetNames(t))
+    if value not in names:
+        raise ValueError("Unknown %s '%s'. Valid: %s" % (type_name, value, ", ".join(names)))
+    return System.Enum.Parse(t, value)
+
+
+def vu_localizer():
+    if "lp" not in _vu_cache:
+        t = _vu_assembly("VisualElem.plugin").GetType("_3S.CoDeSys.VisualElem.LocalizedProperties")
+        _vu_cache["lp"] = t.GetProperty("Singleton").GetValue(None, None)
+    return _vu_cache["lp"]
+
+
+# --- objects -----------------------------------------------------------------
+
+def vu_type_of(obj):
+    try:
+        return unicode(obj.type).lower()
+    except Exception:
+        return u""
+
+
+def vu_is_visu(obj):
+    return vu_type_of(obj) == VU_VISU_TYPE
+
+
+def vu_object_path(obj):
+    parts = []
+    cur = obj
+    guard = 0
+    while cur is not None and guard < 64:
+        guard += 1
+        try:
+            if getattr(cur, 'is_root', False):
+                break
+        except Exception:
+            pass
+        try:
+            parts.append(_to_unicode(cur.get_name()))
+        except Exception:
+            break
+        try:
+            cur = cur.parent
+        except Exception:
+            break
+    parts.reverse()
+    return u"/".join(parts)
+
+
+def vu_resolve_visu(project, path, writable=False):
+    obj = find_object_by_path_robust(project, path, "visualization")
+    if obj is None:
+        raise ValueError("Visualization not found: '%s'" % path)
+    t = vu_type_of(obj)
+    if t in (VU_VM_TYPE, VU_STYLE_TYPE):
+        raise ValueError("'%s' is the Visualization Manager / visualization style; it is protected and cannot be %s here." % (path, "modified" if writable else "read"))
+    if t != VU_VISU_TYPE:
+        raise TypeError("'%s' is not a visualization." % path)
+    return obj
+
+
+def vu_all_visus(project):
+    result = []
+    for o in project.get_children(True):
+        if vu_is_visu(o):
+            result.append(o)
+    return result
+
+
+def vu_find_visu_by_name(project, name):
+    """Visualization referenced by name (frames, change-shown-visu)."""
+    hits = [v for v in vu_all_visus(project) if v.get_name() == name]
+    if not hits:
+        raise ValueError("Referenced visualization '%s' does not exist in the project." % name)
+    return hits[0]
+
+
+# --- values ------------------------------------------------------------------
+
+_VU_NET_INTS = (System.Byte, System.SByte, System.Int16, System.UInt16, System.Int32,
+                System.UInt32, System.Int64, System.UInt64)
+
+
+def vu_value(v):
+    """CODESYS property value -> JSON-safe value. Objects (style colors,
+    fonts) become {'complex': text} and are read-only for the tools."""
+    if v is None:
+        return None
+    if isinstance(v, (bool, System.Boolean)):
+        return bool(v)
+    if isinstance(v, (int, long) + _VU_NET_INTS):
+        return int(v)
+    if isinstance(v, basestring):
+        return _to_unicode(v)
+    try:
+        return {u"complex": _to_unicode(v.ToString())}
+    except Exception:
+        return {u"complex": u"?"}
+
+
+# --- elements ----------------------------------------------------------------
+
+def vu_uid(elem):
+    return unicode(elem.ReadOnlyElement.Identification)
+
+
+def vu_shape(elem):
+    """VISU_ST_* of Rectangle/RoundedRectangle/Ellipse ('' = rectangle)."""
+    ro = elem.ReadOnlyElement
+    try:
+        nodes = ro.DescriptionTree.TypeNodes
+        for k in range(len(nodes)):
+            if nodes[k].Name == "m_StaticType":
+                m = ro.MemberList.GetVisualElemMemberByTypeNodeId(nodes[k].CRCIdNumber)
+                if m is not None and m.Value is not None:
+                    return _to_unicode(m.Value)
+                return u""
+    except Exception:
+        pass
+    return None
+
+
+def vu_property_nodes(elem):
+    """[(display path, accepts_expression)] of the element's leaf properties."""
+    lp = vu_localizer()
+    out = []
+    seen = set()
+
+    def walk(n, parts):
+        try:
+            nm = lp.GetName(n)
+        except Exception:
+            nm = None
+        vis = bool(nm) and bool(n.DisplayTextId)
+        p2 = parts + [_to_unicode(nm)] if vis else parts
+        cc = n.ChildCount
+        if cc == 0 and vis:
+            path = u".".join(p2)
+            if path not in seen:
+                seen.add(path)
+                out.append((path, bool(getattr(n, "AcceptsExpression", False))))
+        for k in range(cc):
+            walk(n[k], p2)
+
+    nodes = elem.ReadOnlyElement.DescriptionTree.TypeNodes
+    for k in range(len(nodes)):
+        walk(nodes[k], [])
+    for p, ex in ((u"Input configuration.Tap.Variable", True), (u"Input configuration.Tap.Tap FALSE", False),
+                  (u"Input configuration.Toggle.Variable", True)):
+        if p not in seen:
+            out.append((p, ex))
+    return out
+
+
+def vu_property_paths(elem):
+    return [p for p, _ in vu_property_nodes(elem)]
+
+
+def vu_read_props(elem):
+    props = {}
+    for path in vu_property_paths(elem):
+        if path.startswith(u"References"):
+            continue
+        try:
+            props[path] = vu_value(elem.get_property(path))
+        except Exception:
+            pass
+    return props
+
+
+def vu_frame_refs(elem):
+    """[(visu_name, [param, ...])] of a frame element, else None."""
+    ro = elem.ReadOnlyElement
+    try:
+        if not ro.IsFrame:
+            return None
+    except Exception:
+        return None
+    nodes = ro.DescriptionTree.TypeNodes
+    for k in range(len(nodes)):
+        if nodes[k].Name == "m_References":
+            arr = nodes[k][0]
+            refs = []
+            for i in range(arr.ChildCount):
+                rn = arr[i]
+                name = _to_unicode(getattr(rn, "ReferencedVisualization", u""))
+                params = [_to_unicode(rn[j].Name) for j in range(rn.ChildCount)]
+                refs.append((name, params))
+            return refs
+    return []
+
+
+def vu_frame_json(elem):
+    refs = vu_frame_refs(elem)
+    if refs is None:
+        return None
+    out = []
+    for name, params in refs:
+        vals = {}
+        for p in params:
+            try:
+                vals[p] = vu_value(elem.get_property(u"References.%s.%s" % (name, p)))
+            except Exception:
+                vals[p] = None
+        out.append({u"visualization": name, u"params": vals})
+    return out
+
+
+def vu_input_events(elem):
+    out = []
+    try:
+        evs = elem.ReadOnlyElement.InputEvents
+    except Exception:
+        return out
+    for ev in evs:
+        acts = []
+        for a in ev.Actions:
+            acts.append({u"type": _to_unicode(a.GetType().Name), u"text": _to_unicode(a.ToString())})
+        out.append({u"event": _to_unicode(ev.EventName), u"actions": acts})
+    return out
+
+
+def vu_element_json(elem, index, include_props=True):
+    ro = elem.ReadOnlyElement
+    d = {
+        u"uid": vu_uid(elem),
+        u"index": index,
+        u"id": int(elem.id),
+        u"typeName": _to_unicode(ro.TypeName),
+        u"elementName": _to_unicode(ro.ElementName),
+        u"shape": vu_shape(elem),
+        u"name": vu_value(elem.get_property("Element name")),
+        u"x": vu_value(elem.get_property("Position.X")),
+        u"y": vu_value(elem.get_property("Position.Y")),
+        u"width": vu_value(elem.get_property("Position.Width")),
+        u"height": vu_value(elem.get_property("Position.Height")),
+    }
+    if include_props:
+        d[u"properties"] = vu_read_props(elem)
+    fr = vu_frame_json(elem)
+    if fr is not None:
+        d[u"frame"] = fr
+    evs = vu_input_events(elem)
+    if evs:
+        d[u"inputEvents"] = evs
+    return d
+
+
+def vu_elements(visu):
+    return [e for e in visu.visual_element_list]
+
+
+def vu_find_element(visu, ref):
+    """Element by uid (GUID) or by element name. Raises if missing/ambiguous."""
+    ref = _to_unicode(ref)
+    elems = vu_elements(visu)
+    hits = [e for e in elems if vu_uid(e).lower() == ref.lower()]
+    if not hits:
+        hits = [e for e in elems if _to_unicode(e.get_property("Element name")) == ref]
+    if not hits:
+        raise ValueError("Element '%s' not found in '%s' (use uid or element name)." % (ref, visu.get_name()))
+    if len(hits) > 1:
+        raise ValueError("Element name '%s' is ambiguous in '%s'; use the uid." % (ref, visu.get_name()))
+    return hits[0]
+
+
+def vu_unique_name(visu, base):
+    names = set([_to_unicode(e.get_property("Element name")) for e in vu_elements(visu)])
+    if base not in names:
+        return base
+    i = 1
+    while (u"%s_%d" % (base, i)) in names:
+        i += 1
+    return u"%s_%d" % (base, i)
+
+
+def vu_set_props(elem, props, label):
+    """Apply {path: value}; returns [(path, old, new)]. Raises on the first
+    failing path (CODESYS rejects unknown paths)."""
+    changes = []
+    for path in sorted(props.keys()):
+        value = props[path]
+        try:
+            old = vu_value(elem.get_property(path))
+        except Exception:
+            raise ValueError("%s: unknown property '%s'." % (label, path))
+        if value is None:
+            value = u""
+        if old == value:
+            continue
+        try:
+            elem.set_property(path, value)
+        except Exception as e:
+            raise ValueError("%s: cannot set '%s' = %r: %s" % (label, path, value, e))
+        changes.append((path, old, value))
+    return changes
+
+
+# --- frames ------------------------------------------------------------------
+
+def vu_ref_list(visu, names):
+    L = System.Collections.Generic.List[vu_type("IScriptVisualFrameReference")]()
+    for n in names:
+        L.Add(visu.create_frame_reference(n))
+    return L
+
+
+def vu_apply_frame(project, visu, elem, frame, label):
+    """frame = {references: [names], params: {param | 'VIS.param': expr}}.
+    Returns list of change tuples."""
+    changes = []
+    refs = frame.get(u"references")
+    current = vu_frame_refs(elem)
+    if current is None:
+        raise ValueError("%s is not a frame element; 'frame' is not allowed." % label)
+    if refs is not None:
+        for n in refs:
+            vu_find_visu_by_name(project, n)
+            if n == visu.get_name():
+                raise ValueError("%s: a frame cannot reference its own visualization '%s'." % (label, n))
+        cur_names = [r[0] for r in current]
+        if cur_names != list(refs):
+            saved = vu_frame_json(elem) or []
+            elem.set_frame_references(vu_ref_list(visu, []))
+            elem.set_frame_references(vu_ref_list(visu, refs))
+            changes.append((u"frame.references", cur_names, list(refs)))
+            # keep parameter values of references that stayed
+            for r in saved:
+                for p, v in r[u"params"].items():
+                    if r[u"visualization"] in refs and v:
+                        path = u"References.%s.%s" % (r[u"visualization"], p)
+                        try:
+                            if _to_unicode(elem.get_property(path)) != v:
+                                elem.set_property(path, v)
+                        except Exception:
+                            pass
+            current = vu_frame_refs(elem)
+    params = frame.get(u"params") or {}
+    if params:
+        if not current:
+            raise ValueError("%s: frame has no referenced visualization; set 'references' first." % label)
+        avail = {}
+        for name, plist in current:
+            for p in plist:
+                avail[u"%s.%s" % (name, p)] = True
+        for key in sorted(params.keys()):
+            full = key
+            if u"." not in key:
+                if len(current) != 1:
+                    raise ValueError("%s: parameter '%s' is ambiguous with %d references; use 'VIS_Name.%s'." % (label, key, len(current), key))
+                full = u"%s.%s" % (current[0][0], key)
+            if full not in avail:
+                raise ValueError("%s: '%s' is not a parameter of the referenced interface (available: %s). Check the interface or compile once." % (label, full, ", ".join(sorted(avail.keys())) or "none"))
+            path = u"References." + full
+            old = _to_unicode(elem.get_property(path))
+            new = params[key] or u""
+            if old != new:
+                elem.set_property(path, new)
+                changes.append((path, old, new))
+    return changes
+
+
+def vu_refresh_frames_for(project, visu_name):
+    """Re-resolve every frame that references visu_name (after an interface
+    change). Parameter values are kept by name; dropped ones are reported."""
+    report = []
+    for v in vu_all_visus(project):
+        for e in vu_elements(v):
+            refs = vu_frame_refs(e)
+            if not refs or visu_name not in [r[0] for r in refs]:
+                continue
+            saved = vu_frame_json(e) or []
+            names = [r[0] for r in refs]
+            e.set_frame_references(vu_ref_list(v, []))
+            e.set_frame_references(vu_ref_list(v, names))
+            new_refs = dict(vu_frame_refs(e))
+            dropped = []
+            for r in saved:
+                for p, val in r[u"params"].items():
+                    if not val:
+                        continue
+                    if p in new_refs.get(r[u"visualization"], []):
+                        path = u"References.%s.%s" % (r[u"visualization"], p)
+                        if _to_unicode(e.get_property(path)) != val:
+                            e.set_property(path, val)
+                    else:
+                        dropped.append(u"%s.%s := %s" % (r[u"visualization"], p, val))
+            report.append({u"visualization": vu_object_path(v), u"element": vu_uid(e),
+                           u"name": vu_value(e.get_property("Element name")), u"droppedParams": dropped})
+    return report
+
+
+# --- input actions -----------------------------------------------------------
+
+def vu_add_action(project, visu, elem, spec, label):
+    f = visu.input_action_factory
+    event = spec.get(u"event") or u"OnMouseClick"
+    ev = vu_enum("InputActionEventType", event)
+    kind = spec.get(u"type")
+    if kind == u"ChangeShownVisualization":
+        target = spec.get(u"visualization")
+        if not target:
+            raise ValueError("%s: ChangeShownVisualization needs 'visualization'." % label)
+        vu_find_visu_by_name(project, target)
+        a = f.create_change_shown_visualization(vu_enum("ChangeShownVisualizationType", "Assignment"), target)
+    elif kind == u"WriteVariable":
+        a = f.create_write_variable(
+            spec.get(u"variable") or u"",
+            spec.get(u"inputType") or u"Default",
+            u"" if spec.get(u"min") is None else unicode(spec.get(u"min")),
+            u"" if spec.get(u"max") is None else unicode(spec.get(u"max")),
+            spec.get(u"dialogTitle") or u"",
+            bool(spec.get(u"password")),
+            bool(spec.get(u"useTextOutputVariable", True)))
+    elif kind == u"ExecuteST":
+        code = spec.get(u"code")
+        if not code:
+            raise ValueError("%s: ExecuteST needs 'code'." % label)
+        a = f.create_execute_st_code(code)
+    else:
+        raise ValueError("%s: unknown action type '%s' (ChangeShownVisualization, WriteVariable, ExecuteST)." % (label, kind))
+    elem.add_input_action(a, ev)
+    return (u"action.%s" % event, None, u"%s" % a)
+
+
+# --- templates (element types without a VisualElementType value) ------------
+
+def vu_template_copy(project, visu, type_name, template_file):
+    """Copy the template element with TypeName type_name into visu.
+
+    The bundled template export is imported under a temporary name and GUID,
+    the element is copied with add_element_copy and the temporary
+    visualization is removed again.
+    """
+    import re, os
+    if not os.path.exists(template_file):
+        raise RuntimeError("Template file missing: %s" % template_file)
+    txt = System.IO.File.ReadAllText(template_file, System.Text.Encoding.UTF8)
+    m = re.search(r'<Single Name="Guid" Type="System.Guid">([0-9a-fA-F-]{36})</Single>', txt)
+    if not m:
+        raise RuntimeError("Template file has no object GUID.")
+    tmp_name = u"__mcp_tpl_%s" % System.Guid.NewGuid().ToString("N")[:8]
+    txt = txt.replace(m.group(1), System.Guid.NewGuid().ToString())
+    txt = re.sub(r'(<Single Name="Name" Type="string">)VIS_Templates(</Single>)', r'\g<1>' + tmp_name + r'\g<2>', txt, 1)
+    tmp_path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), tmp_name + ".export")
+    System.IO.File.WriteAllText(tmp_path, txt, System.Text.UTF8Encoding(False))
+    app = None
+    p = visu
+    while p is not None:
+        if getattr(p, "is_application", False):
+            app = p
+            break
+        p = p.parent
+    if app is None:
+        raise RuntimeError("Visualization '%s' is not below an application." % visu.get_name())
+    try:
+        app.import_native(tmp_path)
+        tpl = [c for c in app.get_children(False) if c.get_name() == tmp_name]
+        if not tpl:
+            raise RuntimeError("Template import failed.")
+        tpl = tpl[0]
+        try:
+            src = [e for e in vu_elements(tpl) if e.ReadOnlyElement.TypeName == type_name]
+            if not src:
+                raise ValueError("Template element type '%s' is not in the template file." % type_name)
+            copy = visu.visual_element_list.add_element_copy(src[0])
+        finally:
+            tpl.remove()
+    finally:
+        try:
+            System.IO.File.Delete(tmp_path)
+        except Exception:
+            pass
+    # template values must not leak: clear expression-valued properties
+    for path, is_expr in vu_property_nodes(copy):
+        if not is_expr:
+            continue
+        try:
+            v = copy.get_property(path)
+        except Exception:
+            continue
+        if isinstance(v, basestring) and v:
+            copy.set_property(path, u"")
+    return copy
+
+
+# --- interface (native export/import) ----------------------------------------
+
+_VU_BLOB_RE = r'(<Single Name="TextBlobForSerialisation" Type="string">)(.*?)(</Single>)'
+
+
+def _vu_xml_unescape(s):
+    return s.replace(u"&lt;", u"<").replace(u"&gt;", u">").replace(u"&quot;", u'"').replace(u"&apos;", u"'").replace(u"&amp;", u"&")
+
+
+def _vu_xml_escape(s):
+    return s.replace(u"&", u"&amp;").replace(u"<", u"&lt;").replace(u">", u"&gt;")
+
+
+def vu_export_text(visu):
+    tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), u"__mcp_visu_%s.export" % System.Guid.NewGuid().ToString("N"))
+    try:
+        visu.export_native(tmp, True)
+        return System.IO.File.ReadAllText(tmp, System.Text.Encoding.UTF8)
+    finally:
+        try:
+            System.IO.File.Delete(tmp)
+        except Exception:
+            pass
+
+
+def vu_read_interface(visu, text=None):
+    import re
+    if text is None:
+        text = vu_export_text(visu)
+    hits = re.findall(_VU_BLOB_RE, text, re.S)
+    if len(hits) != 1:
+        raise RuntimeError("Interface declaration not found unambiguously in the export (%d hit(s))." % len(hits))
+    return _vu_xml_unescape(_to_unicode(hits[0][1]))
+
+
+def vu_normalize_decl(decl):
+    d = _to_unicode(decl).replace(u"\r\n", u"\n").replace(u"\n", u"\r\n")
+    if not d.endswith(u"\r\n"):
+        d += u"\r\n"
+    return d
+
+
+def vu_write_interface(project, visu, decl):
+    """Replace the interface declaration via native export/import (GUID and
+    elements are kept). Returns the new visualization object."""
+    import re
+    text = vu_export_text(visu)
+    m = list(re.finditer(_VU_BLOB_RE, text, re.S))
+    if len(m) != 1:
+        raise RuntimeError("Interface declaration not found unambiguously in the export.")
+    m = m[0]
+    new_text = text[:m.start(2)] + _vu_xml_escape(vu_normalize_decl(decl)) + text[m.end(2):]
+    tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), u"__mcp_visu_%s.export" % System.Guid.NewGuid().ToString("N"))
+    System.IO.File.WriteAllText(tmp, new_text, System.Text.UTF8Encoding(False))
+    guid = visu.guid
+    parent = visu.parent
+    errors = []
+
+    import scriptengine as _se
+
+    class Handler(_se.NativeImportHandler):
+        def conflict(self, name, existingObject, newguid):
+            return _se.NativeImportResolve.replace
+
+        def progress(self, name, pastedObject, exception):
+            if exception:
+                errors.append(_to_unicode(exception))
+
+        def skipped(self, name):
+            errors.append(u"skipped %s" % (name,))
+
+    try:
+        res = parent.import_native(tmp, None, Handler())
+    finally:
+        try:
+            System.IO.File.Delete(tmp)
+        except Exception:
+            pass
+    if errors:
+        raise RuntimeError("Interface import reported: %s" % "; ".join(errors))
+    new = [c for c in parent.get_children(False) if c.guid == guid]
+    if not new:
+        raise RuntimeError("Visualization lost after interface import (result %s); restore the backup." % res)
+    return new[0]
+
+
+# --- backup / restore --------------------------------------------------------
+
+def vu_restore(project, visu_guid, parent, backup_path):
+    """Put the visualization back from its native backup (replace import)."""
+    import scriptengine as _se
+    errors = []
+
+    class Handler(_se.NativeImportHandler):
+        def conflict(self, name, existingObject, newguid):
+            return _se.NativeImportResolve.replace
+
+        def progress(self, name, pastedObject, exception):
+            if exception:
+                errors.append(_to_unicode(exception))
+
+        def skipped(self, name):
+            errors.append(u"skipped %s" % (name,))
+
+    parent.import_native(backup_path, None, Handler())
+    if errors:
+        raise RuntimeError("restore reported: %s" % "; ".join(errors))
+    if not [c for c in parent.get_children(False) if c.guid == visu_guid]:
+        raise RuntimeError("visualization missing after restore")
+
+
+def vu_guarded(project, visu, backup_path, fn):
+    """Run fn(); on failure restore the visualization from backup_path and
+    re-raise with a note whether the rollback worked."""
+    guid = visu.guid
+    parent = visu.parent
+    try:
+        return fn()
+    except Exception as e:
+        try:
+            vu_restore(project, guid, parent, backup_path)
+            note = "all changes of this call were rolled back from the backup"
+        except Exception as re_err:
+            note = "ROLLBACK FAILED (%s); restore manually from %s" % (re_err, backup_path)
+        raise RuntimeError("%s (%s)" % (e, note))
+
+
+def vu_backup(project, visu):
+    """Native export of the visualization next to the project file."""
+    import os
+    proj = _to_unicode(project.path)
+    d = os.path.join(os.path.dirname(proj), os.path.splitext(os.path.basename(proj))[0] + u".visu-backup")
+    if not os.path.isdir(d):
+        os.makedirs(d)
+    stamp = System.DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")
+    path = os.path.join(d, u"%s-%s.export" % (visu.get_name(), stamp))
+    visu.export_native(path, True)
+    return path
