@@ -20,10 +20,15 @@ try:
     # if the runtime isn't reachable, which makes "disconnect when not
     # connected" fail loudly instead of being a no-op. Try create_online_
     # application directly and treat any failure as "already disconnected".
+    # create_online_application needs an executor frame (with_executor from
+    # ensure_online_connection); without it it raises 'Stack empty', which
+    # used to be mistaken for 'not connected' and left the session logged in.
     online_app = None
     try:
-        online_app = script_engine.online.create_online_application(target_app)
+        online_app = with_executor(script_engine.online.create_online_application, target_app)
     except Exception as e:
+        if "Stack empty" in str(e):
+            raise RuntimeError("Cannot reach the online application (Stack empty); log out via Online -> Logout in the IDE.")
         print("DEBUG: create_online_application raised: %s" % e)
 
     if online_app is None:
@@ -31,16 +36,20 @@ try:
         print("SCRIPT_SUCCESS: Already disconnected.")
         sys.exit(0)
 
-    if hasattr(online_app, 'logout'):
-        try:
-            online_app.logout()
-            print("DEBUG: Logout successful.")
-        except Exception as e:
-            # Logout while already-disconnected is benign on most CODESYS
-            # versions; surface as success but log the detail.
-            print("DEBUG: logout() raised (treating as already-out): %s" % e)
-    else:
+    if not hasattr(online_app, 'logout'):
         raise TypeError("Online application does not support logout().")
+    try:
+        was_logged_in = bool(online_app.is_logged_in)
+    except Exception:
+        was_logged_in = True
+    if was_logged_in:
+        with_executor(online_app.logout)
+        print("DEBUG: Logout successful.")
+    try:
+        if online_app.is_logged_in:
+            raise RuntimeError("Still logged in after logout().")
+    except AttributeError:
+        pass
 
     print("Disconnected from device for application: %s" % app_name)
     print("SCRIPT_SUCCESS: Disconnected from device successfully.")
