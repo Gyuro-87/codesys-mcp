@@ -1,0 +1,4775 @@
+{
+ "generatedWith": "CODESYS", 
+ "types": [
+  {
+   "elementName": "Rectangle", 
+   "properties": [
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": 75, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 15, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Fill color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Fill color"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Appearance.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "BS_SOLID", 
+      "BS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Fill attributes"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Line style"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Text properties.Font alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line width"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Fill attributes"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line style"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "Rectangle", 
+   "typeName": "VisuFbElemSimple"
+  }, 
+  {
+   "elementName": "Rectangle", 
+   "properties": [
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": 75, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 15, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Fill color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Fill color"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Appearance.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "BS_SOLID", 
+      "BS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Fill attributes"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Line style"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Text properties.Font alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line width"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Fill attributes"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line style"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "RoundedRectangle", 
+   "typeName": "VisuFbElemSimple"
+  }, 
+  {
+   "elementName": "Rectangle", 
+   "properties": [
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": 75, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 15, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Fill color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Fill color"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Appearance.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "BS_SOLID", 
+      "BS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Fill attributes"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Line style"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Text properties.Font alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line width"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Fill attributes"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line style"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "Ellipse", 
+   "typeName": "VisuFbElemSimple"
+  }, 
+  {
+   "elementName": "Polygon", 
+   "properties": [
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 25, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Fill color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Fill color"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Appearance.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "BS_SOLID", 
+      "BS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Fill attributes"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Line style"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Text properties.Font alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Interior rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic points.Array of points"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic points.Number of points"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line width"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Fill attributes"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line style"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "Polygon", 
+   "typeName": "VisuFbElemPolygon"
+  }, 
+  {
+   "elementName": "Polygon", 
+   "properties": [
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 25, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Fill color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Fill color"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Appearance.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "BS_SOLID", 
+      "BS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Fill attributes"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Line style"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Text properties.Font alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Interior rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic points.Array of points"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic points.Number of points"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line width"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Fill attributes"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line style"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "Polyline", 
+   "typeName": "VisuFbElemPolygon"
+  }, 
+  {
+   "elementName": "Polygon", 
+   "properties": [
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 25, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Fill color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Fill color"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Appearance.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "BS_SOLID", 
+      "BS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Fill attributes"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Line style"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Text properties.Font alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Interior rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic points.Array of points"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic points.Number of points"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line width"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Fill attributes"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line style"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "BezierCurve", 
+   "typeName": "VisuFbElemPolygon"
+  }, 
+  {
+   "elementName": "Line", 
+   "properties": [
+    {
+     "default": 75, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 15, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm color"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Appearance.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Line style"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Text properties.Font alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement point[0].X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement point[0].Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement point[1].X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement point[1].Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Line width variable.Integral value"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Line style variable.Integral value"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "Line", 
+   "typeName": "VisuFbElemLine"
+  }, 
+  {
+   "elementName": "Button", 
+   "properties": [
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": 75, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 15, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm color"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Bitmap info.Static ID"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Bitmap info.Scaling type"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Bitmap info.Transparent"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Bitmap info.Transparent color"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Bitmap info.Horizontal alignment"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Bitmap info.Vertical alignment"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Text properties.Font alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Button state variable.Digital variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Bitmap ID variable.Bitmap ID"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "Button", 
+   "typeName": "VisuFbElemButton"
+  }, 
+  {
+   "elementName": "Image", 
+   "properties": [
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Static ID"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Show frame"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Clipping"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Transparent"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Transparent color"
+    }, 
+    {
+     "default": "ANISOTROPIC", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Scaling type"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": 75, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 75, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm color"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Appearance.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Line style"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Bitmap ID variable.Bitmap ID"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line width"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line style"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "Image", 
+   "typeName": "VisuFbElemImage"
+  }, 
+  {
+   "elementName": "Pie", 
+   "properties": [
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Begin"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "End"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Only show circle line"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Fill color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Fill color"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Appearance.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "BS_SOLID", 
+      "BS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Fill attributes"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Line style"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Text properties.Font alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Interior rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line width"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Fill attributes"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line style"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "Pie", 
+   "typeName": "VisuFbElemPie"
+  }, 
+  {
+   "elementName": "Frame", 
+   "properties": [
+    {
+     "default": 75, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 15, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm color"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Appearance.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Appearance.Line style"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Interior rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement top-left.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Relative movement.Movement bottom-right.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line width"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Appearance variables.Line style"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Clipping"
+    }, 
+    {
+     "default": "NO_FRAME", 
+     "enumValues": [
+      "NO_FRAME", 
+      "FRAME", 
+      "NO_FRAME_WITH_OFFSET"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Show frame"
+    }, 
+    {
+     "default": "ANISOTROPIC", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED", 
+      "SCROLLABLE", 
+      "SCROLLABLE_DYNAMIC"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Scaling type"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "NO_SWIPE", 
+      "HORIZONTAL_SWIPE", 
+      "VERTICAL_SWIPE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Swiping behavior"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Swiping preview"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Switch frame variable.Variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "Frame", 
+   "typeName": "VisuFbFrame"
+  }, 
+  {
+   "elementName": "Lamp1", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Image settings.Transparent"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Image settings.Transparent color"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Isotropic type"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Horizontal alignment"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Vertical alignment"
+    }, 
+    {
+     "default": "Element-Lamp-Lamp1-Yellow", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "Lamp", 
+   "typeName": "VisuFbElemLamp"
+  }, 
+  {
+   "elementName": "RotarySwitch", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Image settings.Transparent"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Image settings.Transparent color"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Isotropic type"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Horizontal alignment"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Vertical alignment"
+    }, 
+    {
+     "default": "TOGGLE", 
+     "enumValues": [
+      "TOGGLE", 
+      "TAP"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Element behavior"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "TOP", 
+      "SIDE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Orientation"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Color change"
+    }, 
+    {
+     "default": "Element-Switch-RotarySwitch-Gray", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "RotarySwitch", 
+   "typeName": "VisuFbElemRotarySwitch"
+  }, 
+  {
+   "elementName": "ImageSwitcher", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Image settings.Image, if \"on\""
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Image settings.Image, if  \"off\""
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Image settings.Image, if \"pushed\""
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Image settings.Transparent"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Image settings.Transparent color"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Isotropic type"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Horizontal alignment"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Vertical alignment"
+    }, 
+    {
+     "default": "TOGGLE", 
+     "enumValues": [
+      "TOGGLE", 
+      "TAP"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Element behavior"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 75, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 15, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "ImageSwitcher", 
+   "typeName": "VisuFbImageSwitcher"
+  }, 
+  {
+   "elementName": "DipSwitch", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Image settings.Transparent"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Image settings.Transparent color"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Isotropic type"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Horizontal alignment"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Vertical alignment"
+    }, 
+    {
+     "default": "TOGGLE", 
+     "enumValues": [
+      "TOGGLE", 
+      "TAP"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Element behavior"
+    }, 
+    {
+     "default": "Element-Switch-DipSwitch-Gray", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "DipSwitch", 
+   "typeName": "VisuFbElemDipSwitch"
+  }, 
+  {
+   "elementName": "PushSwitch", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Image settings.Transparent"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Image settings.Transparent color"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Isotropic type"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Horizontal alignment"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Vertical alignment"
+    }, 
+    {
+     "default": "TOGGLE", 
+     "enumValues": [
+      "TOGGLE", 
+      "TAP"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Element behavior"
+    }, 
+    {
+     "default": "Element-Switch-PushSwitch-Gray", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "PushSwitch", 
+   "typeName": "VisuFbElemPushSwitch"
+  }, 
+  {
+   "elementName": "PushSwitchLed", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Image settings.Transparent"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Image settings.Transparent color"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Isotropic type"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Horizontal alignment"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Vertical alignment"
+    }, 
+    {
+     "default": "TOGGLE", 
+     "enumValues": [
+      "TOGGLE", 
+      "TAP"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Element behavior"
+    }, 
+    {
+     "default": "Element-Switch-PushSwitchLed-Gray", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "PushSwitchLed", 
+   "typeName": "VisuFbElemPushSwitchLed"
+  }, 
+  {
+   "elementName": "RockerSwitch", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Image settings.Transparent"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Image settings.Transparent color"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Isotropic type"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Horizontal alignment"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Vertical alignment"
+    }, 
+    {
+     "default": "TOGGLE", 
+     "enumValues": [
+      "TOGGLE", 
+      "TAP"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Element behavior"
+    }, 
+    {
+     "default": "Element-Switch-RockerSwitch-Gray", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "RockerSwitch", 
+   "typeName": "VisuFbElemRockerSwitch"
+  }, 
+  {
+   "elementName": "PowerSwitch", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Image settings.Transparent"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Image settings.Transparent color"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "ISOTROPIC", 
+      "ANISOTROPIC", 
+      "FIXED"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Isotropic type"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Horizontal alignment"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Image settings.Vertical alignment"
+    }, 
+    {
+     "default": "TOGGLE", 
+     "enumValues": [
+      "TOGGLE", 
+      "TAP"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Element behavior"
+    }, 
+    {
+     "default": "Element-Switch-PowerSwitch-Gray", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 35, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 70, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "builtin", 
+   "type": "PowerSwitch", 
+   "typeName": "VisuFbElemPowerSwitch"
+  }, 
+  {
+   "elementName": "Textfield", 
+   "properties": [
+    {
+     "default": 142, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 144, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 250, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Normal state.Fill color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Frame color"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Alarm state.Fill color"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Element look.Line width"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "BS_SOLID", 
+      "BS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Element look.Fill attributes"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "PS_SOLID", 
+      "PS_DASH", 
+      "PS_DOT", 
+      "PS_DASHDOT", 
+      "PS_DASHDOTDOT", 
+      "PS_HOLLOW"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Element look.Line style"
+    }, 
+    {
+     "default": "FROM_STYLE", 
+     "enumValues": [
+      "DEEPENED", 
+      "NONE", 
+      "RAISED", 
+      "FROM_STYLE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Shadow type"
+    }, 
+    {
+     "default": "%s", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "HCENTER", 
+     "enumValues": [
+      "LEFT", 
+      "HCENTER", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Horizontal alignment"
+    }, 
+    {
+     "default": "VCENTER", 
+     "enumValues": [
+      "TOP", 
+      "VCENTER", 
+      "BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Vertical alignment"
+    }, 
+    {
+     "default": "NONE", 
+     "enumValues": [
+      "NONE", 
+      "LINEBREAK", 
+      "ELLIPSIS"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Text format"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Text properties.Font alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Text variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Text variables.Tooltip variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text list"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Text index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Dynamic texts.Tooltip index"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Font name"
+    }, 
+    {
+     "expression": true, 
+     "kind": "complex", 
+     "path": "Font variables.Size"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Alarm color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Font variables.Flags for text alignment"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Normal state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Frame color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Alarm state.Fill color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": -752, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": -110, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }
+   ], 
+   "source": "template", 
+   "type": "TextField", 
+   "typeName": "VisuFbElemTextfield"
+  }, 
+  {
+   "elementName": "Checkbox", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": -1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Frame size"
+    }, 
+    {
+     "default": "Checkbox", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Text"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "default": "STYLE", 
+     "enumValues": [
+      "STYLE", 
+      "OWN"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Usage of"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 190, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 214, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": 265, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 229, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "template", 
+   "type": "CheckBox", 
+   "typeName": "VisuFbCheckbox"
+  }
+ ]
+}
