@@ -50,11 +50,11 @@
         </Dictionary>
         <Single Name="TypeGuid" Type="System.Guid">f18bec89-9fef-401d-9953-2f11739a6808</Single>
         <Null Name="EmbeddedTypeGuids" />
-        <Single Name="Timestamp" Type="long">639294726874248415</Single>
+        <Single Name="Timestamp" Type="long">639294732619834546</Single>
       </Single>
       <Single Name="Object" Type="{f18bec89-9fef-401d-9953-2f11739a6808}" Method="IArchivable">
         <Null Name="LastVisuLanguageModelEntry" />
-        <Single Name="UniqueIdGenerator" Type="string">36</Single>
+        <Single Name="UniqueIdGenerator" Type="string">39</Single>
         <Single Name="VisualElemList" Type="{f285c9a3-7019-446b-b98c-ccec3a0af8fa}" Method="IArchivable">
           <List Name="VisualElementList" Type="{ef9d0b20-c96e-48db-b361-2ded4063150e}">
             <Single Type="{f86c2928-8614-4cca-824b-e819ac4d58c4}" Method="IArchivable">
@@ -511,7 +511,7 @@
                         <Single Type="{6c16f79c-dd98-4c29-b3ba-7042e3055542}" Method="IArchivable">
                           <Single Name="DynamicArrayNodeCounterNode" Type="{f7e1e748-ea0f-4fcb-b563-94837ee17e8d}" Method="IArchivable">
                             <Single Name="Flags" Type="long">0</Single>
-                            <Single Name="BasicTypeNodeValue" Type="short">2</Single>
+                            <Single Name="BasicTypeNodeValue" Type="short">1</Single>
                             <Single Name="BasicTypeNodeAcceptsExpression" Type="bool">False</Single>
                             <Null Name="BasicTypeNodeFastAccess" />
                             <Array Name="BasicTypeNodeEnumValues" Type="string" />
@@ -614,7 +614,7 @@
                         </Single>
                         <Single Type="{f7e1e748-ea0f-4fcb-b563-94837ee17e8d}" Method="IArchivable">
                           <Single Name="Flags" Type="long">0</Single>
-                          <Single Name="BasicTypeNodeValue" Type="short">2</Single>
+                          <Single Name="BasicTypeNodeValue" Type="short">1</Single>
                           <Single Name="BasicTypeNodeAcceptsExpression" Type="bool">False</Single>
                           <Null Name="BasicTypeNodeFastAccess" />
                           <Array Name="BasicTypeNodeEnumValues" Type="string" />
@@ -857,7 +857,7 @@
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">72808681</Single>
-                    <Single Name="Value" Type="string">TL_Status</Single>
+                    <Single Name="Value" Type="string">PLC_PRG.aMode</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">4172187234</Single>
@@ -869,7 +869,7 @@
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">1014161805</Single>
-                    <Single Name="Value" Type="string">1</Single>
+                    <Single Name="Value" Type="string">6 - 0 + INT#1</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">3701533217</Single>
@@ -877,27 +877,25 @@
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">1098849879</Single>
-                    <Single Name="Value" Type="string">2</Single>
+                    <Single Name="Value" Type="string">1</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">3234392039</Single>
                     <Single Name="Value" Type="{8fac7628-4f9d-401d-8713-d78d623fa87e}" Method="IArchivable">
-                      <Single Name="DataArrayType" Type="string">TL_STATUS</Single>
-                      <Single Name="ColumnCount" Type="int">2</Single>
-                      <Single Name="RowCount" Type="int">1</Single>
+                      <Single Name="DataArrayType" Type="string">ARRAY [0..6] OF STRING</Single>
+                      <Single Name="ColumnCount" Type="int">1</Single>
+                      <Single Name="RowCount" Type="int">7</Single>
                       <Single Name="FirstColumnIndex" Type="int">0</Single>
                       <Single Name="FirstRowIndex" Type="int">0</Single>
                       <Array Name="ColumnTypes" Type="{16f7aa24-038f-444e-9d81-b001bc091d35}">
                         <Single Type="{16f7aa24-038f-444e-9d81-b001bc091d35}">String</Single>
-                        <Single Type="{16f7aa24-038f-444e-9d81-b001bc091d35}">String</Single>
                       </Array>
                       <Array Name="ColumnNames" Type="string">
-                        <Single Type="string">.m_TextListFile</Single>
-                        <Single Type="string">._stNamespace</Single>
+                        <Single Type="string">PLC_PRG.aMode[INDEX]</Single>
                       </Array>
-                      <Single Name="BaseType" Type="bool">False</Single>
+                      <Single Name="BaseType" Type="bool">True</Single>
                       <Null Name="Bounds" />
-                      <Single Name="ArrayType" Type="{ebaacb5d-5a32-412b-9087-31925070be93}">Invalid</Single>
+                      <Single Name="ArrayType" Type="{ebaacb5d-5a32-412b-9087-31925070be93}">OneDimensional</Single>
                     </Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
@@ -914,15 +912,15 @@
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">3854506369</Single>
-                    <Single Name="Value" Type="string">TL_Status.m_TextListFile</Single>
+                    <Single Name="Value" Type="string">PLC_PRG.aMode[INDEX]</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">2232123230</Single>
-                    <Single Name="Value" Type="string">TL_Status.m_TextListFile</Single>
+                    <Single Name="Value" Type="string">PLC_PRG.aMode[INDEX]</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">2685023577</Single>
-                    <Single Name="Value" Type="string">TL_Status.m_TextListFile</Single>
+                    <Single Name="Value" Type="string">PLC_PRG.aMode[INDEX]</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">4036189354</Single>
@@ -934,7 +932,7 @@
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">2318311169</Single>
-                    <Single Name="Value" Type="int">1</Single>
+                    <Single Name="Value" Type="int">7</Single>
                   </Single>
                   <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                     <Single Name="Id" Type="long">3146216842</Single>
@@ -1181,7 +1179,7 @@
                           </Single>
                           <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                             <Single Name="Id" Type="long">2477733581</Single>
-                            <Single Name="Value" Type="string">TL_Status.m_TextListFile</Single>
+                            <Single Name="Value" Type="string">PLC_PRG.aMode[INDEX]</Single>
                           </Single>
                           <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
                             <Single Name="Id" Type="long">3719097617</Single>
@@ -1296,10 +1294,10 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">Update</Single>
+                  <Single Type="string">HasInputAccessIntern</Single>
                 </Key>
                 <Value>
-                  <Single Type="System.Guid">aae12d4d-4832-47e5-bd0f-36f4f4ee60ca</Single>
+                  <Single Type="System.Guid">65338200-4eb3-5432-99a6-dcb28135a56f</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1352,10 +1350,26 @@
               </Entry>
               <Entry>
                 <Key>
+                  <Single Type="string">Update</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">aae12d4d-4832-47e5-bd0f-36f4f4ee60ca</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
                   <Single Type="string">SetClientData</Single>
                 </Key>
                 <Value>
                   <Single Type="System.Guid">ad2a94d7-56d4-4a0c-b079-d694012028fc</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
+                  <Single Type="string">HasVisibilityAccessIntern</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">ef414572-b89d-5cb3-ad72-a69162439829</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1392,10 +1406,10 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">HasVisibilityAccessIntern</Single>
+                  <Single Type="string">SetVisuFlagsInternal</Single>
                 </Key>
                 <Value>
-                  <Single Type="System.Guid">ef414572-b89d-5cb3-ad72-a69162439829</Single>
+                  <Single Type="System.Guid">93399b9b-5770-47c3-a765-e654c2e835d6</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1432,34 +1446,10 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">HasInputAccessIntern</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">65338200-4eb3-5432-99a6-dcb28135a56f</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
                   <Single Type="string">Initialize</Single>
                 </Key>
                 <Value>
                   <Single Type="System.Guid">6057d50e-5ddc-48b0-a4fd-9900595a5ac8</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
-                  <Single Type="string">SetVisuFlagsInternal</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">93399b9b-5770-47c3-a765-e654c2e835d6</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
-                  <Single Type="string">Destruct</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">42e8d5fd-1a9b-412a-8bc0-905c3cc90ede</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1476,6 +1466,14 @@
                 </Key>
                 <Value>
                   <Single Type="System.Guid">d5df9ee6-4eae-429d-9a13-45b64dc753eb</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
+                  <Single Type="string">ElementInfo</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">bd27339f-614d-4e45-b1e1-22e73adb8784</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1584,10 +1582,10 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">ElementInfo</Single>
+                  <Single Type="string">Destruct</Single>
                 </Key>
                 <Value>
-                  <Single Type="System.Guid">bd27339f-614d-4e45-b1e1-22e73adb8784</Single>
+                  <Single Type="System.Guid">42e8d5fd-1a9b-412a-8bc0-905c3cc90ede</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1636,18 +1634,18 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">FB_Exit</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">da60e512-6dee-4596-8eb8-61d08166369a</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
                   <Single Type="string">FB_Reinit</Single>
                 </Key>
                 <Value>
                   <Single Type="System.Guid">764535b5-2912-44ad-9e21-1e52f76ee047</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
+                  <Single Type="string">FB_Exit</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">da60e512-6dee-4596-8eb8-61d08166369a</Single>
                 </Value>
               </Entry>
             </Dictionary>
@@ -1666,6 +1664,14 @@
                 </Key>
                 <Value>
                   <Single Type="System.Guid">a06103a0-26c2-430e-a42a-2ffd5ec178b2</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
+                  <Single Type="string">ExecuteMouseEnter</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">ce9469a2-dba4-4733-83ff-01fcc05c582e</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1726,10 +1732,10 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">ExecuteKeyDown</Single>
+                  <Single Type="string">ExecuteValueChanged</Single>
                 </Key>
                 <Value>
-                  <Single Type="System.Guid">b86314c4-166c-4091-a37c-cc05911df903</Single>
+                  <Single Type="System.Guid">15f696a6-812e-48b5-80f9-844e0311d979</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1750,26 +1756,18 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">ExecuteValueChanged</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">15f696a6-812e-48b5-80f9-844e0311d979</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
-                  <Single Type="string">ExecuteMouseEnter</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">ce9469a2-dba4-4733-83ff-01fcc05c582e</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
                   <Single Type="string">ExecuteMouseLeave</Single>
                 </Key>
                 <Value>
                   <Single Type="System.Guid">d87cc1a4-beca-4e59-9d7a-953b01986470</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
+                  <Single Type="string">ExecuteKeyDown</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">b86314c4-166c-4091-a37c-cc05911df903</Single>
                 </Value>
               </Entry>
               <Entry>

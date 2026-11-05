@@ -543,9 +543,19 @@ def vu_template_copy(project, visu, type_name, template_file):
             System.IO.File.Delete(tmp_path)
         except Exception:
             pass
-    # template values must not leak: clear expression-valued properties
+    vu_sanitize_template_copy(copy)
+    return copy
+
+
+# Variable references of template elements that are not expression nodes.
+VU_TEMPLATE_CLEAR = (u"Data array",)
+
+
+def vu_sanitize_template_copy(copy):
+    """Template values must not leak into copies: clear expression-valued
+    properties and the variable references in VU_TEMPLATE_CLEAR."""
     for path, is_expr in vu_property_nodes(copy):
-        if not is_expr:
+        if not is_expr and path not in VU_TEMPLATE_CLEAR:
             continue
         try:
             v = copy.get_property(path)
@@ -553,7 +563,6 @@ def vu_template_copy(project, visu, type_name, template_file):
             continue
         if isinstance(v, basestring) and v:
             copy.set_property(path, u"")
-    return copy
 
 
 # --- interface (native export/import) ----------------------------------------

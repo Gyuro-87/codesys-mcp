@@ -126,6 +126,44 @@ def collect(elem):
     return props
 
 
+# Same as vu_sanitize_template_copy in src/scripts/_visu_utils.py.
+TEMPLATE_CLEAR = (u"Data array",)
+
+
+def sanitize(elem):
+    lp = LP
+
+    def walk(n, parts):
+        try:
+            nm = lp.GetName(n)
+        except Exception:
+            nm = None
+        vis = bool(nm) and bool(n.DisplayTextId)
+        p2 = parts + [nm] if vis else parts
+        if n.ChildCount == 0 and vis:
+            path = u".".join(p2)
+            if bool(getattr(n, "AcceptsExpression", False)) or path in TEMPLATE_CLEAR:
+                try:
+                    v = elem.get_property(path)
+                    if isinstance(v, basestring) and v:
+                        elem.set_property(path, u"")
+                except Exception:
+                    pass
+        for k in range(n.ChildCount):
+            walk(n[k], p2)
+
+    nodes = elem.ReadOnlyElement.DescriptionTree.TypeNodes
+    for k in range(len(nodes)):
+        walk(nodes[k], [])
+    for path in INPUT_PATHS:
+        try:
+            v = elem.get_property(path)
+            if isinstance(v, basestring) and v:
+                elem.set_property(path, u"")
+        except Exception:
+            pass
+
+
 types = []
 tmp = app.create_visualobject(TEMP_VISU)
 try:
@@ -147,6 +185,7 @@ try:
             if any(t["type"] == name for t in types):
                 continue
             c = tmp.visual_element_list.add_element_copy(e)
+            sanitize(c)
             types.append({
                 "type": name,
                 "typeName": tn,

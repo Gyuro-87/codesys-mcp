@@ -4386,13 +4386,13 @@
    "elementName": "Textfield", 
    "properties": [
     {
-     "default": 142, 
+     "default": 146, 
      "expression": false, 
      "kind": "int", 
      "path": "Position.X"
     }, 
     {
-     "default": 144, 
+     "default": 147, 
      "expression": false, 
      "kind": "int", 
      "path": "Position.Y"
@@ -4612,13 +4612,13 @@
      "path": "State variables.Deactivate inputs"
     }, 
     {
-     "default": -752, 
+     "default": -748, 
      "expression": false, 
      "kind": "int", 
      "path": "Center.X"
     }, 
     {
-     "default": -110, 
+     "default": -107, 
      "expression": false, 
      "kind": "int", 
      "path": "Center.Y"
@@ -4770,6 +4770,269 @@
    "source": "template", 
    "type": "CheckBox", 
    "typeName": "VisuFbCheckbox"
+  }, 
+  {
+   "elementName": "ComboBoxTable", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Data array"
+    }, 
+    {
+     "default": 169, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Template.Position.X"
+    }, 
+    {
+     "default": 287, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Template.Position.Y"
+    }, 
+    {
+     "default": 200, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Template.Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Template.Position.Height"
+    }, 
+    {
+     "default": -867, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Template.Center.X"
+    }, 
+    {
+     "default": 105, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Template.Center.Y"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Columns.Column.Template.Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.Template.Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.Template.Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.Template.Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.Template.Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.Template.State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.Template.State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 169, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Position.X"
+    }, 
+    {
+     "default": 287, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Position.Y"
+    }, 
+    {
+     "default": 200, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Position.Height"
+    }, 
+    {
+     "default": -867, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Center.X"
+    }, 
+    {
+     "default": 105, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Columns.Column.Center.Y"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Columns.Column.Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Columns.Column.State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 20, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Row height"
+    }, 
+    {
+     "default": 5, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Number of visible rows"
+    }, 
+    {
+     "default": 20, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Scroll Bar size"
+    }, 
+    {
+     "default": "STYLE", 
+     "enumValues": [
+      "STYLE", 
+      "OWN"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Usage of"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Texts.Tooltip"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 169, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 287, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 200, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": -867, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 105, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "template", 
+   "type": "ComboBox", 
+   "typeName": "VisuFbComboBoxArray"
   }
  ]
 }
