@@ -60,6 +60,8 @@ export interface IpcConfig {
 /** Full server configuration */
 export interface ServerConfig extends LauncherConfig {
   autoLaunch: boolean;
+  /** Persistent mode: start CODESYS on the first script call, not at startup. */
+  lazyLaunch: boolean;
   keepAlive: boolean;
   timeoutMs: number;
   fallbackHeadless: boolean;

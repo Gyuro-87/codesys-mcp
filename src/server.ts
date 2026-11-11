@@ -122,6 +122,35 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     executionMode = 'headless';
   }
 
+  // Launch the persistent instance without awaiting it. The proxy gets a
+  // readiness promise, so tool calls during the launch window block on it
+  // before delegating - no race between swap and mid-flight executeScript
+  // calls. Used by auto-launch (at startup) and lazy launch (first call).
+  const startPersistentInBackground = (): void => {
+    if (!launcher) return;
+    const persistentLauncher = launcher;
+    const launchReady = persistentLauncher.launch().then(
+      () => {
+        executionMode = 'persistent';
+        serverLog.info('CODESYS persistent instance ready; executor switched.');
+      },
+      (err) => {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        serverLog.error(`Persistent launch failed: ${errMsg}`);
+        if (config.fallbackHeadless) {
+          serverLog.warn('Continuing in headless mode (fallback).');
+        } else {
+          serverLog.error(
+            'No fallback configured; tool calls will keep using headless executor.'
+          );
+        }
+        // Re-throw so the proxy keeps the headless executor.
+        throw err;
+      }
+    );
+    executor.swap(persistentLauncher, launchReady);
+  };
+
   const scriptManager = new ScriptManager();
   const workspaceDir = config.workspaceDir;
 
@@ -147,7 +176,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'launch_codesys',
-    'Manually launch CODESYS with UI. Use when --no-auto-launch was set.',
+    'Manually launch CODESYS with UI. Use when --no-auto-launch or --lazy-launch was set.',
     async () => {
       if (!launcher) {
         return {
@@ -187,6 +216,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       // mid-flight, we don't want the proxy still pointing at a dead launcher.
       executor.swapNow(new HeadlessExecutor(config));
       executionMode = 'headless';
+      // Lazy mode: the next tool call that needs CODESYS starts it again
+      // (persistent), instead of spawning headless instances.
+      if (config.lazyLaunch) executor.setLazyStarter(startPersistentInBackground);
       try {
         await launcher.shutdown();
         return {
@@ -240,6 +272,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const text = [
         `State: ${status.state}`,
         `Mode: ${executionMode}`,
+        executor.isLazyPending() ? 'Lazy launch: armed (CODESYS starts on the first tool call that needs it)' : null,
         `PID: ${status.pid ?? 'N/A'}`,
         `Session: ${status.sessionId ?? 'N/A'}`,
         `Started: ${status.startedAt ? new Date(status.startedAt).toISOString() : 'N/A'}`,
@@ -2178,31 +2211,11 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   // ─── Background auto-launch (do not await) ───────────────────────────
 
   if (launcher && config.autoLaunch) {
-    const persistentLauncher = launcher;
     serverLog.info('Auto-launching CODESYS in the background...');
-    // Hand the proxy a readiness promise so tool calls during the launch
-    // window block on it before delegating - no race between swap and
-    // mid-flight executeScript calls.
-    const launchReady = persistentLauncher.launch().then(
-      () => {
-        executionMode = 'persistent';
-        serverLog.info('CODESYS persistent instance ready; executor switched.');
-      },
-      (err) => {
-        const errMsg = err instanceof Error ? err.message : String(err);
-        serverLog.error(`Persistent launch failed: ${errMsg}`);
-        if (config.fallbackHeadless) {
-          serverLog.warn('Continuing in headless mode (fallback).');
-        } else {
-          serverLog.error(
-            'No fallback configured; tool calls will keep using headless executor.'
-          );
-        }
-        // Re-throw so the proxy keeps the headless executor.
-        throw err;
-      }
-    );
-    executor.swap(persistentLauncher, launchReady);
+    startPersistentInBackground();
+  } else if (launcher && config.lazyLaunch) {
+    serverLog.info('Lazy launch: CODESYS starts on the first tool call that needs it.');
+    executor.setLazyStarter(startPersistentInBackground);
   }
 
   // ─── Graceful Shutdown ───────────────────────────────────────────────

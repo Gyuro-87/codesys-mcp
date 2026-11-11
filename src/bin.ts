@@ -41,6 +41,7 @@ program
     'persistent'
   )
   .option('--no-auto-launch', 'Do not auto-launch CODESYS on startup')
+  .option('--lazy-launch', 'Launch CODESYS on the first tool call that needs it (implies --no-auto-launch)', false)
   .option('--fallback-headless', 'Fall back to headless if persistent fails', true)
   .option('--keep-alive', 'Keep CODESYS running after server stops', false)
   .option('--kill-existing-codesys', 'Kill any running CODESYS.exe before launching (dev convenience; off by default)', false)
@@ -90,7 +91,8 @@ if (opts.detect) {
     codesysPath: opts.codesysPath.trim(),
     profileName: opts.codesysProfile.trim(),
     workspaceDir: opts.workspace.trim(),
-    autoLaunch: opts.autoLaunch !== false,
+    autoLaunch: opts.autoLaunch !== false && !opts.lazyLaunch,
+    lazyLaunch: opts.lazyLaunch || false,
     keepAlive: opts.keepAlive || false,
     killExistingCodesys: opts.killExistingCodesys || false,
     timeoutMs: parseInt(opts.timeout, 10) || 60000,

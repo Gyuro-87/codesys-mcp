@@ -66,6 +66,22 @@ export class ExecutorProxy implements ScriptExecutor {
     this.swapVersion++;
     this.inner = newInner;
     this.readyPromise = Promise.resolve();
+    this.lazyStarter = null;
+  }
+
+  // Lazy launch: called once, synchronously, by the first executeScript.
+  // It is expected to call swap() so that call waits for the new executor.
+  private lazyStarter: (() => void) | null = null;
+
+  /** Arm (or with null: disarm) a one-shot starter that runs on the next
+   *  executeScript before it waits for readiness. swapNow() disarms it. */
+  setLazyStarter(starter: (() => void) | null): void {
+    this.lazyStarter = starter;
+  }
+
+  /** True while a lazy starter is armed and has not fired yet. */
+  isLazyPending(): boolean {
+    return this.lazyStarter !== null;
   }
 
   /** Snapshot the current inner reference - useful for status reporting. */
@@ -74,6 +90,11 @@ export class ExecutorProxy implements ScriptExecutor {
   }
 
   async executeScript(content: string, timeoutMs?: number): Promise<IpcResult> {
+    const starter = this.lazyStarter;
+    if (starter) {
+      this.lazyStarter = null; // one shot, even if the starter throws
+      starter();
+    }
     await this.readyPromise;
     return this.inner.executeScript(content, timeoutMs);
   }
