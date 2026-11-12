@@ -50,7 +50,7 @@ export function classifyIdentity(
   if (!alive) return 'dead';
   if (imageName === undefined) return 'unknown';
   if (imageName === null) return 'dead'; // exited between the two checks
-  return imageName.toLowerCase() === path.basename(expectedExe).toLowerCase()
+  return imageName.toLowerCase() === path.win32.basename(expectedExe).toLowerCase()
     ? 'match'
     : 'mismatch';
 }

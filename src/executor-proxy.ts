@@ -17,6 +17,25 @@
  */
 import { IpcResult, ScriptExecutor } from './types';
 
+/**
+ * Executor used when headless fallback is disabled and no persistent CODESYS
+ * instance is available. Every call fails fast with an actionable message
+ * instead of silently spawning --noUI processes.
+ */
+export class UnavailableExecutor implements ScriptExecutor {
+  constructor(private readonly reason: string) {}
+
+  async executeScript(): Promise<IpcResult> {
+    return {
+      requestId: 'unavailable',
+      success: false,
+      output: '',
+      error: this.reason,
+      timestamp: Date.now(),
+    };
+  }
+}
+
 export class ExecutorProxy implements ScriptExecutor {
   private inner: ScriptExecutor;
   private readyPromise: Promise<void> = Promise.resolve();

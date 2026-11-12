@@ -64,7 +64,11 @@ export interface ServerConfig extends LauncherConfig {
   lazyLaunch: boolean;
   keepAlive: boolean;
   timeoutMs: number;
+  /** Persistent mode: run tool calls headless (--noUI) when no persistent
+   *  instance is available. Off by default: calls then fail with a clear error. */
   fallbackHeadless: boolean;
+  /** Register the eval_python tool (arbitrary IronPython in the IDE). */
+  enableEval: boolean;
   verbose: boolean;
   debug: boolean;
   mode: ExecutionMode;
@@ -75,6 +79,9 @@ export type ScriptParams = Record<string, string>;
 
 /** Execution mode */
 export type ExecutionMode = 'persistent' | 'headless';
+
+/** Reported execution state (get_codesys_status). */
+export type ExecutionState = ExecutionMode | 'unavailable';
 
 /** Interface for script executors (both persistent and headless) */
 export interface ScriptExecutor {

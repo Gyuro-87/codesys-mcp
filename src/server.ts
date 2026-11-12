@@ -8,11 +8,11 @@ import * as fs from 'fs';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { ServerConfig, IpcResult, ScriptExecutor, ExecutionMode } from './types';
+import { ServerConfig, IpcResult, ScriptExecutor, ExecutionState } from './types';
 import { CodesysLauncher } from './launcher';
 import { HeadlessExecutor } from './headless';
 import { ScriptManager } from './script-manager';
-import { ExecutorProxy } from './executor-proxy';
+import { ExecutorProxy, UnavailableExecutor } from './executor-proxy';
 import { parseResultJson } from './result-parser';
 import { parseCompileOutput, formatCompileSummary } from './compile-messages';
 import { serverLog, setLogLevel } from './logger';
@@ -111,15 +111,27 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   // executeScript on a readiness promise that's atomically updated whenever
   // the inner executor changes (see executor-proxy.ts for the contract).
   let launcher: CodesysLauncher | null = null;
-  let executionMode: ExecutionMode = config.mode;
-  const initialExecutor: ScriptExecutor = new HeadlessExecutor(config);
+  let executionMode: ExecutionState = config.mode;
+  // What tool calls run on while no persistent instance is available:
+  // headless (--noUI per call) only with --fallback-headless, otherwise a
+  // fail-fast executor, so the caller never works headless without knowing it.
+  const NOT_LAUNCHED =
+    'CODESYS persistent instance is not running. Call launch_codesys (or restart the MCP server). ' +
+    'Headless fallback is disabled; enable it with --fallback-headless.';
+  const fallbackExecutor = (reason: string): ScriptExecutor =>
+    config.mode === 'persistent' && !config.fallbackHeadless
+      ? new UnavailableExecutor(reason)
+      : new HeadlessExecutor(config);
+  const fallbackState = (): ExecutionState =>
+    config.mode === 'persistent' && !config.fallbackHeadless ? 'unavailable' : 'headless';
+  const initialExecutor: ScriptExecutor = fallbackExecutor(NOT_LAUNCHED);
   const executor = new ExecutorProxy(initialExecutor);
 
   if (config.mode === 'persistent') {
     launcher = new CodesysLauncher(config);
-    // Start in headless mode; we'll swap to the persistent launcher once it's
-    // ready (see "Background auto-launch" block below).
-    executionMode = 'headless';
+    // Start on the fallback executor; we'll swap to the persistent launcher
+    // once it's ready (see "Background auto-launch" block below).
+    executionMode = fallbackState();
   }
 
   // Launch the persistent instance without awaiting it. The proxy gets a
@@ -140,11 +152,17 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         if (config.fallbackHeadless) {
           serverLog.warn('Continuing in headless mode (fallback).');
         } else {
-          serverLog.error(
-            'No fallback configured; tool calls will keep using headless executor.'
+          serverLog.error('Headless fallback disabled; tool calls fail until launch_codesys succeeds.');
+          // Replace the startup executor so later calls carry the launch error.
+          executor.swapNow(
+            fallbackExecutor(
+              `Persistent CODESYS launch failed: ${errMsg}. Fix the cause and call launch_codesys. ` +
+                'Headless fallback is disabled (--fallback-headless).'
+            )
           );
+          executionMode = 'unavailable';
         }
-        // Re-throw so the proxy keeps the headless executor.
+        // Re-throw so the proxy keeps the fallback executor.
         throw err;
       }
     );
@@ -214,8 +232,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       }
       // Swap the executor BEFORE awaiting shutdown - if shutdown throws
       // mid-flight, we don't want the proxy still pointing at a dead launcher.
-      executor.swapNow(new HeadlessExecutor(config));
-      executionMode = 'headless';
+      executor.swapNow(fallbackExecutor(NOT_LAUNCHED));
+      executionMode = fallbackState();
       // Lazy mode: the next tool call that needs CODESYS starts it again
       // (persistent), instead of spawning headless instances.
       if (config.lazyLaunch) executor.setLazyStarter(startPersistentInBackground);
@@ -235,27 +253,30 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     }
   );
 
-  s.tool(
-    'eval_python',
-    "[DEV] Execute arbitrary IronPython 2.7 inside the live CODESYS scriptengine. The supplied code is forwarded to the watcher verbatim — anything `print`ed lands in the response, and the call returns success if SCRIPT_SUCCESS is printed before exit. Intended for ScriptEngine API audits, NOT routine use; do NOT invoke the IDE's 'Login' command (it hangs the IDE primary thread). Common imports already available: scriptengine, sys, os.",
-    {
-      code: z.string().describe("IronPython 2.7 source. Has access to module `scriptengine`. Must print `SCRIPT_SUCCESS` (literal) before sys.exit(0) for the tool to report success."),
-      timeoutMs: z.number().int().positive().optional().describe("Timeout in ms (default 30000)."),
-    },
-    async (args: { code: string; timeoutMs?: number }) => {
-      const result = await executor.executeScript(args.code, args.timeoutMs ?? 30_000);
-      const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      return {
-        content: [{
-          type: 'text' as const,
-          text: success
-            ? result.output
-            : `eval_python failed.\n--- output ---\n${result.output}${result.error ? '\n--- error ---\n' + result.error : ''}`,
-        }],
-        isError: !success,
-      };
-    }
-  );
+  // Arbitrary code execution inside the IDE: opt-in only (--enable-eval).
+  if (config.enableEval) {
+    s.tool(
+      'eval_python',
+      "[DEV] Execute arbitrary IronPython 2.7 inside the live CODESYS scriptengine. The supplied code is forwarded to the watcher verbatim — anything `print`ed lands in the response, and the call returns success if SCRIPT_SUCCESS is printed before exit. Intended for ScriptEngine API audits, NOT routine use; do NOT invoke the IDE's 'Login' command (it hangs the IDE primary thread). Common imports already available: scriptengine, sys, os.",
+      {
+        code: z.string().describe("IronPython 2.7 source. Has access to module `scriptengine`. Must print `SCRIPT_SUCCESS` (literal) before sys.exit(0) for the tool to report success."),
+        timeoutMs: z.number().int().positive().optional().describe("Timeout in ms (default 30000)."),
+      },
+      async (args: { code: string; timeoutMs?: number }) => {
+        const result = await executor.executeScript(args.code, args.timeoutMs ?? 30_000);
+        const success = result.success && result.output.includes('SCRIPT_SUCCESS');
+        return {
+          content: [{
+            type: 'text' as const,
+            text: success
+              ? result.output
+              : `eval_python failed.\n--- output ---\n${result.output}${result.error ? '\n--- error ---\n' + result.error : ''}`,
+          }],
+          isError: !success,
+        };
+      }
+    );
+  }
 
   s.tool(
     'get_codesys_status',
