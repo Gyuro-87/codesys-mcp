@@ -5,8 +5,10 @@
 > - Reliable compile results: the Build category is always read, syntax errors from the background precompiler (Precompile category) are reported, messages are not de-duplicated, and unreliable or truncated results are flagged.
 > - Text list tools: `list_textlists`, `get_textlist`, `set_textlist`.
 > - Visualization tools: `list_visualizations`, `get_visualization`, `create_visualization`, `set_visualization_interface`, `add_visu_elements`, `update_visu_elements`, `delete_visu_elements`, `list_visu_element_types` (SP20 P5).
+> - Launcher: `--lazy-launch`; a reused PID is no longer mistaken for CODESYS.
+> - Safer defaults: no silent headless fallback (`--fallback-headless` is opt-in) and `eval_python` only with `--enable-eval`.
 
-MCP server that exposes the CODESYS V3.5 IDE scripting API as 52 tools and 3 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
+MCP server that exposes the CODESYS V3.5 IDE scripting API as 51 tools (52 with `--enable-eval`) and 3 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
 
@@ -36,8 +38,8 @@ npm link
     "codesys": {
       "command": "codesys-mcp-hc",
       "args": [
-        "--codesys-path", "C:\\Program Files\\CODESYS 3.5.20.0\\CODESYS\\Common\\CODESYS.exe",
-        "--codesys-profile", "CODESYS V3.5 SP20",
+        "--codesys-path", "C:\\Program Files\\CODESYS 3.5.20.50\\CODESYS\\Common\\CODESYS.exe",
+        "--codesys-profile", "CODESYS V3.5 SP20 Patch 5",
         "--mode", "persistent"
       ]
     }
@@ -55,8 +57,10 @@ For SP21+, set `--mode headless` (each tool call spawns a `--noUI` CODESYS proce
 | `-f, --codesys-profile <name>` | CODESYS profile name | `$CODESYS_PROFILE` or `CODESYS V3.5 SP21` |
 | `-w, --workspace <dir>` | Workspace for relative paths | cwd |
 | `-m, --mode <mode>` | `persistent` or `headless` | `persistent` |
-| `--no-auto-launch` | Don't launch CODESYS on startup | auto-launch on |
-| `--fallback-headless` | Fall back to headless if persistent launch fails | `true` |
+| `--no-auto-launch` | Don't launch CODESYS on startup; call `launch_codesys` | auto-launch on |
+| `--lazy-launch` | Launch CODESYS on the first tool call that needs it (implies `--no-auto-launch`); `shutdown_codesys` re-arms it | `false` |
+| `--fallback-headless` | Persistent mode: run tool calls as `--noUI` processes while no persistent instance is available (not launched yet, launch failed, shut down). Without it those calls fail with an error that says how to recover | `false` |
+| `--enable-eval` | Register `eval_python` (arbitrary IronPython in the IDE; development only) | `false` |
 | `--keep-alive` | Keep CODESYS running after server stops | `false` |
 | `--kill-existing-codesys` | Kill any running `CODESYS.exe` before launching | `false` |
 | `--timeout <ms>` | Default command timeout | `60000` |
@@ -76,7 +80,7 @@ Environment variables:
 | `launch_codesys` | Manually launch CODESYS (use with `--no-auto-launch`). Adopts a live session if one exists |
 | `shutdown_codesys` | Shut down the persistent CODESYS instance |
 | `get_codesys_status` | Report state, PID, execution mode |
-| `eval_python` | **[DEV]** Execute arbitrary IronPython 2.7 against the live `scriptengine`. Code must `print("SCRIPT_SUCCESS")` before exit |
+| `eval_python` | **[DEV, only with `--enable-eval`]** Execute arbitrary IronPython 2.7 against the live `scriptengine`. Code must `print("SCRIPT_SUCCESS")` before exit |
 
 ### Project
 
@@ -131,7 +135,7 @@ Delete a text list with `delete_object`. CODESYS keeps a hidden bookkeeping row 
 
 Element types: `Rectangle`, `RoundedRectangle`, `Ellipse`, `Line`, `Polygon`, `Polyline`, `BezierCurve`, `Pie`, `Button`, `Image`, `Frame`, `Lamp`, the switch types, `TextField`, `CheckBox`, `ComboBox` (array; `Data array` = string array variable, `Variable` = selected index) and the preset `TextInput` (TextField + OnMouseClick Write Variable on the text output variable; limits via `input.min` / `input.max`). Use `Rectangle`/`Ellipse` with `Color variables.*` for lamps; the `Lamp` element needs an image configuration. `TextField`, `CheckBox` and `ComboBox` have no value in the scripting enum and are copied from the bundled template export (`dist/scripts/assets/visu_templates.export`); expression properties and `Data array` of the copy are cleared first. A copied `TextField` keeps the CODESYS default text `%s`; set `text: ""` when the element only shows a dynamic text (otherwise `%s` appears when the text list has no entry for the index).
 
-Property paths are the English display paths of the CODESYS property editor, e.g. `Texts.Text`, `Text variables.Text variable`, `Dynamic texts.Text list`, `Dynamic texts.Text index`, `Color variables.Normal state.Fill color`, `State variables.Invisible`, `Input configuration.Tap.Variable`, `Input configuration.Toggle.Variable`. Frame parameters go through `frame.params` (`{"stItem": "GVL_Sys.astDiagView[5]"}`). Paths and value types (int / bool / enum / string) are checked before CODESYS is called; static style colors and fonts are read-only (use the `... variables` properties). **Variable expressions are not validated by the tools; the compiler does that, so run `compile_project` after every change** (results say `Compile recommended`). The tools assume an English IDE (the paths are localized display names).
+Property paths are the English display paths of the CODESYS property editor, e.g. `Texts.Text`, `Text variables.Text variable`, `Dynamic texts.Text list`, `Dynamic texts.Text index`, `Color variables.Normal state.Fill color`, `State variables.Invisible`, `Input configuration.Tap.Variable`, `Input configuration.Toggle.Variable`. Frame parameters go through `frame.params` (`{"stItem": "GVL.astRows[5]"}`). Paths and value types (int / bool / enum / string) are checked before CODESYS is called; static style colors and fonts are read-only (use the `... variables` properties). **Variable expressions are not validated by the tools; the compiler does that, so run `compile_project` after every change** (results say `Compile recommended`). The tools assume an English IDE (the paths are localized display names).
 
 Every write accepts `dryRun` (planned diff, nothing changed), writes a native export of the visualization to `<project>.visu-backup/<visu>-<timestamp>.export` next to the project before changing it, and restores that backup automatically if the write phase fails. Only the addressed elements and fields change; other elements, unknown element types and unknown properties are untouched. The Visualization Manager and `__VisualizationStyle` are refused. Text travels as base64(UTF-8 JSON), so accented characters survive.
 
@@ -200,7 +204,7 @@ codesys://project/C:/Users/me/Documents/MyPLC.project/pou/Application/MyFB/Metho
 
 **Persistent (default).** On launch, the server scans `%TEMP%/codesys-mcp-hc/` for a live session left by a previous MCP server (matching profile, PID alive, `ready.signal` present) and adopts it. Otherwise it spawns `CODESYS.exe --runscript=watcher.py` (no `--noUI`). The watcher writes `ready.signal`, then runs a background thread that polls a `commands/` directory and marshals each script onto the CODESYS UI thread via `system.execute_on_primary_thread()`. Results land in `results/`; Node polls with exponential backoff (100ms → 1s). The UI stays interactive between commands and pauses briefly during synchronous API calls (compile, open).
 
-**Headless.** Each tool call spawns a new `--noUI` CODESYS process, runs the script, and exits. No UI. Used when `--mode headless` is set, when `--no-auto-launch` is used and `launch_codesys` hasn't been called, or when persistent launch fails and `--fallback-headless` is on.
+**Headless.** Each tool call spawns a new `--noUI` CODESYS process, runs the script, and exits. No UI. Used when `--mode headless` is set. In persistent mode only with `--fallback-headless`: before `launch_codesys`, after a failed launch or after `shutdown_codesys`. Without that flag these calls fail and `get_codesys_status` reports `Mode: unavailable`. The UTF-8 handling of headless mode is not live-verified.
 
 ## Detect installations
 

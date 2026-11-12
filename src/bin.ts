@@ -42,7 +42,8 @@ program
   )
   .option('--no-auto-launch', 'Do not auto-launch CODESYS on startup')
   .option('--lazy-launch', 'Launch CODESYS on the first tool call that needs it (implies --no-auto-launch)', false)
-  .option('--fallback-headless', 'Fall back to headless if persistent fails', true)
+  .option('--fallback-headless', 'Persistent mode: run tool calls headless (--noUI) when no persistent instance is available (off by default)', false)
+  .option('--enable-eval', 'Register the eval_python tool (arbitrary IronPython in the IDE; development only)', false)
   .option('--keep-alive', 'Keep CODESYS running after server stops', false)
   .option('--kill-existing-codesys', 'Kill any running CODESYS.exe before launching (dev convenience; off by default)', false)
   .option('--timeout <ms>', 'Default command timeout in ms', '60000')
@@ -96,7 +97,8 @@ if (opts.detect) {
     keepAlive: opts.keepAlive || false,
     killExistingCodesys: opts.killExistingCodesys || false,
     timeoutMs: parseInt(opts.timeout, 10) || 60000,
-    fallbackHeadless: opts.fallbackHeadless !== false,
+    fallbackHeadless: opts.fallbackHeadless === true,
+    enableEval: opts.enableEval === true,
     verbose: opts.verbose || false,
     debug: opts.debug || false,
     mode: (opts.mode === 'headless' ? 'headless' : 'persistent') as ExecutionMode,

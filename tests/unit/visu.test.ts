@@ -101,10 +101,10 @@ describe('prepareAddElements', () => {
   it('accepts a frame with an array element parameter', () => {
     const [e] = prepareAddElements([{
       type: 'Frame', name: 'row5',
-      frame: { references: ['VIS_DiagRow'], params: { stItem: 'GVL_Sys.astDiagView[5]' } },
-      props: { 'State variables.Invisible': '5 > GVL_Sys.uiDiagViewCount' },
+      frame: { references: ['VIS_Row'], params: { stItem: 'GVL.astRows[5]' } },
+      props: { 'State variables.Invisible': '5 > GVL.uiRowCount' },
     }]);
-    expect(e.frame).toEqual({ references: ['VIS_DiagRow'], params: { stItem: 'GVL_Sys.astDiagView[5]' } });
+    expect(e.frame).toEqual({ references: ['VIS_Row'], params: { stItem: 'GVL.astRows[5]' } });
   });
 });
 

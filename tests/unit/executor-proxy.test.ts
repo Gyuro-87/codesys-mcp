@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ExecutorProxy } from '../../src/executor-proxy';
+import { ExecutorProxy, UnavailableExecutor } from '../../src/executor-proxy';
 import { IpcResult, ScriptExecutor } from '../../src/types';
 
 function fake(tag: string): ScriptExecutor & { calls: number } {
@@ -51,5 +51,27 @@ describe('ExecutorProxy lazy starter', () => {
     expect(proxy.isLazyPending()).toBe(false);
     expect((await proxy.executeScript('a')).output).toBe('persistent');
     expect(starter).not.toHaveBeenCalled();
+  });
+});
+
+describe('UnavailableExecutor (headless fallback disabled)', () => {
+  it('fails every call with the given reason', async () => {
+    const r = await new UnavailableExecutor('not running').executeScript('x');
+    expect(r.success).toBe(false);
+    expect(r.error).toBe('not running');
+    expect(r.output).toBe('');
+  });
+
+  it('keeps failing after a rejected launch, until swapNow installs a live executor', async () => {
+    const proxy = new ExecutorProxy(new UnavailableExecutor('not running'));
+    const failed = Promise.reject(new Error('launch failed'));
+    failed.catch(() => undefined);
+    proxy.swap(fake('persistent'), failed);
+    await expect(proxy.executeScript('a')).rejects.toThrow('launch failed');
+    const after = await proxy.executeScript('b');
+    expect(after.success).toBe(false);
+    expect(after.error).toBe('not running');
+    proxy.swapNow(fake('persistent'));
+    expect((await proxy.executeScript('c')).output).toBe('persistent');
   });
 });
