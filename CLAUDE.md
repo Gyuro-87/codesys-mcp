@@ -4,12 +4,13 @@ Orientation for a future Claude / agent session working on this repo. Read first
 
 ## What this is
 
-`codesys-mcp-hc` is an MCP server that wraps the **CODESYS V3.5 IDE scripting API** (IronPython 2.7) as MCP tools. Drop-in superset of `@codesys/mcp-toolkit`.
+`codesys-mcp-hc` is an MCP server that wraps the **CODESYS V3.5 IDE scripting API** (IronPython 2.7) as MCP tools. It is a standalone project; see `LICENSE` for the copyright notices.
 
-- **Target runtime:** Windows + CODESYS V3.5 SP19 / SP20 + Node 18+. Not portable.
+- **Target runtime:** Windows + **CODESYS V3.5 SP20 Patch 5** (the maintainer's production version; everything in 0.7.0 is live-verified there) + Node 18+. SP19 is reported to work but not verified here. Not portable. The tool is project-independent; never add names or data of a specific PLC project to code, tests or docs (use neutral examples such as `GVL.astRows[5]`, `TL_Status`).
 - **SP21+ persistent mode is currently broken.** The watcher's `se.system.execute_on_primary_thread()` call no longer exists in SP21 P5 / SP22 P1 (and possibly earlier patches — SP21 P3 release note `CDS-94322 "Scripting: Context object for Python calls needed"` is the closest paper trail but unconfirmed). Symptom: every persistent-mode tool call returns `Marshal error: The functionality 'system.execute_on_primary_thread(...)' is no longer supported`. Headless mode (`--noUI` per command) is unaffected. The fix is well-understood (single-thread watcher + `se.system.delay()` between polls — see [phobicdotno/Codesys-MCP-SP21-plus](https://github.com/phobicdotno/Codesys-MCP-SP21-plus) v0.4.2 for the reference implementation) but not yet adopted here. See known pitfall #12 and the deferred-work entry.
 - **Wire format:** stdio JSON-RPC (MCP) on the outside; file-based IPC on the inside.
-- **Two execution modes:** `persistent` (CODESYS UI stays open, watcher.py running, commands marshalled onto its primary thread) and `headless` (`--noUI` spawn-per-command). Persistent is the point of the project; headless is the bootstrap + fallback (and the only SP21+-compatible mode until the watcher rewrite lands).
+- **Two execution modes:** `persistent` (CODESYS UI stays open, watcher.py running, commands marshalled onto its primary thread) and `headless` (`--noUI` spawn-per-command). Persistent is the point of the project; headless is `--mode headless` (the only SP21+-compatible mode until the watcher rewrite lands) or, in persistent mode, an explicit opt-in fallback (`--fallback-headless`). Without that flag, calls made while no persistent instance is available go to `UnavailableExecutor` and fail with a recovery hint; do not reintroduce a silent headless fallback. Headless UTF-8 handling is not live-verified.
+- **Opt-in tools:** `eval_python` is registered only with `--enable-eval`.
 
 Read `README.md` for tool surface, `ARCHITECTURE.md` for IPC details, `CHANGELOG.md` for the per-version journey.
 
@@ -117,7 +118,7 @@ The `add_device.py`, `set_device_parameter.py`, `list_device_repository.py`, `cr
 9. **DUT names with `.`** are rejected by CODESYS. Don't use dots in identifier names (they're parsed as namespace separators).
 10. **`set_pou_code` content not formatted for diff inspection.** Every successful call hits disk and the project file's XML changes. There's no staging. Always read before overwriting; keep prior content in conversation context.
 11. **`is_simulation_mode` getter returns `None`** on the ifm AE3100 device descriptor (and probably others). The setter works; verification has to come from compile + Online -> Login working.
-12. **`se.system.execute_on_primary_thread()` is gone in SP21+.** The current watcher's marshalling call (watcher.py:230) raises on SP21 P5 and SP22 P1; the SP21 P5 stub `ScriptLib/Stubs/scriptengine/ScriptSystem.pyi` has zero matches for `primary_thread|invoke|marshal|dispatch|defer|async`. Persistent mode boots cleanly (ready.signal fires before the first marshal) and then every tool call fails with `Marshal error: The functionality 'system.execute_on_primary_thread(...)' is no longer supported`. **There is no per-command auto-fallback** — `--fallback-headless` is launch-time only. Workarounds: (a) restart with `--mode headless` (CODESYS spawns per-command, no marshalling, works on SP21+), or (b) apply the watcher rewrite documented in the deferred-work section. SP21 P3 specifically is the user's stated production target but has NOT been empirically verified by the fork; the breakpoint between P0 and P5 is unknown. If you're on SP21 and getting "Marshal error", that's this issue.
+12. **`se.system.execute_on_primary_thread()` is gone in SP21+.** The current watcher's marshalling call (watcher.py:230) raises on SP21 P5 and SP22 P1; the SP21 P5 stub `ScriptLib/Stubs/scriptengine/ScriptSystem.pyi` has zero matches for `primary_thread|invoke|marshal|dispatch|defer|async`. Persistent mode boots cleanly (ready.signal fires before the first marshal) and then every tool call fails with `Marshal error: The functionality 'system.execute_on_primary_thread(...)' is no longer supported`. **There is no per-command auto-fallback** — `--fallback-headless` is launch-time only. Workarounds: (a) restart with `--mode headless` (CODESYS spawns per-command, no marshalling, works on SP21+), or (b) apply the watcher rewrite documented in the deferred-work section. SP21 has NOT been verified by this project (production is SP20 P5); the breakpoint between P0 and P5 is unknown. If you're on SP21 and getting "Marshal error", that's this issue.
 
 13. **Visualization scripting API has no stub.** `ScriptDriverVisualization.plugin` (SP20 P5: 4.7.0.0) adds `create_visualobject`, `visual_element_list`, `input_action_factory`, `create_frame_reference` and `get_property`/`set_property` on elements; `dir()` on the proxies shows nothing, the surface was found by .NET reflection (`GetType().GetMethods()` on the plugin assembly). Property paths are the localized display names of the property editor (`LocalizedProperties.Singleton.GetName(typeNode)`), not the internal `m_...` paths. See `dev/VISU_NATIVE_FORMAT.md` and `_visu_utils.py` header.
 14. **Visualization element `id` is reused after a delete.** Use `ReadOnlyElement.Identification` (GUID) as the stable key.
@@ -134,7 +135,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (39 currently)
+# All tests (85 currently)
 npm test
 
 # Type check only
@@ -145,12 +146,15 @@ After Python script edits: just rebuild; the in-process script-manager reads tem
 
 After TS edits: `/mcp` reconnect required (the host has the compiled JS in memory).
 
+Release: bump `version` in `package.json` (and `package-lock.json`), move the CHANGELOG `unreleased` section to the version with its date, commit, then tag `vX.Y.Z` and push the tag. The running server reports the version from `package.json`.
+
 Smoke-test recipe for live verification: `dev/SMOKE_TEST.md`.
 
 ## Working preferences
 
 - **Honest engineering review** over papering over rough edges. The user actively wants to know about regressions, capability gaps, and over-engineering.
-- **Production target = CODESYS V3.5 SP21 Patch 3 on Windows.** SP19 / SP20 work end-to-end. SP21+ has the persistent-mode marshalling regression (pitfall #12) — must run `--mode headless` until the watcher rewrite ships. The user's machine currently has SP16 P5 + SP20.60 installed; the SP21 production target has NOT been live-verified from here. SP16 is not a supported runtime for new tools (the adjacent COR.25333 project uses SP16 via the watcher's incidental backward compat, not by design).
+- **Production target = CODESYS V3.5 SP20 Patch 5 on Windows.** Do not upgrade-proof speculatively: the visualization tools use an undocumented, reflection-discovered API (pitfall #13) that a new SP can break, so an SP upgrade needs a full smoke test (`dev/SMOKE_TEST.md`). SP21+ additionally needs the watcher rewrite (pitfall #12).
+- **Write in English** in code, comments, commits and docs of this repo; the maintainer converses in Hungarian.
 - **Audit-then-implement, not implement-then-discover.** When something needs major change, multi-agent paper audit first. The audits in 0.6.0 / 0.6.1 / 0.6.2 caught real bugs; the agents ARE the right tool for design review.
 - **Live tests catch what static analysis can't.** The 0.6.2 BLOCKERs (`PROJECT_FILE_PATH` NameError, `list_device_repository` SP21 API mismatch) only surfaced in live `/mcp` calls. Always smoke-test after big changes.
 - **Tool descriptions are model-facing, not user-facing.** Keep them tight (~150 chars). Detail belongs in parameter `.describe()` or the README.
@@ -160,13 +164,13 @@ Smoke-test recipe for live verification: `dev/SMOKE_TEST.md`.
 
 From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None are "in progress"; flag if you start one.
 
-- **SP21+ watcher rewrite (forward-compat blocker, not a capability gap).** Replace the .NET background thread + `se.system.execute_on_primary_thread()` model with a single-threaded loop on the primary thread yielding via `se.system.delay(50)`. Reference implementation: [phobicdotno/Codesys-MCP-SP21-plus](https://github.com/phobicdotno/Codesys-MCP-SP21-plus) v0.4.2 (specifically `src/scripts/watcher.py`). Scope is contained — `watcher.py` only, TS side unchanged (`launcher.ts` already only polls for `ready.signal` and doesn't care if the script returns; under the new model the script runs forever and that's fine). Two SP21+-specific concerns to handle in the rewrite: (1) the script never returns, (2) CODESYS injects `KeyboardInterrupt` when the user clicks the "Click here to CANCEL this operation" modal — the watcher must swallow it in both the loop body and `system.delay()` so a Cancel click aborts only the current command, not the whole watcher. Live-test plan: smoke against SP20.60 (the local install with the old API intact — verify no regression), then against a real SP21 P3 install (verify the fix actually fires and the IDE stays clickable during a 50ms-delay tight loop; the fork only validated SP22 P1).
+- **SP21+ watcher rewrite (forward-compat blocker, not a capability gap).** Replace the .NET background thread + `se.system.execute_on_primary_thread()` model with a single-threaded loop on the primary thread yielding via `se.system.delay(50)`. Reference implementation: [phobicdotno/Codesys-MCP-SP21-plus](https://github.com/phobicdotno/Codesys-MCP-SP21-plus) v0.4.2 (specifically `src/scripts/watcher.py`). Scope is contained — `watcher.py` only, TS side unchanged (`launcher.ts` already only polls for `ready.signal` and doesn't care if the script returns; under the new model the script runs forever and that's fine). Two SP21+-specific concerns to handle in the rewrite: (1) the script never returns, (2) CODESYS injects `KeyboardInterrupt` when the user clicks the "Click here to CANCEL this operation" modal — the watcher must swallow it in both the loop body and `system.delay()` so a Cancel click aborts only the current command, not the whole watcher. Only needed before an upgrade to SP21+. Live-test plan: smoke against SP20 P5 (verify no regression), then against the target SP21+ install (verify the fix actually fires and the IDE stays clickable during a 50ms-delay tight loop; the fork only validated SP22 P1).
 - **`force_variable` / `release_force`** - bench commissioning needs forcing; `write_variable` is transient against a running app.
 - **`write_variables_batch`** - atomic recipe write (currently 12 IPC round-trips per scenario change).
 - **Array-slice `read_variable`** - returns first-line repr only; can't read `aROI[3..7]`.
 - **`set_active_application`** - multi-application projects all silently target "first" app.
 - **`generate_boot_application`** - currently only a fallback inside `download_to_device`, not standalone (already on README roadmap).
-- **`configure_task`** - cycle-time / priority / POU-attachment for tasks (already on README roadmap; needed for hard-realtime targets like PPVS reject latency).
+- **`configure_task`** - cycle-time / priority / POU-attachment for tasks (already on README roadmap).
 - **Value-change subscription** - polling at 10ms floor misses fast events.
 - **Debugger primitives** - breakpoints, single-cycle step, force values, call-stack readback. Significant scripting-API surface, non-trivial to wire across the file-IPC channel.
 - **`list_device_repository` field enrichment** - structural call works; descriptor metadata fields (`name`, `vendor`, etc.) still null on SP21 because the right `DeviceDescription` attribute names haven't been mapped. Needs live introspection.
