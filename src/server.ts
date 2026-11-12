@@ -798,7 +798,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Reads a text list: languages and rows (id, default text, translations per language) as JSON. Read-only.',
     {
       projectFilePath: z.string().describe("Path to the project file (must be the currently-open project)."),
-      path: z.string().min(1).describe("Text list path, e.g. 'Application/TL_DiagItem'."),
+      path: z.string().min(1).describe("Text list path, e.g. 'Application/TL_Status'."),
     },
     async (args: { projectFilePath: string; path: string }) => {
       const script = scriptManager.prepareScriptWithHelpers(
@@ -825,7 +825,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Creates or updates a text list (rows, languages). merge adds missing rows; replace sets exact content. Saves project.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      path: z.string().min(1).describe("Text list path; parent must be the application or project root, e.g. 'Application/TL_DiagItem'. Created if missing."),
+      path: z.string().min(1).describe("Text list path; parent must be the application or project root, e.g. 'Application/TL_Status'. Created if missing."),
       rows: z.array(z.object({
         id: z.string().min(1).describe("Row ID (for enum text lists: the numeric value as string)."),
         text: z.string().describe("Default text."),
@@ -911,7 +911,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   });
   const zFrame = z.object({
     references: z.array(z.string().min(1)).optional().describe("Referenced visualization names (in order)."),
-    params: z.record(z.string()).optional().describe("Interface parameter -> expression, e.g. {'stItem': 'GVL.astDiagView[5]'}; 'VIS.param' with several references."),
+    params: z.record(z.string()).optional().describe("Interface parameter -> expression, e.g. {'stItem': 'GVL.astRows[5]'}; 'VIS.param' with several references."),
   }).optional().describe("Frame elements only.");
   const zDryRun = z.boolean().optional().describe("Report the planned changes without modifying or saving (default false).");
 
@@ -949,7 +949,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Reads a visualization: interface and elements (uid, type, position, non-default properties, frame params, input actions) as JSON.',
     {
       projectFilePath: z.string().describe("Path to the project file (must be the currently-open project)."),
-      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Diag'."),
+      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Main'."),
       includeDefaults: z.boolean().optional().describe("Also list properties that still have their default value (default false)."),
     },
     async (args: { projectFilePath: string; path: string; includeDefaults?: boolean }) => runVisu<RawVisualization>(
@@ -963,8 +963,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Creates a visualization, optionally with an interface (VAR_IN_OUT/VAR_INPUT declaration). Saves project.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      path: z.string().min(1).describe("New visualization path incl. parent, e.g. 'Application/VIS_DiagRow'."),
-      interface: z.string().optional().describe("Interface declaration, e.g. 'VAR_IN_OUT\\n\\tstItem : ST_DiagItem;\\nEND_VAR'."),
+      path: z.string().min(1).describe("New visualization path incl. parent, e.g. 'Application/VIS_Row'."),
+      interface: z.string().optional().describe("Interface declaration, e.g. 'VAR_IN_OUT\\n\\tstItem : ST_Row;\\nEND_VAR'."),
       dryRun: zDryRun,
     },
     async (args: { projectFilePath: string; path: string; interface?: string; dryRun?: boolean }) => runVisu<CreateResult>(
@@ -982,7 +982,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Reads (no declaration) or replaces the interface of a visualization; frames using it are refreshed. Saves project.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_DiagRow'."),
+      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Row'."),
       declaration: z.string().optional().describe("Full new declaration (VAR_IN_OUT ... END_VAR). Omit to read the current one."),
       dryRun: zDryRun,
     },
@@ -1001,7 +1001,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Adds elements (shapes, text field, button, check box, text input, frame...) with properties, actions and frame params. Saves project.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Diag'."),
+      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Main'."),
       elements: z.array(z.object({
         type: z.string().min(1).describe("Element type, see list_visu_element_types (e.g. Rectangle, Ellipse, TextField, Button, CheckBox, TextInput, Frame)."),
         ...zShortcuts,
@@ -1036,7 +1036,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Changes element properties, frame references/params or adds input actions by uid or name; only given fields change. Saves.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Diag'."),
+      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Main'."),
       updates: z.array(z.object({
         element: z.string().min(1).describe("Element uid (from get_visualization) or element name."),
         ...zShortcuts,
@@ -1065,7 +1065,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Deletes elements of a visualization by uid or element name. Saves project (a native backup is written first).',
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Diag'."),
+      path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Main'."),
       elements: z.array(z.string().min(1)).min(1).describe("Element uids or names."),
       dryRun: zDryRun,
     },
