@@ -6,6 +6,7 @@
 import { program } from 'commander';
 import { startMcpServer } from './server';
 import { ServerConfig, ExecutionMode } from './types';
+import { detectInstallations, formatDetectReport, resolveCodesys } from './codesys-detect';
 
 let version = '0.1.0';
 try {
@@ -22,13 +23,11 @@ program
   .version(version)
   .option(
     '-p, --codesys-path <path>',
-    'Path to CODESYS executable',
-    process.env.CODESYS_PATH || 'C:\\Program Files\\CODESYS 3.5.21.0\\CODESYS\\Common\\CODESYS.exe'
+    'Path to CODESYS executable (default: $CODESYS_PATH, else auto-detected)'
   )
   .option(
     '-f, --codesys-profile <profile>',
-    'CODESYS profile name',
-    process.env.CODESYS_PROFILE || 'CODESYS V3.5 SP21'
+    'CODESYS profile name (default: $CODESYS_PROFILE, else newest profile of the selected installation)'
   )
   .option(
     '-w, --workspace <dir>',
@@ -56,41 +55,24 @@ const opts = program.opts();
 
 // Handle --detect flag
 if (opts.detect) {
-  import('fs').then((fs) => {
-    import('path').then((pathMod) => {
-      const dirs = [
-        'C:\\Program Files',
-        'C:\\Program Files (x86)',
-      ];
-      process.stderr.write('Scanning for CODESYS installations...\n\n');
-      let found = 0;
-      for (const base of dirs) {
-        try {
-          const entries = fs.readdirSync(base);
-          for (const entry of entries) {
-            if (entry.toLowerCase().includes('codesys')) {
-              const commonExe = pathMod.join(base, entry, 'CODESYS', 'Common', 'CODESYS.exe');
-              const exists = fs.existsSync(commonExe);
-              process.stderr.write(`  ${exists ? '[OK]' : '[--]'} ${pathMod.join(base, entry)}\n`);
-              if (exists) {
-                process.stderr.write(`        Exe: ${commonExe}\n`);
-                found++;
-              }
-            }
-          }
-        } catch {
-          // dir doesn't exist
-        }
-      }
-      process.stderr.write(`\nFound ${found} CODESYS installation(s).\n`);
-      process.exit(0);
-    });
-  });
+  process.stdout.write(formatDetectReport(detectInstallations()));
+  process.exit(0);
 } else {
+  const resolved = resolveCodesys({
+    codesysPath: opts.codesysPath ?? process.env.CODESYS_PATH,
+    profileName: opts.codesysProfile ?? process.env.CODESYS_PROFILE,
+  });
+  for (const n of resolved.notes) process.stderr.write(`  ${n}\n`);
+  for (const w of resolved.warnings) process.stderr.write(`  WARNING: ${w}\n`);
+  if (!resolved.codesysPath || !resolved.profileName) {
+    process.stderr.write('FATAL: CODESYS path or profile could not be determined.\n');
+    process.exit(1);
+  }
+
   // Build server config
   const config: ServerConfig = {
-    codesysPath: opts.codesysPath.trim(),
-    profileName: opts.codesysProfile.trim(),
+    codesysPath: resolved.codesysPath,
+    profileName: resolved.profileName,
     workspaceDir: opts.workspace.trim(),
     autoLaunch: opts.autoLaunch !== false && !opts.lazyLaunch,
     lazyLaunch: opts.lazyLaunch || false,

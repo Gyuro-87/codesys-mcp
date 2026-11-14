@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **CODESYS installation and profile auto-detection** (`src/codesys-detect.ts`). `--codesys-path` and `--codesys-profile` are now optional: a missing path is resolved to the installation that owns the requested profile, else the newest one; a missing profile to the newest `*.profile.xml` of the chosen installation. Explicit values are never replaced, only checked, with stderr warnings (missing exe, profile not in the installation). Startup fails with a clear message only when neither can be determined. The old hardcoded defaults (`C:\Program Files\CODESYS 3.5.21.0\...`, `CODESYS V3.5 SP21`) are gone; `$CODESYS_PATH` / `$CODESYS_PROFILE` still apply.
+- **`--detect` finds installations on any drive.** It read only `C:\Program Files` and `C:\Program Files (x86)`, so installs on other drives were reported as "Found 0". It now reads the uninstall registry (64- and 32-bit views) and scans `X:\`, `X:\Program Files`, `X:\Program Files (x86)` on every drive, lists the profiles of each installation and prints ready-to-paste MCP args. Output goes to stdout. Verified on a machine with SP20 P5 and SP16 P1 on drive D:, and a headless `--noUI --profile=` run with the auto-selected profile.
+
 ## 0.7.0 — 2026-11-12
 
 First release of `codesys-mcp-hc` (target: CODESYS V3.5 SP20 Patch 5). Fixes unreadable compile results and corrupted non-ASCII tool parameters (found while running a smoke test against an SP20 P5 project with Hungarian comments), adds text list and visualization tools, and makes the launcher safer.

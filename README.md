@@ -49,12 +49,14 @@ npm link
 
 For SP21+, set `--mode headless` (each tool call spawns a `--noUI` CODESYS process).
 
+`--codesys-path` and `--codesys-profile` are optional. Without them the server picks the newest installation found by `--detect` (any drive, any folder registered by the installer) and its newest profile; with only `--codesys-path` it takes the newest profile of that installation; with only `--codesys-profile` it takes the installation that has that profile. Explicit values are never replaced, only checked (a warning goes to stderr). Pin both when several CODESYS versions are installed.
+
 ## CLI
 
 | Flag | Description | Default |
 |---|---|---|
-| `-p, --codesys-path <path>` | Path to `CODESYS.exe` | `$CODESYS_PATH` or `C:\Program Files\CODESYS 3.5.21.0\CODESYS\Common\CODESYS.exe` |
-| `-f, --codesys-profile <name>` | CODESYS profile name | `$CODESYS_PROFILE` or `CODESYS V3.5 SP21` |
+| `-p, --codesys-path <path>` | Path to `CODESYS.exe` | `$CODESYS_PATH`, else auto-detected (newest installation) |
+| `-f, --codesys-profile <name>` | CODESYS profile name | `$CODESYS_PROFILE`, else the newest `*.profile.xml` in `<install>\CODESYS\Profiles` |
 | `-w, --workspace <dir>` | Workspace for relative paths | cwd |
 | `-m, --mode <mode>` | `persistent` or `headless` | `persistent` |
 | `--no-auto-launch` | Don't launch CODESYS on startup; call `launch_codesys` | auto-launch on |
@@ -64,7 +66,7 @@ For SP21+, set `--mode headless` (each tool call spawns a `--noUI` CODESYS proce
 | `--keep-alive` | Keep CODESYS running after server stops | `false` |
 | `--kill-existing-codesys` | Kill any running `CODESYS.exe` before launching | `false` |
 | `--timeout <ms>` | Default command timeout | `60000` |
-| `--detect` | List installed CODESYS versions and exit | - |
+| `--detect` | List CODESYS installations with their profiles and ready-to-paste args, then exit | - |
 | `--verbose` / `--debug` | Logging | - |
 
 Environment variables:
@@ -212,7 +214,7 @@ codesys://project/C:/Users/me/Documents/MyPLC.project/pou/Application/MyFB/Metho
 codesys-mcp-hc --detect
 ```
 
-Scans `Program Files` and `Program Files (x86)` for CODESYS installations.
+Lists every CODESYS installation with its profiles and the matching `--codesys-path` / `--codesys-profile` args. Sources: the Windows uninstall registry entries (64- and 32-bit views; finds installs on any drive or in custom folders) and a scan of `X:\`, `X:\Program Files` and `X:\Program Files (x86)` on every drive for folders containing `codesys`. A profile is a `<install>\CODESYS\Profiles\<name>.profile.xml` file; `<name>` is what `--profile=` expects. The list is sorted newest profile first; the first entry is what the server uses when no path is given.
 
 ## Known limitations
 
@@ -229,7 +231,7 @@ Scans `Program Files` and `Program Files (x86)` for CODESYS installations.
 
 ## Troubleshooting
 
-**CODESYS not found** — verify with `--detect`. Executable is typically at `C:\Program Files\CODESYS 3.5.XX.X\CODESYS\Common\CODESYS.exe`.
+**CODESYS not found** — run `--detect` and copy the `Args` line of the installation you want. Executable is typically at `<drive>:\Program Files\CODESYS 3.5.XX.X\CODESYS\Common\CODESYS.exe`.
 
 **Every tool call returns `Marshal error: ... is no longer supported`** — you're on SP21+. Restart with `--mode headless`.
 
