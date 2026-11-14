@@ -78,7 +78,7 @@ def with_executor(fn, *args):
     Use this to wrap every call into `scriptengine.online` or the
     `OnlineApplication` returned by `ensure_online_connection`:
 
-        with_executor(online_app.login, scriptengine.OnlineChangeOption.Try, False)
+        with_executor(online_app.login, scriptengine.OnlineChangeOption.Keep, False)
         with_executor(online_app.start)
         value = with_executor(online_app.read_value, 'GVL.x')
         with_executor(online_app.set_prepared_value, 'GVL.x', '42')
@@ -91,20 +91,30 @@ def with_executor(fn, *args):
 
     Re-raises whatever exception the wrapped call raised; returns
     its return value otherwise.
+
+    Env credentials (CODESYS_DEVICE_USER/PASSWORD) are set inside the
+    same executor frame, right before fn: set_default_credentials is
+    only "in effect until the end of the current script execution",
+    and every ExecuteSource is a separate execution. Credentials set
+    outside the frame are therefore not seen by login, which then
+    falls back to the interactive Device User Logon dialog.
     """
     executor = _get_online_executor()
     if executor is None:
+        _set_env_credentials_here()
         return fn(*args)
 
     import __builtin__ as _b
     _b._mcp_online_fn = fn
     _b._mcp_online_args = args
+    _b._mcp_online_creds = _set_env_credentials_here
     _b._mcp_online_result = None
     _b._mcp_online_exc = None
     try:
         inner = (
             "import __builtin__ as _b\n"
             "try:\n"
+            "    _b._mcp_online_creds()\n"
             "    _b._mcp_online_result = _b._mcp_online_fn(*_b._mcp_online_args)\n"
             "except BaseException as _e:\n"
             "    _b._mcp_online_exc = _e\n"
@@ -116,6 +126,7 @@ def with_executor(fn, *args):
     finally:
         for _n in ('_mcp_online_fn',
                    '_mcp_online_args',
+                   '_mcp_online_creds',
                    '_mcp_online_result',
                    '_mcp_online_exc'):
             try:
@@ -265,14 +276,39 @@ def apply_device_credentials():
             "CODESYS_DEVICE_USER is set, but scriptengine.online."
             "set_default_credentials is not available in this CODESYS version."
         )
+    # Set them in the current execution too (harmless), but the call
+    # that counts is the one with_executor makes inside its frame.
     try:
         se.online.set_default_credentials(user, password)
     except Exception as e:
         if 'Stack empty' not in str(e):
             raise
-        with_executor(se.online.set_default_credentials, user, password)
-    print("INFO: device credentials: from env CODESYS_DEVICE_USER (user='%s')" % user)
+    _ENV_CREDS_STATE['active'] = True
+    print("INFO: device credentials: from env CODESYS_DEVICE_USER (user='%s'), "
+          "set inside every online executor frame" % user)
     return 'env'
+
+
+# Set by apply_device_credentials when the env source is selected;
+# with_executor then (re)applies the env credentials in its frame.
+_ENV_CREDS_STATE = {'active': False}
+
+
+def _set_env_credentials_here():
+    """Apply the env credentials in the CURRENT script execution.
+
+    No-op unless apply_device_credentials selected the env source.
+    Never prints the password.
+    """
+    if not _ENV_CREDS_STATE.get('active'):
+        return
+    from System import Environment
+    user = Environment.GetEnvironmentVariable('CODESYS_DEVICE_USER') or ''
+    if not user.strip():
+        return
+    password = Environment.GetEnvironmentVariable('CODESYS_DEVICE_PASSWORD') or ''
+    import scriptengine as se
+    se.online.set_default_credentials(user, password)
 
 
 def ensure_online_connection(primary_project):

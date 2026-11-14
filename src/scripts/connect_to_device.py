@@ -54,14 +54,18 @@ try:
     # Call via with_executor so the scripting executor lifecycle is
     # driven, otherwise login can also hit "Stack empty" the same way
     # create_online_application does.
+    # OnlineChangeOption.Keep: "Try to login. Do not online update. Do not
+    # download. Keep as it is." A plain connect must never change the PLC
+    # code (Try would do an online change, or a full download, whenever
+    # the project differs). Code transfer is download_to_device's job.
     print("DEBUG: Calling login...")
     if hasattr(script_engine, 'OnlineChangeOption'):
         with_executor(
             online_app.login,
-            script_engine.OnlineChangeOption.Try,
+            script_engine.OnlineChangeOption.Keep,
             False,
         )
-        print("DEBUG: Logged in (OnlineChangeOption.Try, keep_foreign=False).")
+        print("DEBUG: Logged in (OnlineChangeOption.Keep, keep_foreign=False).")
     else:
         # Older CODESYS SPs without the public OnlineChangeOption enum.
         with_executor(online_app.login)

@@ -234,10 +234,14 @@ export class CodesysLauncher implements ScriptExecutor {
 
     // Build CODESYS args. Pass argv directly (no shell) so this.process.pid
     // is the real CODESYS PID rather than a wrapping cmd.exe shell PID.
-    // Node will quote args containing spaces correctly when shell is off.
+    // CODESYS expects the VALUE quoted (--profile="CODESYS V3.5 SP20 Patch 5").
+    // Node's default quoting wraps the whole argument
+    // ("--profile=CODESYS V3.5 ..."), which CODESYS does not recognise, so it
+    // shows the profile selection dialog. Hence windowsVerbatimArguments
+    // below and the explicit quotes here (same form as headless.ts).
     const codesysArgs = [
-      `--profile=${this.config.profileName}`,
-      `--runscript=${watcherPath}`,
+      `--profile="${this.config.profileName}"`,
+      `--runscript="${watcherPath}"`,
     ];
     const codesysDir = path.dirname(this.config.codesysPath);
 
@@ -247,6 +251,9 @@ export class CodesysLauncher implements ScriptExecutor {
     this.process = spawn(this.config.codesysPath, codesysArgs, {
       detached: true,
       shell: false,
+      windowsVerbatimArguments: true,
+      // Verbatim mode does not quote argv[0] either; the exe path has spaces.
+      argv0: `"${this.config.codesysPath}"`,
       windowsHide: false,
       stdio: 'ignore',
       cwd: codesysDir,
