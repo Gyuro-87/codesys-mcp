@@ -72,6 +72,26 @@ For SP21+, set `--mode headless` (each tool call spawns a `--noUI` CODESYS proce
 Environment variables:
 - `CODESYS_PATH`, `CODESYS_PROFILE` — defaults for the corresponding flags
 - `CODESYS_MCP_READY_TIMEOUT_MS` — watcher-ready deadline (default `180000`)
+- `CODESYS_DEVICE_USER`, `CODESYS_DEVICE_PASSWORD` — PLC login credentials (see below)
+
+### PLC login credentials
+
+For runtimes with user management, put the credentials in the server environment instead of calling `set_credentials` in every session. Keep the values out of a versioned `.mcp.json` by referencing variables that live only on the machine (Claude Code expands `${VAR:-default}`):
+
+```json
+"env": {
+  "CODESYS_DEVICE_USER": "${CODESYS_DEVICE_USER:-}",
+  "CODESYS_DEVICE_PASSWORD": "${CODESYS_DEVICE_PASSWORD:-}"
+}
+```
+
+and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CODESYS_DEVICE_PASSWORD ...` (then restart Claude Code so it sees them).
+
+- The values are never put into a script. CODESYS inherits the server environment, and the online helper (`ensure_online_connection`) reads them there and calls `set_default_credentials` right before every online operation (`connect_to_device`, `download_to_device`, `read_variable`, ...). This works in headless mode, where every call is a new CODESYS process, and after a CODESYS restart.
+- An explicit `set_credentials` call wins for the rest of that CODESYS process (persistent mode). In headless mode it lasts only for its own process, so use the env variables there.
+- No `CODESYS_DEVICE_USER`: nothing is set, as before.
+- The password is never logged or returned. `get_codesys_status` shows `Device credentials: from env (user=...)`; every online result contains an `INFO: device credentials: ...` line with the source, and a failure that looks like an authentication error gets a hint naming it.
+- **Adopted sessions keep the environment they were launched with.** After changing the variables, run `shutdown_codesys` and reconnect so CODESYS starts with the new values.
 
 ## Tools
 
@@ -149,7 +169,7 @@ Limits: existing input actions can be read but not removed or edited (the script
 |---|---|
 | `connect_to_device` | Login to the PLC runtime. Optionally pass `ipAddress` (and `gatewayName`, default `Gateway-1`); the device address is set then re-resolved from IP form to the gateway-scan node form before login |
 | `disconnect_from_device` | Logout. No-op if not connected |
-| `set_credentials` | Set default username/password for subsequent logins. Username must be non-empty |
+| `set_credentials` | Set default username/password for subsequent logins (overrides `CODESYS_DEVICE_USER` / `CODESYS_DEVICE_PASSWORD` for the rest of the CODESYS process). Username must be non-empty |
 | `set_simulation_mode` | Toggle device-level simulation mode |
 | `get_application_state` | Report run / stop / exception plus login status |
 | `read_variable` | Read a live variable. Path: `GVL.var` / `PRG.var` / `GVL.s.aRoi[0].field` (no `Application.` prefix) |

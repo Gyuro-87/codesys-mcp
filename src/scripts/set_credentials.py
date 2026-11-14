@@ -19,6 +19,11 @@ try:
             "in this CODESYS version."
         )
     se.online.set_default_credentials(USERNAME, PASSWORD)
+    # Mark the explicit call so apply_device_credentials (online helper)
+    # does not replace it with CODESYS_DEVICE_USER/PASSWORD from env.
+    # Only the user name is stored, never the password.
+    from System import AppDomain
+    AppDomain.CurrentDomain.SetData('codesys-mcp-hc.explicit-credentials-user', USERNAME)
     print("Credentials set on default scope (applies to subsequent logins).")
     print("SCRIPT_SUCCESS")
     sys.exit(0)

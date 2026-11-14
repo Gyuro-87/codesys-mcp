@@ -16,6 +16,7 @@ import { ExecutorProxy, UnavailableExecutor } from './executor-proxy';
 import { parseResultJson } from './result-parser';
 import { parseCompileOutput, formatCompileSummary } from './compile-messages';
 import { serverLog, setLogLevel } from './logger';
+import { credentialHint, deviceCredentialStatus } from './device-credentials';
 import {
   TextListRowInput, TextListSummary, TextListContent, SetTextListResult,
   encodeTextListPayload, formatTextListIndex, formatTextList, formatSetTextListResult,
@@ -63,7 +64,7 @@ function formatToolResponse(
         type: 'text' as const,
         text: success
           ? successMessage
-          : `Operation failed. Output:\n${result.output}${result.error ? '\nError: ' + result.error : ''}`,
+          : `Operation failed. Output:\n${result.output}${result.error ? '\nError: ' + result.error : ''}${credentialHint(result.output)}`,
       },
     ],
     isError: !success,
@@ -297,6 +298,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         `PID: ${status.pid ?? 'N/A'}`,
         `Session: ${status.sessionId ?? 'N/A'}`,
         `Started: ${status.startedAt ? new Date(status.startedAt).toISOString() : 'N/A'}`,
+        deviceCredentialStatus(),
         status.lastError ? `Last Error: ${status.lastError}` : null,
       ].filter(Boolean).join('\n');
       return {

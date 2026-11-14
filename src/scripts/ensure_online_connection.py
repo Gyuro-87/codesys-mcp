@@ -226,6 +226,55 @@ def resolve_device_address(primary_project):
         return None
 
 
+_MCP_EXPLICIT_CRED_KEY = 'codesys-mcp-hc.explicit-credentials-user'
+
+
+def apply_device_credentials():
+    """Set the default login credentials before an online operation.
+
+    Order:
+      1. An explicit set_credentials call in this CODESYS process wins
+         (it leaves the user name - never the password - in AppDomain
+         data under _MCP_EXPLICIT_CRED_KEY); nothing is changed here.
+      2. Env CODESYS_DEVICE_USER / CODESYS_DEVICE_PASSWORD, read from
+         the CODESYS process environment (inherited from the MCP
+         server), so the password is never written into a script file.
+      3. Neither: nothing is set (runtime without user management).
+
+    Prints one INFO line naming the source (never the password).
+    Returns 'explicit', 'env' or 'none'.
+    """
+    from System import AppDomain, Environment
+    try:
+        explicit_user = AppDomain.CurrentDomain.GetData(_MCP_EXPLICIT_CRED_KEY)
+    except Exception:
+        explicit_user = None
+    if explicit_user:
+        print("INFO: device credentials: from set_credentials (user='%s')" % explicit_user)
+        return 'explicit'
+
+    user = Environment.GetEnvironmentVariable('CODESYS_DEVICE_USER') or ''
+    if not user.strip():
+        print("INFO: device credentials: none (CODESYS_DEVICE_USER not set in the CODESYS process)")
+        return 'none'
+    password = Environment.GetEnvironmentVariable('CODESYS_DEVICE_PASSWORD') or ''
+
+    import scriptengine as se
+    if not hasattr(se, 'online') or not hasattr(se.online, 'set_default_credentials'):
+        raise RuntimeError(
+            "CODESYS_DEVICE_USER is set, but scriptengine.online."
+            "set_default_credentials is not available in this CODESYS version."
+        )
+    try:
+        se.online.set_default_credentials(user, password)
+    except Exception as e:
+        if 'Stack empty' not in str(e):
+            raise
+        with_executor(se.online.set_default_credentials, user, password)
+    print("INFO: device credentials: from env CODESYS_DEVICE_USER (user='%s')" % user)
+    return 'env'
+
+
 def ensure_online_connection(primary_project):
     """Return (online_application, target_app) for the given project.
 
@@ -235,6 +284,7 @@ def ensure_online_connection(primary_project):
     ExecuteSource fallback can produce an online application.
     """
     print("DEBUG: ensure_online_connection")
+    apply_device_credentials()
 
     target_app = primary_project.active_application
     if not target_app:
