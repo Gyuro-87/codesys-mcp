@@ -146,27 +146,19 @@ try:
 
     # --- Trigger build ---
     # Dispatch based on project kind:
-    #   - application: clean() + build() + generate_code() on the app node
+    #   - application: build() + generate_code() on the app node
     #   - library:     Check-all-Pool-Objects path (no Application exists)
     build_invoked = False
 
     if project_kind == "application":
-        # Force a full rebuild by invalidating any precompile cache. Bigger
-        # projects ship a `<name>.precompilecache` file; when valid, the
-        # runtime may skip the semantic check entirely and emit zero errors
-        # for code the UI would flag.
-        if hasattr(target_app, 'clean'):
-            try:
-                target_app.clean()
-                print("DEBUG: target_app.clean() executed for '%s'." % app_name)
-            except Exception as clean_err:
-                print("WARN: target_app.clean() raised: %s" % clean_err)
-        if hasattr(target_app, 'clean_all'):
-            try:
-                target_app.clean_all()
-                print("DEBUG: target_app.clean_all() executed for '%s'." % app_name)
-            except Exception as clean_err:
-                print("WARN: target_app.clean_all() raised: %s" % clean_err)
+        # No clean() / clean_all(): they delete the compile information of
+        # the last download, so the next login can no longer do an online
+        # change (verified SP20 P5: Force refused, Try fell back to a full
+        # download). They were added (8d0ff47) against builds that reported
+        # 0 errors, but the real cause was the unread Build category (fixed
+        # in 0.7.0). Clearing the message store before the build is enough
+        # for fresh messages (verified SP20 P5, incl. an up-to-date rebuild
+        # that still reports its warnings).
 
         # Call BOTH build() (F11 semantic check) and generate_code() (codegen).
         # On bigger applications generate_code() alone can short-circuit and

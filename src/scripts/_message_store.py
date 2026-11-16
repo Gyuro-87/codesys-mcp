@@ -210,7 +210,9 @@ def collect_compile_messages(se, categories):
             }
             if hasattr(msg, 'prefix') and hasattr(msg, 'number'):
                 try:
-                    entry['code'] = "%s%s" % (msg.prefix, msg.number)
+                    # Internal compiler errors have no number ("CNone").
+                    if msg.number is not None:
+                        entry['code'] = "%s%s" % (msg.prefix or '', msg.number)
                 except Exception:
                     pass
             entry.update(_message_position(msg))
