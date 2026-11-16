@@ -27,6 +27,7 @@ import {
   encodeVisuPayload, formatVisuIndex, formatVisualization, formatCreateResult, formatInterfaceResult,
   formatAddResult, formatUpdateResult, formatDeleteResult, formatElementTypes,
 } from './visu';
+import { validateInterfaceDeclaration } from './visu-interface';
 
 let SERVER_VERSION = '0.0.0';
 try {
@@ -932,6 +933,12 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     }
     throw err;
   };
+  /** Light interface syntax check before the script runs; null when valid. */
+  const interfaceError = (decl: string | undefined) => {
+    if (decl === undefined) return null;
+    const check = validateInterfaceDeclaration(decl);
+    return check.ok ? null : { content: [{ type: 'text' as const, text: `Invalid interface (nothing changed): ${check.error}` }], isError: true };
+  };
 
   s.tool(
     'list_visualizations',
@@ -969,14 +976,18 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       interface: z.string().optional().describe("Interface declaration, e.g. 'VAR_IN_OUT\\n\\tstItem : ST_Row;\\nEND_VAR'."),
       dryRun: zDryRun,
     },
-    async (args: { projectFilePath: string; path: string; interface?: string; dryRun?: boolean }) => runVisu<CreateResult>(
-      scriptManager.prepareScriptWithHelpers('create_visualization', {
-        PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
-        VISU_PATH: sanitizePouPath(args.path),
-        PAYLOAD_B64: encodeVisuPayload({ interface: args.interface ?? null, dryRun: args.dryRun ?? false }),
-      }, VISU_HELPERS_RW),
-      formatCreateResult
-    )
+    async (args: { projectFilePath: string; path: string; interface?: string; dryRun?: boolean }) => {
+      const invalid = interfaceError(args.interface);
+      if (invalid) return invalid;
+      return runVisu<CreateResult>(
+        scriptManager.prepareScriptWithHelpers('create_visualization', {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          VISU_PATH: sanitizePouPath(args.path),
+          PAYLOAD_B64: encodeVisuPayload({ interface: args.interface ?? null, dryRun: args.dryRun ?? false }),
+        }, VISU_HELPERS_RW),
+        formatCreateResult
+      );
+    }
   );
 
   s.tool(
@@ -988,14 +999,18 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       declaration: z.string().optional().describe("Full new declaration (VAR_IN_OUT ... END_VAR). Omit to read the current one."),
       dryRun: zDryRun,
     },
-    async (args: { projectFilePath: string; path: string; declaration?: string; dryRun?: boolean }) => runVisu<InterfaceResult>(
-      scriptManager.prepareScriptWithHelpers('set_visualization_interface', {
-        PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
-        VISU_PATH: sanitizePouPath(args.path),
-        PAYLOAD_B64: encodeVisuPayload({ declaration: args.declaration ?? null, dryRun: args.dryRun ?? false }),
-      }, args.declaration === undefined ? VISU_HELPERS_RO : VISU_HELPERS_RW),
-      (d) => formatInterfaceResult(d, args.declaration === undefined)
-    )
+    async (args: { projectFilePath: string; path: string; declaration?: string; dryRun?: boolean }) => {
+      const invalid = interfaceError(args.declaration);
+      if (invalid) return invalid;
+      return runVisu<InterfaceResult>(
+        scriptManager.prepareScriptWithHelpers('set_visualization_interface', {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          VISU_PATH: sanitizePouPath(args.path),
+          PAYLOAD_B64: encodeVisuPayload({ declaration: args.declaration ?? null, dryRun: args.dryRun ?? false }),
+        }, args.declaration === undefined ? VISU_HELPERS_RO : VISU_HELPERS_RW),
+        (d) => formatInterfaceResult(d, args.declaration === undefined)
+      );
+    }
   );
 
   s.tool(

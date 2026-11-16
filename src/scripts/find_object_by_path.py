@@ -96,4 +96,60 @@ def find_object_by_path_robust(start_node, full_path, target_type_name="object")
         print("ERROR: Traversal ended on object '%s' but expected final name was '%s'." % (found_final_name, final_expected_name))
         return None
 
+
+def find_object_candidates(start_node, full_path):
+    """Objects that find_object_by_path_robust chooses between for full_path,
+    for error messages only: [] = not found, one item = unique, several =
+    ambiguous. Mirrors the traversal of find_object_by_path_robust (direct
+    child per part, recursive find on the last part); that function itself
+    stays unchanged and still returns None on ambiguity."""
+    path_with_slashes = full_path.replace('\\', '/').strip('/')
+    if '/' in path_with_slashes:
+        normalized_path = path_with_slashes
+    else:
+        normalized_path = path_with_slashes.replace('.', '/')
+    parts = [p for p in normalized_path.split('/') if p]
+    if not parts:
+        return []
+    project = start_node
+    if not hasattr(start_node, 'active_application') and hasattr(start_node, 'project'):
+        try: project = start_node.project
+        except Exception: pass
+    current = start_node
+    if hasattr(project, 'active_application'):
+        app = None
+        try: app = project.active_application
+        except Exception: pass
+        if not app:
+            try:
+                apps = project.find("Application", True)
+                if apps: app = apps[0]
+            except Exception: pass
+        app_name = ""
+        if app:
+            try: app_name = (app.get_name() or "application").lower()
+            except Exception: app_name = "application"
+        if app and parts[0].lower() == app_name:
+            current = app
+            parts = parts[1:]
+            if not parts:
+                return [app]
+        else:
+            current = project
+    try:
+        for i, part in enumerate(parts):
+            direct = [c for c in current.get_children(False) if getattr(c, 'get_name', lambda: None)() == part]
+            if direct:
+                if i == len(parts) - 1:
+                    return direct
+                current = direct[0]
+                continue
+            if i < len(parts) - 1:
+                return []
+            found = current.find(part, True) or []
+            return [o for o in found if getattr(o, 'get_name', lambda: None)() == part]
+    except Exception:
+        return []
+    return []
+
 # --- End of find object function ---

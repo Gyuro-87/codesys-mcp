@@ -1,14 +1,22 @@
-import sys, scriptengine as script_engine, traceback
+import sys, re, scriptengine as script_engine, traceback
 
 PARENT_PATH = "{PARENT_PATH}"
 
+_RE_BLOCK_COMMENT = re.compile(r"\(\*.*?\*\)", re.S)
+_RE_LINE_COMMENT = re.compile(r"//[^\r\n]*")
+_RE_PRAGMA = re.compile(r"\{[^}]*\}")
+_RE_SECTION_KW = re.compile(r"\b(?:END_VAR|VAR\w*)\b", re.I)
+
 
 def _has_decl(decl):
-    for line in decl.splitlines():
-        s = line.split("//")[0].strip()
-        if ":" in s and not s.upper().startswith("VAR"):
-            return True
-    return False
+    # Comments and pragmas may contain ':' -> strip them first; then drop the
+    # VAR_* / END_VAR keywords so single-line declarations
+    # ("VAR_IN_OUT x : INT; END_VAR") are recognised as well.
+    s = _RE_BLOCK_COMMENT.sub(" ", decl)
+    s = _RE_LINE_COMMENT.sub(" ", s)
+    s = _RE_PRAGMA.sub(" ", s)
+    s = _RE_SECTION_KW.sub(" ", s)
+    return ":" in s
 
 
 try:
