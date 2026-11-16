@@ -507,6 +507,10 @@ def vu_add_action(project, visu, elem, spec, label):
     else:
         raise ValueError("%s: unknown action type '%s' (ChangeShownVisualization, WriteVariable, ExecuteST)." % (label, kind))
     elem.add_input_action(a, ev)
+    # add_input_action alone does not refresh the generated input code of the
+    # visualization: the action is stored, but stays dead at runtime until the
+    # next modification. Writing a property back (same value) commits it.
+    elem.set_property("Position.X", elem.get_property("Position.X"))
     return (u"action.%s" % event, None, u"%s" % a)
 
 

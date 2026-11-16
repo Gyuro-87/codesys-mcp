@@ -127,6 +127,7 @@ The `set_device_parameter.py` and `create_project_archive.py` scripts have multi
 17. **`add_element_copy` copies the element name** (duplicate-name compile error) and text field / check box / combo box have no `VisualElementType` value: they come from `src/scripts/assets/visu_templates.export` (regenerate the catalog with `dev/visu-catalog-gen.py` after changing it). `get_property` returns .NET `Int16`/`Int32`, not Python `int`; `Type of element` reads back empty on fresh elements (shape: `m_StaticType` member). `open_project` does not switch away from another open project ("A primary project is already open").
 18. **Start visualization = `ViewSettings.StartVisu` of WebVisu / TargetVisu, no scripting API.** Written through the object manager (`GetObjectToModify(handle, guid)` -> `Object.ViewSettings.StartVisu` -> `SetObject(mo, True, None)`, `_visu_utils.vu_set_start`); a native replace import works for WebVisu but is *skipped* for TargetVisu. CODESYS makes the first visualization of an application (the one that creates the Visualization Manager, VISU_TASK, GlobalTextList and the project-level Library Manager) the start visualization, even with an interface, which is a compile error ("... is not instantiated"); an empty one is warning C373.
 19. **Renaming an application always asks a modal question** ("no online change on this application will be possible any more"), via `ScriptObject.rename` and `ObjectManager.RenameObject` alike; `system.prompt_answers` does not catch it (no message key). Never rename applications from a tool.
+20. **`add_input_action` does not commit the action.** The action is stored, but the generated input code of the visualization is refreshed only by the next modification, so the action added last (typically the navigation button at the end of a screen) is dead at runtime while compile and `get_visualization` look fine. `vu_add_action` writes `Position.X` back with its own value after every `add_input_action`; keep that when touching the action code. Found in WebVisu, 0.9.0.
 
 ## Development workflow
 
@@ -137,7 +138,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (130 currently)
+# All tests (153 currently)
 npm test
 
 # Type check only
