@@ -1640,7 +1640,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'list_device_repository',
-    "Enumerate device descriptors from the local CODESYS Device Repository. Returns {name, vendor, device_type, device_id, version, description, category} per entry. Use to discover canonical ids for add_device.",
+    "List device descriptions of the CODESYS Device Repository: name, vendor, device_type, device_id, version (exactly the add_device arguments).",
     {
       vendor: z.string().optional().describe("Optional case-insensitive vendor substring filter (e.g. '3S', 'ifm', 'Beckhoff')."),
       nameContains: z.string().optional().describe("Optional case-insensitive substring filter on the device name."),
@@ -1663,10 +1663,11 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
       if (!success) return formatToolResponse(result, '');
       const parsed = parseResultJson<{
-        devices: Array<{ name: string | null; vendor: string | null; device_type: number | null; device_id: number | null; version: string | null; category: string | null; description: string | null }>;
+        devices: Array<{ name: string | null; vendor: string | null; device_type: number; device_id: string; version: string; description: string | null; order_number: string | null; categories: number[] }>;
         count: number;
         truncated: boolean;
         total_in_repo: number;
+        unreadable_entries: number;
       }>(result.output);
       if (!parsed.ok) return formatToolResponse(result, '');
       return {
