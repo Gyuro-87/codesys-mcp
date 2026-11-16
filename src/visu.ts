@@ -394,6 +394,7 @@ function isDefault(value: PropValue | { complex: string }, prop: CatalogProperty
   if (value === null || value === undefined) return true;
   if (typeof value === 'object') return true; // style objects: not reported unless includeDefaults
   if (!prop) return false;
+  if (prop.kind === 'complex') return value === ''; // Font variables.Size: '' = style font size
   if (value === TOGGLE_PLACEHOLDER) return true;
   if (prop.kind === 'expression') return value === '';
   if (prop.default === undefined) return false;

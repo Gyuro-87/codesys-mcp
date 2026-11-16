@@ -40,3 +40,14 @@ describe('font size (Font variables.Size)', () => {
     expect(src).toContain('elem.set_property(path, raw)');
   });
 });
+
+describe('font size in get_visualization', () => {
+  it('hides an empty Font variables.Size and shows a set one', async () => {
+    const { shapeElement } = await import('../../src/visu');
+    const base = { uid: 'u', index: 0, id: 0, typeName: 'VisuFbElemSimple', elementName: 'r', shape: '', name: 'r', x: 0, y: 0, width: 10, height: 10 };
+    const empty = shapeElement({ ...base, properties: { 'Font variables.Size': '' } } as never, false);
+    const set = shapeElement({ ...base, properties: { 'Font variables.Size': '28' } } as never, false);
+    expect(JSON.stringify(empty)).not.toContain('Font variables.Size');
+    expect((set.properties as Record<string, unknown>)['Font variables.Size']).toBe('28');
+  });
+});
