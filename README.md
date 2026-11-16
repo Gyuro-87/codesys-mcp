@@ -101,7 +101,7 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 |---|---|
 | `launch_codesys` | Manually launch CODESYS (use with `--no-auto-launch`). Adopts a live session if one exists |
 | `shutdown_codesys` | Shut down the persistent CODESYS instance |
-| `get_codesys_status` | Report state, PID, execution mode |
+| `get_codesys_status` | Report state, PID, execution mode, and an open modal CODESYS dialog (`Dialog: CODESYS dialog is open: <title> – <text> [buttons]`) |
 | `eval_python` | **[DEV, only with `--enable-eval`]** Execute arbitrary IronPython 2.7 against the live `scriptengine`. Code must `print("SCRIPT_SUCCESS")` before exit |
 
 ### Project
@@ -257,6 +257,8 @@ Lists every CODESYS installation with its profiles and the matching `--codesys-p
 **Every tool call returns `Marshal error: ... is no longer supported`** — you're on SP21+. Restart with `--mode headless`.
 
 **Watcher timeout** — default is 180s. Cold first launches of older SPs can exceed the older 60s budget. Bump further on slow hardware: `CODESYS_MCP_READY_TIMEOUT_MS=300000`. If CODESYS is still coming up, just call `launch_codesys` again — the launcher will re-attach to the live PID rather than spawning a second instance.
+
+**`CODESYS dialog is open: ...`** — a modal CODESYS dialog blocks the IDE (persistent mode). After 10 s of waiting, a call checks every 5 s whether the CODESYS main window is disabled by a dialog of its own process and then returns the dialog title, text and buttons instead of waiting for the timeout. Nothing is clicked: answer the dialog in the IDE; the pending command then runs to completion (its result is discarded).
 
 **Command timeout** — default 60s; `compile_project`, `get_all_pou_code`, and `download_to_device` use 120s. Increase with `--timeout <ms>`.
 

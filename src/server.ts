@@ -284,7 +284,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'get_codesys_status',
-    'Get the current status of the CODESYS instance (state, PID, mode).',
+    'Get the current status of the CODESYS instance (state, PID, mode, open modal dialog).',
     async () => {
       const status = launcher ? launcher.getStatus() : {
         state: 'stopped',
@@ -303,6 +303,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         `Started: ${status.startedAt ? new Date(status.startedAt).toISOString() : 'N/A'}`,
         deviceCredentialStatus(),
         status.lastError ? `Last Error: ${status.lastError}` : null,
+        launcher && status.pid !== null ? `Dialog: ${(await launcher.findDialog()) ?? 'none'}` : null,
       ].filter(Boolean).join('\n');
       return {
         content: [{ type: 'text' as const, text }],

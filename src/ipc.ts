@@ -61,11 +61,32 @@ async function atomicWrite(filePath: string, content: string): Promise<void> {
   fs.renameSync(tmpPath, filePath);
 }
 
+/** Wait this long before the first dialog probe, then probe every DIALOG_PROBE_EVERY_MS. */
+export const DIALOG_PROBE_AFTER_MS = 10_000;
+export const DIALOG_PROBE_EVERY_MS = 5_000;
+
+export const DIALOG_PENDING_NOTE =
+  ' The command is still pending in CODESYS and runs to completion once the dialog is answered in the IDE (no automatic answer).';
+
 export class IpcClient {
   private config: IpcConfig;
+  /** Returns a 'CODESYS dialog is open: ...' message, or null. Set by the launcher. */
+  private dialogProbe: (() => Promise<string | null>) | null = null;
+  private dialogProbeAfterMs = DIALOG_PROBE_AFTER_MS;
+  private dialogProbeEveryMs = DIALOG_PROBE_EVERY_MS;
   private mutex = new AsyncMutex();
   private commandsDir: string;
   private resultsDir: string;
+
+  setDialogProbe(
+    probe: (() => Promise<string | null>) | null,
+    afterMs: number = DIALOG_PROBE_AFTER_MS,
+    everyMs: number = DIALOG_PROBE_EVERY_MS
+  ): void {
+    this.dialogProbe = probe;
+    this.dialogProbeAfterMs = afterMs;
+    this.dialogProbeEveryMs = everyMs;
+  }
 
   constructor(config: IpcConfig) {
     this.config = config;
@@ -140,6 +161,7 @@ export class IpcClient {
     // Step 3: Poll for result with progressive backoff
     const startTime = Date.now();
     let pollInterval = this.config.pollIntervalMs;
+    let lastProbe = 0;
 
     while (Date.now() - startTime < timeout) {
       if (fs.existsSync(resultPath)) {
@@ -161,6 +183,18 @@ export class IpcClient {
         }
       }
 
+      // A script waiting on a modal CODESYS dialog never returns: report the
+      // dialog instead of waiting for the timeout. Read-only, never clicks.
+      const elapsed = Date.now() - startTime;
+      if (this.dialogProbe && elapsed >= this.dialogProbeAfterMs && Date.now() - lastProbe >= this.dialogProbeEveryMs) {
+        lastProbe = Date.now();
+        const dialog = await this.dialogProbe().catch(() => null);
+        if (dialog && !fs.existsSync(resultPath)) {
+          ipcLog.warn(`Command ${requestId}: ${dialog}`);
+          throw new Error(dialog + DIALOG_PENDING_NOTE);
+        }
+      }
+
       // Progressive backoff: double interval, cap at max
       await this._sleep(pollInterval);
       pollInterval = Math.min(pollInterval * 2, this.config.maxPollIntervalMs);
@@ -169,6 +203,8 @@ export class IpcClient {
     // Timeout — clean up command files
     this._cleanupCommandFiles(requestId);
 
+    const dialog = this.dialogProbe ? await this.dialogProbe().catch(() => null) : null;
+    if (dialog) throw new Error(dialog + DIALOG_PENDING_NOTE);
     throw new Error(
       `Command ${requestId} timed out after ${timeout}ms waiting for result`
     );
