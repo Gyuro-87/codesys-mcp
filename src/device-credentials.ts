@@ -13,6 +13,8 @@ export const ENV_DEVICE_USER = 'CODESYS_DEVICE_USER';
 export const ENV_DEVICE_PASSWORD = 'CODESYS_DEVICE_PASSWORD';
 
 const INFO_PREFIX = 'INFO: device credentials:';
+/** Printed by download_to_device.py when a forced online change is refused. */
+const ONLINE_CHANGE_REJECTED = 'Online change not possible';
 
 /** One status line for get_codesys_status. */
 export function deviceCredentialStatus(env: NodeJS.ProcessEnv = process.env): string {
@@ -40,6 +42,9 @@ export function credentialHint(output: string): string {
   const info = lines.find((l) => l.startsWith(INFO_PREFIX));
   const rest = lines.filter((l) => !l.startsWith(INFO_PREFIX)).join('\n');
   if (!info || !AUTH_PATTERN.test(rest)) return '';
+  // download_to_device mode='online_change' (OnlineChangeOption.Force): CODESYS
+  // reports an impossible online change as a bare "Login failed...".
+  if (rest.includes(ONLINE_CHANGE_REJECTED)) return '';
   const source = info.slice(INFO_PREFIX.length).trim();
   return (
     `\nHint: the login looks like an authentication failure. Credentials used: ${source}. ` +

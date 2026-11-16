@@ -1526,10 +1526,13 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'download_to_device',
-    "Downloads the compiled application to the PLC device. mode controls strategy: 'auto' (default) tries online change then falls back to full; 'online_change' fails if online change is rejected; 'full' always does a full download.",
+    "Download the application to the PLC. mode: 'auto' (default) online change, else full download; 'online_change' only (no change if impossible); 'full' always.",
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      mode: z.enum(['auto', 'online_change', 'full']).optional().describe("Download strategy. Default 'auto'."),
+      mode: z.enum(['auto', 'online_change', 'full']).optional().describe(
+        "Download strategy. 'auto' (default): OnlineChangeOption.Try, online change if possible, else full download (retried with .Never if Try raises). " +
+        "'online_change': .Force, online change only; if not possible nothing changes and the call fails. 'full': .Never, always a full download (stops the application)."
+      ),
     },
     async (args: { projectFilePath: string; mode?: 'auto' | 'online_change' | 'full' }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
@@ -1540,7 +1543,11 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['ensure_project_open', 'ensure_online_connection']
       );
       const result = await executor.executeScript(script, 120_000);
-      return formatToolResponse(result, `Application downloaded to device for ${args.projectFilePath} (mode=${mode}).`);
+      const option = result.output.match(/^Login option: (.+)$/m)?.[1]?.trim();
+      return formatToolResponse(
+        result,
+        `Application downloaded to device for ${args.projectFilePath} (mode=${mode}${option ? `, OnlineChangeOption.${option}` : ''}).`
+      );
     }
   );
 

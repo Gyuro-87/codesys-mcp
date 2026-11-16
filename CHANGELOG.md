@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2 — unreleased
+
+### Fixed
+
+- **`download_to_device` used the `OnlineChangeOption` values the wrong way round.** Per the SP20 P5 stub (`ScriptOnline.pyi`), `Never` = no online change, a full download is forced; `Try` = online change if possible, else full download; `Force` = online change only, terminate with no change if not possible. The script used `Force` for `mode='full'` and `Never` for `mode='online_change'`, so `full` did an online change and `online_change` did a full download. Now `full` → `Never`, `online_change` → `Force`, `auto` → `Try` (if the `Try` login itself raises, one retry with `Never`). The reply names the option used. A refused forced online change reports "Online change not possible ... Nothing was changed on the PLC" instead of a bare "Login failed...", and no longer gets the misleading credential hint. Verified live on SP20 P5 (McpDemo, simulation): `full` leaves the application in STOP; `online_change` and `auto` keep it running and the changed constant is read back from the PLC; after `compile_project` (which cleans the application) `online_change` is refused with the application still running, and `auto` falls back to a full download.
+
 ## 0.7.1 — 2026-11-16
 
 ### Added

@@ -1,9 +1,14 @@
 import sys, scriptengine as script_engine, os, traceback
 
-# MODE controls download strategy:
-#   'auto' (default) - try online change, fall back to full download.
-#   'online_change'  - online change only; raise if rejected (no fallback).
-#   'full'           - skip online change attempt, force full download.
+# MODE controls download strategy (OnlineChangeOption semantics from the
+# SP20 P5 stub ScriptLib/Stubs/scriptengine/ScriptOnline.pyi):
+#   'auto' (default) - OnlineChangeOption.Try: online change if possible,
+#                      otherwise CODESYS does a full download. If the Try
+#                      login itself raises, retry once with .Never (full).
+#   'online_change'  - OnlineChangeOption.Force: online change only; if it is
+#                      not possible CODESYS terminates with no change (raise).
+#   'full'           - OnlineChangeOption.Never: no online change, always a
+#                      full download.
 MODE = "{MODE}"
 
 
@@ -12,13 +17,14 @@ def _login(online_app, mode):
 
     In CODESYS V3 there's no separate `download()` method on
     `IScriptOnlineApplication` - the download happens as part of login,
-    driven by the `OnlineChangeOption` argument. So this is really the
-    "push code" function:
-      - `.Force` = full download
-      - `.Try`   = try online change, server-side falls back to full if
-                   the change is rejected
-      - `.Never` = online change only; raises if the change is rejected
-      - `.Keep`  = leave existing application on the PLC, attach to it
+    driven by the `OnlineChangeOption` argument:
+      - `.Never` = never online change; a full download is forced
+      - `.Try`   = try online change; if not possible, full download
+      - `.Force` = force online change; if not possible, terminate with
+                   no change
+      - `.Keep`  = log in only; no online change, no download
+
+    Returns a short label of the option that succeeded.
 
     All calls go through `with_executor` so the scripting executor
     fires Executing/Executed and the IDE-internal _executionStack is
@@ -27,63 +33,52 @@ def _login(online_app, mode):
     if not hasattr(online_app, 'login'):
         raise TypeError("Online application does not support login().")
 
-    has_oco = hasattr(script_engine, 'OnlineChangeOption')
-
-    if mode == 'full':
-        if has_oco:
-            with_executor(
-                online_app.login,
-                script_engine.OnlineChangeOption.Force,
-                False,
-            )
-            print("DEBUG: Logged in (Force / full download).")
-        else:
-            with_executor(online_app.login)
-            print("DEBUG: Logged in (no OnlineChangeOption, plain login).")
-        return
-
-    if mode == 'online_change':
-        if not has_oco:
+    if not hasattr(script_engine, 'OnlineChangeOption'):
+        if mode == 'online_change':
             raise RuntimeError(
                 "OnlineChangeOption not available in this CODESYS "
                 "version; use mode='full' instead."
             )
-        try:
-            with_executor(
-                online_app.login,
-                script_engine.OnlineChangeOption.Never,
-                False,
-            )
-            print("DEBUG: Logged in (online-change-only mode).")
-        except Exception as e:
-            raise RuntimeError(
-                "Online change rejected: %s. The change may be "
-                "structural; use mode='full' or mode='auto' to allow a "
-                "full download." % e
-            )
-        return
-
-    # mode == 'auto' (default)
-    if not has_oco:
         with_executor(online_app.login)
         print("DEBUG: Logged in (no OnlineChangeOption, plain login).")
-        return
+        return 'plain'
 
+    oco = script_engine.OnlineChangeOption
+
+    if mode == 'full':
+        with_executor(online_app.login, oco.Never, False)
+        print("DEBUG: Logged in (Never / full download).")
+        return 'Never'
+
+    if mode == 'online_change':
+        try:
+            with_executor(online_app.login, oco.Force, False)
+        except Exception as e:
+            # CODESYS reports a refused forced online change as a bare
+            # "Login failed..." (verified SP20 P5, simulation, after
+            # compile_project cleaned the application).
+            raise RuntimeError(
+                "Online change not possible (OnlineChangeOption.Force "
+                "login failed: %s). Nothing was changed on the PLC. Usual "
+                "cause: the application on the PLC cannot be updated by an "
+                "online change (e.g. after a clean build); if the login "
+                "itself is the problem, connect_to_device shows it. Use "
+                "mode='full' or mode='auto' to allow a full download." % e
+            )
+        print("DEBUG: Logged in (Force / online change only).")
+        return 'Force'
+
+    # mode == 'auto' (default)
     try:
-        with_executor(
-            online_app.login,
-            script_engine.OnlineChangeOption.Try,
-            False,
-        )
+        with_executor(online_app.login, oco.Try, False)
         print("DEBUG: Logged in (Try online change).")
+        return 'Try'
     except Exception as e:
-        print("DEBUG: Try login failed, falling back to Force: %s" % e)
-        with_executor(
-            online_app.login,
-            script_engine.OnlineChangeOption.Force,
-            False,
-        )
-        print("DEBUG: Logged in (Force after Try fallback).")
+        print("DEBUG: Try login failed, falling back to Never (full "
+              "download): %s" % e)
+        with_executor(online_app.login, oco.Never, False)
+        print("DEBUG: Logged in (Never after Try fallback).")
+        return 'Never (after Try failed)'
 
 
 try:
@@ -94,7 +89,7 @@ try:
     online_app, target_app = ensure_online_connection(primary_project)
     app_name = getattr(target_app, 'get_name', lambda: "Unknown")()
 
-    _login(online_app, MODE)
+    login_option = _login(online_app, MODE)
 
     # After login the new code is on the PLC. Build the boot
     # application so the change survives a power cycle. Not all
@@ -111,6 +106,7 @@ try:
             print("WARN: create_boot_application failed: %s" % boot_err)
 
     print("Downloaded to device for application: %s" % app_name)
+    print("Login option: %s" % login_option)
     print("SCRIPT_SUCCESS: Application downloaded to device successfully.")
     sys.exit(0)
 except Exception as e:
