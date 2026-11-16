@@ -135,7 +135,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (123 currently)
+# All tests (130 currently)
 npm test
 
 # Type check only
@@ -169,6 +169,8 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - **`write_variables_batch`** - atomic recipe write (currently 12 IPC round-trips per scenario change).
 - **Array-slice `read_variable`** - returns first-line repr only; can't read `aROI[3..7]`.
 - **`set_active_application`** - multi-application projects all silently target "first" app.
+- **`add_library` with several Library Managers** - a project has one Library Manager per application plus one at the project root (`list_project_libraries` lists all since 0.8.0), but `add_library` writes into whichever `find("Library Manager")` returns first (the application one in a CODESYS Control Win V3 x64 project). Needs a target parameter (owner path) and a live test; not verified with several managers.
+- **Modal IDE dialogs block the watcher** - an IDE message box during an online operation (seen on SP20 P5 simulation: "Error while downloading item 'Device.Application': Object reference not set to an instance of an object. Do you want to continue with the remaining items?") stops the persistent watcher until someone answers it; the tool call times out. Investigate `system.prompt_handling` / prompt answers for persistent mode.
 - **`generate_boot_application`** - currently only a fallback inside `download_to_device`, not standalone (already on README roadmap).
 - **`configure_task`** - cycle-time / priority / POU-attachment for tasks (already on README roadmap).
 - **Value-change subscription** - polling at 10ms floor misses fast events.
