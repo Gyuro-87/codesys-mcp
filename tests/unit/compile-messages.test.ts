@@ -64,6 +64,44 @@ describe('compile message summary', () => {
   });
 });
 
+describe('compile message locations', () => {
+  const meta = { categories_scanned: ['Build'], build_category_read: true };
+
+  it('shows object path, line, column and section', () => {
+    const s = parseCompileOutput(block([
+      {
+        severity: 'error', code: 'C374', text: 'Division by zero',
+        object: 'Device/Plc Logic/Application/PLC_PRG', line: 9, column: 31, section: 'Impl',
+        position: 'Line 9, Column 1 (Impl)',
+      },
+    ], meta));
+    expect(formatCompileSummary(s, 'hdr').text).toContain(
+      'ERROR C374: Division by zero [Device/Plc Logic/Application/PLC_PRG:9:31 (Impl)]'
+    );
+  });
+
+  it('falls back to the raw position text without an object, and to nothing without either', () => {
+    const s = parseCompileOutput(block([
+      { severity: 'warning', text: 'w1', position: 'Line 2, Column 1 (Decl)' },
+      { severity: 'warning', text: 'w2' },
+    ], meta));
+    const text = formatCompileSummary(s, 'hdr').text;
+    expect(text).toContain('WARNING: w1 [Line 2, Column 1 (Decl)]');
+    expect(text).toMatch(/WARNING: w2$/m);
+  });
+});
+
+describe('message store helper', () => {
+  it('reads the object and position_text of each message', () => {
+    const mgr = new ScriptManager(path.join(__dirname, '..', '..', 'src', 'scripts'));
+    const src = mgr.loadTemplate('_message_store');
+    expect(src).toContain("getattr(msg, 'position_text', None)");
+    expect(src).toContain("getattr(msg, 'position_offset', 0)");
+    expect(src).toContain('entry.update(_message_position(msg))');
+    expect(src).not.toContain('object_name');
+  });
+});
+
 describe('script templates carry non-ASCII parameters unchanged', () => {
   it('interpolates Hungarian text into set_pou_code verbatim', () => {
     const mgr = new ScriptManager(path.join(__dirname, '..', '..', 'src', 'scripts'));

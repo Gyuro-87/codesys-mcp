@@ -34,6 +34,11 @@ describe('credentialHint', () => {
     expect(credentialHint(`${info}\nNetwork error: No route to host`)).toBe('');
   });
 
+  it('stays silent when a forced online change was refused (download_to_device online_change)', () => {
+    expect(credentialHint(`${info}
+Error: Online change not possible: Login failed.... Nothing was changed on the PLC.`)).toBe('');
+  });
+
   it('stays silent without the INFO line (non-online tools)', () => {
     expect(credentialHint('Error: wrong password')).toBe('');
   });

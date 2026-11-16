@@ -103,7 +103,7 @@ These exist for real reasons. Don't simplify them away without reading their CHA
 
 ### When NOT to add multi-version API probes
 
-The `add_device.py`, `set_device_parameter.py`, `list_device_repository.py`, `create_project_archive.py` scripts have multi-method probes (e.g. try `get_all_devices()` then `devices` then `iter(repo)`). Some are grounded in real SP-version differences; some are speculative defensive code. **Only add a fallback when you've actually hit the divergence.** A speculative `try X except Y try Z` chain hides bugs.
+The `set_device_parameter.py` and `create_project_archive.py` scripts have multi-method probes (`add_device.py` and `list_device_repository.py` had them too until 0.8.0, where they were replaced by the SP20 P5 stub API: `device.add(...)`, `entry.device_id` / `entry.device_info`). Some are grounded in real SP-version differences; some are speculative defensive code. **Only add a fallback when you've actually hit the divergence.** A speculative `try X except Y try Z` chain hides bugs.
 
 ## Known pitfalls (the recurring ones)
 
@@ -135,7 +135,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (123 currently)
+# All tests (130 currently)
 npm test
 
 # Type check only
@@ -169,11 +169,12 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - **`write_variables_batch`** - atomic recipe write (currently 12 IPC round-trips per scenario change).
 - **Array-slice `read_variable`** - returns first-line repr only; can't read `aROI[3..7]`.
 - **`set_active_application`** - multi-application projects all silently target "first" app.
+- **`add_library` with several Library Managers** - a project has one Library Manager per application plus one at the project root (`list_project_libraries` lists all since 0.8.0), but `add_library` writes into whichever `find("Library Manager")` returns first (the application one in a CODESYS Control Win V3 x64 project). Needs a target parameter (owner path) and a live test; not verified with several managers.
+- **Modal IDE dialogs block the watcher** - an IDE message box during an online operation (seen on SP20 P5 simulation: "Error while downloading item 'Device.Application': Object reference not set to an instance of an object. Do you want to continue with the remaining items?") stops the persistent watcher until someone answers it; the tool call times out. Investigate `system.prompt_handling` / prompt answers for persistent mode.
 - **`generate_boot_application`** - currently only a fallback inside `download_to_device`, not standalone (already on README roadmap).
 - **`configure_task`** - cycle-time / priority / POU-attachment for tasks (already on README roadmap).
 - **Value-change subscription** - polling at 10ms floor misses fast events.
 - **Debugger primitives** - breakpoints, single-cycle step, force values, call-stack readback. Significant scripting-API surface, non-trivial to wire across the file-IPC channel.
-- **`list_device_repository` field enrichment** - structural call works; descriptor metadata fields (`name`, `vendor`, etc.) still null on SP21 because the right `DeviceDescription` attribute names haven't been mapped. Needs live introspection.
 - **`formatToolResponse(result, '')` silent-success** on `parseResultJson` failure in ~7 tools. The `parsed.error` diagnostic is dropped. Tighten to surface the parse error.
 - **Result-file accumulation on timeout** - the watcher leaves orphan `.result.json` files when the TS side has already given up. Add a janitor.
 

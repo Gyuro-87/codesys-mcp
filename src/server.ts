@@ -17,6 +17,7 @@ import { parseResultJson } from './result-parser';
 import { parseCompileOutput, formatCompileSummary } from './compile-messages';
 import { serverLog, setLogLevel } from './logger';
 import { credentialHint, deviceCredentialStatus } from './device-credentials';
+import { formatLibraryList, LibraryReference } from './libraries';
 import {
   TextListRowInput, TextListSummary, TextListContent, SetTextListResult,
   encodeTextListPayload, formatTextListIndex, formatTextList, formatSetTextListResult,
@@ -1526,21 +1527,40 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'download_to_device',
-    "Downloads the compiled application to the PLC device. mode controls strategy: 'auto' (default) tries online change then falls back to full; 'online_change' fails if online change is rejected; 'full' always does a full download.",
+    "Download the application to the PLC. mode: 'auto' (default) online change, else full; 'online_change' only; 'full' always. Restarts a running app (restoreState).",
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      mode: z.enum(['auto', 'online_change', 'full']).optional().describe("Download strategy. Default 'auto'."),
+      mode: z.enum(['auto', 'online_change', 'full']).optional().describe(
+        "Download strategy. 'auto' (default): OnlineChangeOption.Try, online change if possible, else full download (retried with .Never if Try raises). " +
+        "'online_change': .Force, online change only; if not possible nothing changes and the call fails. 'full': .Never, always a full download (stops the application)."
+      ),
+      restoreState: z.boolean().optional().describe(
+        "Default true: if the application was running before the download, start it again afterwards (a full download leaves it in STOP). " +
+        "Reading the previous state needs a login; when not logged in, a Keep login (no download) is done first."
+      ),
     },
-    async (args: { projectFilePath: string; mode?: 'auto' | 'online_change' | 'full' }) => {
+    async (args: { projectFilePath: string; mode?: 'auto' | 'online_change' | 'full'; restoreState?: boolean }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const mode = args.mode || 'auto';
+      const restoreState = args.restoreState !== false;
       const script = scriptManager.prepareScriptWithHelpers(
         'download_to_device',
-        { PROJECT_FILE_PATH: escaped, MODE: mode },
+        { PROJECT_FILE_PATH: escaped, MODE: mode, RESTORE_STATE: restoreState ? 'true' : 'false' },
         ['ensure_project_open', 'ensure_online_connection']
       );
       const result = await executor.executeScript(script, 120_000);
-      return formatToolResponse(result, `Application downloaded to device for ${args.projectFilePath} (mode=${mode}).`);
+      const line = (label: string) => result.output.match(new RegExp(`^${label}: (.+)$`, 'm'))?.[1]?.trim();
+      const option = line('Login option');
+      const before = line('State before') ?? 'unknown';
+      const after = line('State after') ?? 'unknown';
+      const restarted = line('Restarted') === 'yes';
+      const stateText = restoreState
+        ? ` Application state: ${before} -> ${after}${restarted ? ' (restarted after the download)' : ''}.`
+        : ` Application state: ${after} (restoreState=false).`;
+      return formatToolResponse(
+        result,
+        `Application downloaded to device for ${args.projectFilePath} (mode=${mode}${option ? `, OnlineChangeOption.${option}` : ''}).${stateText}`
+      );
     }
   );
 
@@ -1573,7 +1593,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'list_project_libraries',
-    'Lists all libraries currently referenced in the CODESYS project.',
+    'Lists the library references of every Library Manager in the project (application and project level), with namespace and resolved version.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
     },
@@ -1604,24 +1624,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
       try {
         const jsonStr = result.output.substring(startIdx + libStartMarker.length, endIdx).trim();
-        const libraries: Array<{ name: string; version?: string; company?: string }> = JSON.parse(jsonStr);
-
-        if (libraries.length === 0) {
-          return {
-            content: [{ type: 'text' as const, text: 'No libraries found in the project (or Library Manager not found).' }],
-            isError: false,
-          };
-        }
-
-        const lines = libraries.map((lib) => {
-          let line = `- ${lib.name}`;
-          if (lib.version) line += ` (v${lib.version})`;
-          if (lib.company) line += ` [${lib.company}]`;
-          return line;
-        });
-
+        const parsed: { managers: number; libraries: LibraryReference[] } = JSON.parse(jsonStr);
         return {
-          content: [{ type: 'text' as const, text: `${libraries.length} library/libraries:\n${lines.join('\n')}` }],
+          content: [{ type: 'text' as const, text: formatLibraryList(parsed.managers, parsed.libraries) }],
           isError: false,
         };
       } catch {
@@ -1635,7 +1640,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'list_device_repository',
-    "Enumerate device descriptors from the local CODESYS Device Repository. Returns {name, vendor, device_type, device_id, version, description, category} per entry. Use to discover canonical ids for add_device.",
+    "List device descriptions of the CODESYS Device Repository: name, vendor, device_type, device_id, version (exactly the add_device arguments).",
     {
       vendor: z.string().optional().describe("Optional case-insensitive vendor substring filter (e.g. '3S', 'ifm', 'Beckhoff')."),
       nameContains: z.string().optional().describe("Optional case-insensitive substring filter on the device name."),
@@ -1658,10 +1663,11 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
       if (!success) return formatToolResponse(result, '');
       const parsed = parseResultJson<{
-        devices: Array<{ name: string | null; vendor: string | null; device_type: number | null; device_id: number | null; version: string | null; category: string | null; description: string | null }>;
+        devices: Array<{ name: string | null; vendor: string | null; device_type: number; device_id: string; version: string; description: string | null; order_number: string | null; categories: number[] }>;
         count: number;
         truncated: boolean;
         total_in_repo: number;
+        unreadable_entries: number;
       }>(result.output);
       if (!parsed.ok) return formatToolResponse(result, '');
       return {
@@ -1740,22 +1746,22 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'add_device',
-    'Add a device under an existing parent device. Use list_device_repository to source canonical deviceType/deviceId/version. Wrong ids produce a wrong-but-syntactically-valid node that fails at compile time.',
+    'Add a device under a parent device: deviceType (int), deviceId (string, e.g. "0000 0002") and exact version as in the device repository. Saves the project.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
       parentDevicePath: z.string().min(1).describe("Path to the parent device in the project tree, e.g. 'Device' for the root PLC, 'Device/Ethernet' for a fieldbus master."),
       deviceName: z.string().min(1).describe("Name for the new device node (must be a valid CODESYS object name)."),
-      deviceType: z.number().int().describe("CODESYS device type id (numeric, from the device repository)."),
-      deviceId: z.number().int().optional().describe("CODESYS device id (numeric). Some add_device signatures don't require this."),
-      version: z.string().optional().describe("Version string for the device (e.g. '3.5.16.0')."),
+      deviceType: z.number().int().describe("CODESYS device type (integer, e.g. 110 for Ethernet)."),
+      deviceId: z.string().trim().min(1).describe("Device identification string exactly as in the device repository, e.g. '0000 0002' (not a number)."),
+      version: z.string().trim().min(1).describe("Exact device version from the device repository (e.g. '4.2.0.0')."),
     },
     async (args: {
       projectFilePath: string;
       parentDevicePath: string;
       deviceName: string;
       deviceType: number;
-      deviceId?: number;
-      version?: string;
+      deviceId: string;
+      version: string;
     }) => {
       const escProj = resolvePath(args.projectFilePath, workspaceDir);
       const sanParent = sanitizePouPath(args.parentDevicePath);
@@ -1766,8 +1772,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           PARENT_DEVICE_PATH: sanParent,
           DEVICE_NAME: args.deviceName.trim(),
           DEVICE_TYPE: String(args.deviceType),
-          DEVICE_ID: args.deviceId !== undefined ? String(args.deviceId) : '',
-          DEVICE_VERSION: args.version ?? '',
+          DEVICE_ID: args.deviceId,
+          DEVICE_VERSION: args.version,
         },
         ['_text_utils', 'ensure_project_open', 'find_object_by_path']
       );

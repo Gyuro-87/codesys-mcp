@@ -2,7 +2,7 @@
  * Parsing and formatting of the compile-message blocks emitted by
  * src/scripts/_message_store.py (emit_compile_messages):
  *
- *     ### COMPILE_MESSAGES_START ###  [ {severity, text, object?, line?, ...} ]  ### COMPILE_MESSAGES_END ###
+ *     ### COMPILE_MESSAGES_START ###  [ {severity, text, object?, line?, column?, section?, ...} ]  ### COMPILE_MESSAGES_END ###
  *     ### COMPILE_META_START ###      { categories_scanned, build_category_read } ### COMPILE_META_END ###
  *
  * The meta block is what separates "0 errors, 0 warnings" from "could not
@@ -12,8 +12,16 @@
 export interface CompileMessage {
   severity: string;
   text: string;
+  /** Path of the POU / GVL / DUT, e.g. 'Device/Plc Logic/Application/PLC_PRG'. */
   object?: string;
+  /** 1-based line within the section, from CODESYS position_text. */
   line?: number;
+  /** 1-based column (position_text column + position_offset). */
+  column?: number;
+  /** 'Impl' or 'Decl' as CODESYS names it. */
+  section?: string;
+  /** Raw CODESYS position text, e.g. 'Line 9, Column 1 (Impl)'. */
+  position?: string;
   code?: string;
   category?: string;
 }
@@ -68,8 +76,16 @@ export function parseCompileOutput(output: string): CompileSummary {
   };
 }
 
+function formatLocation(m: CompileMessage): string {
+  if (!m.object) return m.position ? ` [${m.position}]` : '';
+  if (m.line == null) return ` [${m.object}]`;
+  const col = m.column != null ? `:${m.column}` : '';
+  const section = m.section ? ` (${m.section})` : '';
+  return ` [${m.object}:${m.line}${col}${section}]`;
+}
+
 function formatMsg(m: CompileMessage): string {
-  const loc = m.object ? (m.line != null ? ` [${m.object}:${m.line}]` : ` [${m.object}]`) : '';
+  const loc = formatLocation(m);
   const code = m.code ? ` ${m.code}` : '';
   return `${m.severity.toUpperCase()}${code}: ${m.text}${loc}`;
 }

@@ -2,108 +2,80 @@ import sys, scriptengine as script_engine, os, traceback
 
 PARENT_DEVICE_PATH = "{PARENT_DEVICE_PATH}"
 DEVICE_NAME = "{DEVICE_NAME}"
-DEVICE_TYPE_STR = "{DEVICE_TYPE}"  # numeric string (CODESYS device type id)
-DEVICE_ID_STR = "{DEVICE_ID}"  # numeric string (CODESYS device id) or empty
-DEVICE_VERSION = "{DEVICE_VERSION}"  # version string, may be empty
+DEVICE_TYPE_STR = "{DEVICE_TYPE}"  # numeric string (CODESYS device type)
+DEVICE_ID = "{DEVICE_ID}"  # device identification string, e.g. "0000 0002"
+DEVICE_VERSION = "{DEVICE_VERSION}"  # exact version from the repository
+
+# Device objects expose add(name, type, id, version, module=None) with
+# type: int, id: str, version: str (SP20 P5 stub ScriptDeviceObject.pyi).
+# There is no add_device() method. The id is a string such as "0000 0002"
+# (the format of DeviceID.id in the device repository), not a number.
 
 try:
     print("DEBUG: add_device: parent='%s' name='%s' type='%s' id='%s' ver='%s'" %
-          (PARENT_DEVICE_PATH, DEVICE_NAME, DEVICE_TYPE_STR, DEVICE_ID_STR, DEVICE_VERSION))
+          (PARENT_DEVICE_PATH, DEVICE_NAME, DEVICE_TYPE_STR, DEVICE_ID, DEVICE_VERSION))
     primary_project = ensure_project_open(PROJECT_FILE_PATH)
     if not DEVICE_NAME:
         raise ValueError("Device name empty.")
     if not PARENT_DEVICE_PATH:
         raise ValueError("Parent device path empty.")
+    if not DEVICE_ID:
+        raise ValueError("deviceId empty (expected a string such as '0000 0002').")
+    if not DEVICE_VERSION:
+        raise ValueError("version empty (expected the exact repository version, e.g. '3.5.16.0').")
 
     try:
         device_type = int(DEVICE_TYPE_STR)
     except Exception:
-        raise ValueError("deviceType must be a numeric CODESYS device type id (e.g. 18 for EtherNet/IP adapter).")
-
-    try:
-        device_id = int(DEVICE_ID_STR) if DEVICE_ID_STR else None
-    except Exception:
-        raise ValueError("deviceId must be numeric or empty.")
+        raise ValueError("deviceType must be a numeric CODESYS device type (e.g. 110 for Ethernet).")
 
     parent_obj = find_object_by_path_robust(primary_project, PARENT_DEVICE_PATH, "parent device")
     if parent_obj is None:
         raise ValueError("Parent device not found at path: %s" % PARENT_DEVICE_PATH)
-    if not hasattr(parent_obj, 'add_device'):
+    if not hasattr(parent_obj, 'add') or not hasattr(parent_obj, 'get_device_identification'):
         raise TypeError(
-            "Object at '%s' (type %s) does not expose add_device. "
-            "The scripting API only allows adding devices under nodes that "
-            "act as fieldbus parents." % (PARENT_DEVICE_PATH, type(parent_obj).__name__)
+            "Object at '%s' is not a device (no add / get_device_identification); "
+            "devices can only be added under device objects." % PARENT_DEVICE_PATH
         )
 
-    # CODESYS scripting add_device varies a bit by version. Try the most
-    # common signatures in order. The DeviceIdentification class is the
-    # canonical wrapper but isn't always available - fall through to the
-    # tuple form when missing.
+    before = set()
+    for child in parent_obj.get_children(False):
+        before.add(getattr(child, 'get_name', lambda: '')())
+    if DEVICE_NAME in before:
+        raise ValueError("'%s' already has a child named '%s'." % (PARENT_DEVICE_PATH, DEVICE_NAME))
+
+    parent_obj.add(DEVICE_NAME, device_type, DEVICE_ID, DEVICE_VERSION)
+
     new_device = None
-    last_err = None
-    attempts = []
-
-    # Attempt 1: positional (name, type, id, version)
-    try:
-        if device_id is not None and DEVICE_VERSION:
-            new_device = parent_obj.add_device(DEVICE_NAME, device_type, device_id, DEVICE_VERSION)
-        elif device_id is not None:
-            new_device = parent_obj.add_device(DEVICE_NAME, device_type, device_id)
-        else:
-            new_device = parent_obj.add_device(DEVICE_NAME, device_type)
-        attempts.append("positional(name, type[, id[, version]])")
-    except TypeError as e:
-        last_err = e
-        attempts.append("positional failed: %s" % e)
-
-    # Attempt 2: kwargs (name=..., device_id=..., type=..., version=...)
-    if new_device is None:
-        try:
-            kwargs = {'name': DEVICE_NAME, 'type': device_type}
-            if device_id is not None:
-                kwargs['device_id'] = device_id
-            if DEVICE_VERSION:
-                kwargs['version'] = DEVICE_VERSION
-            new_device = parent_obj.add_device(**kwargs)
-            attempts.append("kwargs(name, type, device_id, version)")
-        except TypeError as e:
-            last_err = e
-            attempts.append("kwargs failed: %s" % e)
-
-    if new_device is None:
-        # Attempt 3: post-hoc child enumeration. SP16's add_device returns
-        # None on success and the new node has to be discovered.
-        try:
-            for child in parent_obj.get_children(False):
-                child_name = getattr(child, 'get_name', lambda: '')()
-                if child_name == DEVICE_NAME:
-                    new_device = child
-                    attempts.append("verified-by-children-walk")
-                    break
-        except Exception as walk_err:
-            attempts.append("post-create walk failed: %s" % walk_err)
-
+    for child in parent_obj.get_children(False):
+        if getattr(child, 'get_name', lambda: '')() == DEVICE_NAME:
+            new_device = child
+            break
     if new_device is None:
         raise RuntimeError(
-            "add_device returned no new device. Tried: %s. Last error: %s" %
-            (' | '.join(attempts), last_err)
+            "add() returned without error but no child named '%s' appeared under '%s'." %
+            (DEVICE_NAME, PARENT_DEVICE_PATH)
         )
 
-    new_device_name = getattr(new_device, 'get_name', lambda: DEVICE_NAME)()
-    print("DEBUG: Added device '%s' under '%s'" % (new_device_name, PARENT_DEVICE_PATH))
+    ident = None
+    try:
+        di = new_device.get_device_identification()
+        ident = {u"type": int(di.type), u"id": _to_unicode(di.id), u"version": _to_unicode(di.version)}
+    except Exception as id_err:
+        print("WARN: could not read the new device identification: %s" % id_err)
 
     primary_project.save()
     print("DEBUG: Project saved.")
 
     emit_result({
         u"parent_path": _to_unicode(PARENT_DEVICE_PATH),
-        u"device_name": _to_unicode(new_device_name),
+        u"device_name": _to_unicode(DEVICE_NAME),
         u"device_type": device_type,
-        u"device_id": device_id,
-        u"version": _to_unicode(DEVICE_VERSION) if DEVICE_VERSION else None,
-        u"add_attempts": attempts,
+        u"device_id": _to_unicode(DEVICE_ID),
+        u"version": _to_unicode(DEVICE_VERSION),
+        u"identification": ident,
     })
-    print("Device added: %s/%s" % (PARENT_DEVICE_PATH, new_device_name))
+    print("Device added: %s/%s" % (PARENT_DEVICE_PATH, DEVICE_NAME))
     print("SCRIPT_SUCCESS: Device added.")
     sys.exit(0)
 except Exception as e:

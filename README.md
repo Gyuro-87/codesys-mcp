@@ -112,7 +112,7 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 | `create_project` | Create a new project. Defaults to copying CODESYS's installed `Standard.project`; pass `templatePath` to copy a specific `.project`, or `templateName` to instantiate a template registered with CODESYS's Template Manager |
 | `list_project_templates` | Enumerate templates from CODESYS's Template Manager and `%ProgramData%/CODESYS` |
 | `save_project` | Save the currently open project |
-| `compile_project` | Build with structured error output (120s timeout) |
+| `compile_project` | Build with structured error output; each message carries the object path (POU / GVL / DUT), line, column and section (`Impl` / `Decl`) when CODESYS reports them (120s timeout) |
 | `get_compile_messages` | Retrieve last compiler messages without rebuilding |
 
 ### POU / code authoring
@@ -174,7 +174,7 @@ Limits: existing input actions can be read but not removed or edited (the script
 | `get_application_state` | Report run / stop / exception plus login status |
 | `read_variable` | Read a live variable. Path: `GVL.var` / `PRG.var` / `GVL.s.aRoi[0].field` (no `Application.` prefix) |
 | `write_variable` | Write via `set_prepared_value` + `force_prepared_values`. The variable is FORCED until unforced or runtime restart |
-| `download_to_device` | Download compiled application. `mode`: `auto` (default), `online_change`, or `full`. Boot application created after login. 120s timeout |
+| `download_to_device` | Download compiled application. `mode`: `auto` (default; `OnlineChangeOption.Try`: online change if possible, else full download), `online_change` (`Force`: online change only, no change if impossible), or `full` (`Never`: always full download). `restoreState` (default `true`): a running application is started again after the download (a full download leaves it in STOP); the reply shows the state before and after. Boot application created after login. 120s timeout |
 | `start_stop_application` | Start or stop the PLC application |
 | `monitor_variables` | Sample one or more variables at a fixed interval. Duration capped at 60s, `intervalMs` floor 10ms |
 
@@ -184,16 +184,16 @@ Online tools route every `scriptengine.online` call through an `ExecuteSource` f
 
 | Tool | Description |
 |---|---|
-| `list_project_libraries` | List referenced libraries with version info |
+| `list_project_libraries` | List the library references of every Library Manager (per application and at project level) with namespace, resolved version and company |
 | `add_library` | Add a library reference. Pass the fully-qualified placeholder string from the Library Manager UI (e.g. `Standard, * (System)`) — bare names like `Util` won't resolve |
 
 ### Device tree
 
 | Tool | Description |
 |---|---|
-| `list_device_repository` | Enumerate device descriptors in the local CODESYS Device Repository. Optional `vendor`, `nameContains`, `maxResults` filters |
+| `list_device_repository` | Enumerate the local CODESYS Device Repository: `name`, `vendor`, `device_type`, `device_id` (string), `version`, `description`, `order_number`, `categories`; type / id / version are the `add_device` arguments. Optional `vendor`, `nameContains`, `maxResults` filters |
 | `inspect_device_node` | Read-only introspection of a device node: descriptor metadata, parameters with values, child sub-devices |
-| `add_device` | Wrap `parent.add_device(name, type, id, version)`. Pair with `list_device_repository` to source canonical ids |
+| `add_device` | Wrap `parent.add(name, type, id, version)`: `deviceType` integer, `deviceId` string as in the device repository (e.g. `"0000 0002"`), exact `version`. Saves the project |
 | `set_device_parameter` | EXPERIMENTAL. Many fieldbus parameters are GUI-only and return a clear error |
 | `map_io_channel` | Bind (or clear) a fieldbus I/O channel to a global variable. Channel resolved by name path (`Inputs/Byte 0/Bit 3`) or numeric indices (`0/3`) |
 
