@@ -146,7 +146,7 @@ After Python script edits: just rebuild; the in-process script-manager reads tem
 
 After TS edits: `/mcp` reconnect required (the host has the compiled JS in memory).
 
-Release: pick the version by semver: any new feature (new tool, parameter or user-facing behavior) bumps the minor version (`0.7.x` -> `0.8.0`); only a fixes-only release bumps the patch. Bump `version` in `package.json` (and `package-lock.json`), move the CHANGELOG `unreleased` section to the version with its date, commit, then tag `vX.Y.Z` and push the tag. The running server reports the version from `package.json`.
+Release: pick the version by semver: any new feature (new tool, parameter or user-facing behavior) bumps the minor version (`0.7.x` -> `0.8.0`); only a fixes-only release bumps the patch. Bump `version` in `package.json` (and `package-lock.json`), move the CHANGELOG `unreleased` section to the version with its date, commit, then tag `vX.Y.Z` and push the commit and the tag to `mine`. The running server reports the version from `package.json`.
 
 Smoke-test recipe for live verification: `dev/SMOKE_TEST.md`.
 
