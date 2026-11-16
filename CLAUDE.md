@@ -135,7 +135,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (85 currently)
+# All tests (123 currently)
 npm test
 
 # Type check only
