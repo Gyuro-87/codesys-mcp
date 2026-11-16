@@ -81,6 +81,71 @@ def clear_message_categories(se, categories):
             print("WARN: clear_messages('%s') failed: %s" % (cat_name, clr_err))
 
 
+# position_text of a ScriptMessage (SP20 P5): "Line 9, Column 1 (Impl)" in a
+# POU body, just "Line 8" in a GVL / DUT declaration. Matched loosely (line
+# number, optional column, optional "(section)") so a localized UI
+# ("Zeile 9, Spalte 1 (Impl)") parses too.
+import re as _re
+_POSITION_RE = _re.compile(r'(\d+)(?:\D+?(\d+))?(?:\s*\(([^)]*)\))?')
+
+
+def _object_path(obj):
+    """Slash path of a project object up to (excluding) the project root."""
+    parts = []
+    cur = obj
+    while cur is not None and hasattr(cur, 'get_name'):
+        if getattr(cur, 'is_root', False):
+            break
+        try:
+            parts.append(_to_unicode(cur.get_name()))
+        except Exception:
+            break
+        cur = getattr(cur, 'parent', None)
+    parts.reverse()
+    return u'/'.join(parts)
+
+
+def _message_position(msg):
+    """Object path, line, column and section of a message, when CODESYS has them.
+
+    ScriptMessage.object is the POU / GVL / DUT (None without a position);
+    position is an opaque number, position_text the display form
+    "Line L, Column C (Impl|Decl)" or just "Line L" (GVL / DUT). The
+    column in position_text is that of the statement start; position_offset
+    is the extra character offset, so the real column is C + offset (verified SP20 P5: '1.0 / 0' at column 31
+    reported as "Column 1" with offset 30).
+    """
+    out = {}
+    try:
+        obj = getattr(msg, 'object', None)
+    except Exception:
+        obj = None
+    if obj is not None:
+        path = _object_path(obj)
+        if path:
+            out['object'] = path
+    try:
+        text = getattr(msg, 'position_text', None)
+    except Exception:
+        text = None
+    if text:
+        text = _to_unicode(text)
+        out['position'] = text
+        m = _POSITION_RE.search(text)
+        if m:
+            out['line'] = int(m.group(1))
+            if m.group(2):
+                column = int(m.group(2))
+                try:
+                    column += int(getattr(msg, 'position_offset', 0) or 0)
+                except Exception:
+                    pass
+                out['column'] = column
+            if m.group(3):
+                out['section'] = m.group(3).strip()
+    return out
+
+
 def collect_compile_messages(se, categories):
     """Read error/warning messages from the given categories.
 
@@ -107,10 +172,13 @@ def collect_compile_messages(se, categories):
         except Exception:
             return 'unknown'
 
-    # No de-duplication: identical texts from different objects are real,
-    # separate messages, and message objects often expose no object/line
-    # attributes to tell them apart (e.g. "Missing element configuration").
+    # Identical texts from different objects are real, separate messages
+    # (e.g. "Missing element configuration" has no position), so only
+    # messages with a full position are de-duplicated: the Build and the
+    # Precompile category both report the same semantic error at the same
+    # place (verified SP20 P5).
     messages = []
+    seen_positions = set()
     scanned = []
     build_read = False
 
@@ -145,20 +213,19 @@ def collect_compile_messages(se, categories):
                     entry['code'] = "%s%s" % (msg.prefix, msg.number)
                 except Exception:
                     pass
-            if hasattr(msg, 'object_name'):
-                entry['object'] = msg.object_name
-            elif hasattr(msg, 'source'):
-                entry['object'] = str(msg.source)
-            if hasattr(msg, 'line_number'):
-                entry['line'] = msg.line_number
-            elif hasattr(msg, 'position'):
-                entry['line'] = msg.position
+            entry.update(_message_position(msg))
+            if 'object' in entry and 'line' in entry:
+                key = (entry.get('severity'), entry.get('code'), _to_unicode(entry['text']),
+                       entry['object'], entry['line'], entry.get('column'), entry.get('section'))
+                if key in seen_positions:
+                    continue
+                seen_positions.add(key)
             messages.append(entry)
         print("DEBUG: category '%s': %s" % (cat_name, counts))
         scanned.append(cat_name)
 
     for entry in messages:
-        for k in ('text', 'object', 'severity', 'category', 'code'):
+        for k in ('text', 'object', 'severity', 'category', 'code', 'position', 'section'):
             if k in entry:
                 entry[k] = _to_unicode(entry[k])
 
