@@ -19,6 +19,12 @@
 
 A demo project was built with MCP tools only, without a template: `create_project` with `device` -> enumeration, structure, text list, GVL, function block, `PLC_PRG` (two continuously changing signals) -> three visualizations (a row with an interface used in two frames, a main screen with a power switch and a navigation button, a details screen with `fontSize` 36 and a back button) -> `set_start_visualization` -> compile 0 errors -> simulation: download, RUN, `monitor_variables` -> download to a local CODESYS Control Win V3 x64 (with user management; the "Device User Logon" dialog was reported by the dialog detection) -> WebVisu in a browser: start screen, frames, text list texts, colors, font size, power switch (read back with `read_variable`) and navigation in both directions.
 
+The login with `CODESYS_DEVICE_USER` / `CODESYS_DEVICE_PASSWORD` (0.7.1, until now only verified with dummy values) was verified against this runtime with user management: with both variables in the server environment `connect_to_device` and `download_to_device` log in without the "Device User Logon" dialog. The variables must reach the server process: an MCP client that starts the server with a reduced environment (the default of the SDK stdio transport) has to pass them explicitly.
+
+### Known limitations
+
+- **Tools do not switch away from another open project.** `ensure_project_open` calls `projects.open()` while a different project is primary, which fails on SP20 P5 with "A primary project is already open" (after three attempts). `create_project` closes the open project itself; every other tool needs the other project closed first (in the IDE, or by restarting CODESYS).
+
 ## 0.8.0 — 2026-11-16
 
 ### Changed (breaking)
