@@ -171,7 +171,6 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - **`write_variables_batch`** - atomic recipe write (currently 12 IPC round-trips per scenario change).
 - **Array-slice `read_variable`** - returns first-line repr only; can't read `aROI[3..7]`.
 - **`set_active_application`** - multi-application projects all silently target "first" app.
-- **`add_library` with several Library Managers** - a project has one Library Manager per application plus one at the project root (`list_project_libraries` lists all since 0.8.0), but `add_library` writes into whichever `find("Library Manager")` returns first (the application one in a CODESYS Control Win V3 x64 project). Needs a target parameter (owner path) and a live test; not verified with several managers.
 - **Answering modal IDE dialogs** - since 0.9.0 a blocking dialog is *detected* (`src/dialog-probe.ts`: main window disabled + visible owned window of the CODESYS process; the call fails fast with title / text / buttons, `get_codesys_status` shows it), but never answered. `system.prompt_answers` only catches MessageService prompts with a message key; the download error box and the application-rename prompt have none (pitfall 19).
 - **`generate_boot_application`** - currently only a fallback inside `download_to_device`, not standalone (already on README roadmap).
 - **`configure_task`** - cycle-time / priority / POU-attachment for tasks (already on README roadmap).

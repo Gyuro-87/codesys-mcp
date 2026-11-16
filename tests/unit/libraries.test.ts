@@ -28,3 +28,15 @@ describe('formatLibraryList', () => {
     expect(formatLibraryList(1, [])).toContain('no library references');
   });
 });
+
+describe('add_library script', () => {
+  it('targets the active application by default and accepts libraryManagerPath', async () => {
+    const path = await import('path');
+    const { ScriptManager } = await import('../../src/script-manager');
+    const src = new ScriptManager(path.join(__dirname, '..', '..', 'src', 'scripts')).loadTemplate('add_library');
+    expect(src).toContain("getattr(primary_project, 'active_application', None)");
+    expect(src).toContain("target.lower() == '(project)'");
+    expect(src).toContain('lib_manager.add_library(LIBRARY_NAME)');
+    expect(src).not.toContain('find("Library Manager"');
+  });
+});

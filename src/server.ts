@@ -2123,25 +2123,31 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'add_library',
-    'Adds a library reference to the CODESYS project. The library must be installed in the CODESYS library repository.',
+    "Adds an installed library to a Library Manager: by default the active application's, or libraryManagerPath. Saves project.",
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      libraryName: z.string().describe("Name of the library to add (e.g., 'Standard', 'Util', 'CAA Memory')."),
+      libraryName: z.string().describe("Library in Library Manager form, e.g. 'Standard, * (System)' or 'Util, 3.5.16.0 (3S - Smart Software Solutions GmbH)'."),
+      libraryManagerPath: z.string().optional().describe(
+        "Target Library Manager: its path ('Application/Library Manager'), its owner ('Application'), or '(project)' for the project-level one. Default: the active application's."
+      ),
     },
-    async (args: { projectFilePath: string; libraryName: string }) => {
+    async (args: { projectFilePath: string; libraryName: string; libraryManagerPath?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
+      const lmPath = (args.libraryManagerPath ?? '').trim();
       const script = scriptManager.prepareScriptWithHelpers(
         'add_library',
         {
           PROJECT_FILE_PATH: escaped,
           LIBRARY_NAME: args.libraryName.trim(),
+          LIBRARY_MANAGER_PATH: lmPath.toLowerCase() === '(project)' ? '(project)' : sanitizePouPath(lmPath),
         },
-        ['_text_utils', 'ensure_project_open']
+        ['_text_utils', 'ensure_project_open', 'find_object_by_path']
       );
       const result = await executor.executeScript(script);
+      const where = result.output.match(/^Library Manager: (.+)$/m)?.[1]?.trim();
       return formatToolResponse(
         result,
-        `Library '${args.libraryName}' added to ${args.projectFilePath}. Project saved.`
+        `Library '${args.libraryName}' added to the Library Manager of ${where ?? 'the project'} in ${args.projectFilePath}. Project saved.`
       );
     }
   );
