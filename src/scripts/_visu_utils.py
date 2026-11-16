@@ -146,6 +146,9 @@ def vu_value(v):
     fonts) become {'complex': text} and are read-only for the tools."""
     if v is None:
         return None
+    if hasattr(v, "Expression") and hasattr(v, "Unit"):
+        # FontSizeObject (Font variables.Size): the expression is the value.
+        return _to_unicode(v.Expression or u"")
     if isinstance(v, (bool, System.Boolean)):
         return bool(v)
     if isinstance(v, (int, long) + _VU_NET_INTS):
@@ -351,15 +354,27 @@ def vu_set_props(elem, props, label):
     for path in sorted(props.keys()):
         value = props[path]
         try:
-            old = vu_value(elem.get_property(path))
+            raw = elem.get_property(path)
+            old = vu_value(raw)
         except Exception:
             raise ValueError("%s: unknown property '%s'." % (label, path))
         if value is None:
             value = u""
+        font_size = raw is not None and hasattr(raw, "Expression") and hasattr(raw, "Unit")
+        if font_size:
+            # Write the FontSizeObject back with a new Expression; a plain
+            # string would replace the object (SP20 P5).
+            if not isinstance(value, basestring):
+                value = unicode(value)
+            value = _to_unicode(value)
         if old == value:
             continue
         try:
-            elem.set_property(path, value)
+            if font_size:
+                raw.Expression = value
+                elem.set_property(path, raw)
+            else:
+                elem.set_property(path, value)
         except Exception as e:
             raise ValueError("%s: cannot set '%s' = %r: %s" % (label, path, value, e))
         changes.append((path, old, value))
@@ -492,6 +507,10 @@ def vu_add_action(project, visu, elem, spec, label):
     else:
         raise ValueError("%s: unknown action type '%s' (ChangeShownVisualization, WriteVariable, ExecuteST)." % (label, kind))
     elem.add_input_action(a, ev)
+    # add_input_action alone does not refresh the generated input code of the
+    # visualization: the action is stored, but stays dead at runtime until the
+    # next modification. Writing a property back (same value) commits it.
+    elem.set_property("Position.X", elem.get_property("Position.X"))
     return (u"action.%s" % event, None, u"%s" % a)
 
 
@@ -703,3 +722,113 @@ def vu_backup(project, visu):
     path = os.path.join(d, u"%s-%s.export" % (visu.get_name(), stamp))
     visu.export_native(path, True)
     return path
+
+
+# --- interface detection -----------------------------------------------------
+
+import re as _vu_re
+_VU_RE_BLOCK_COMMENT = _vu_re.compile(r"\(\*.*?\*\)", _vu_re.S)
+_VU_RE_LINE_COMMENT = _vu_re.compile(r"//[^\r\n]*")
+_VU_RE_PRAGMA = _vu_re.compile(r"\{[^}]*\}")
+_VU_RE_SECTION_KW = _vu_re.compile(r"\b(?:END_VAR|VAR\w*)\b", _vu_re.I)
+
+
+def vu_has_interface(decl):
+    """True if an interface declaration declares at least one variable.
+    Comments and pragmas may contain ':' -> strip them first; then drop the
+    VAR_* / END_VAR keywords so single-line declarations
+    ("VAR_IN_OUT x : INT; END_VAR") are recognised as well."""
+    s = _VU_RE_BLOCK_COMMENT.sub(" ", decl or u"")
+    s = _VU_RE_LINE_COMMENT.sub(" ", s)
+    s = _VU_RE_PRAGMA.sub(" ", s)
+    s = _VU_RE_SECTION_KW.sub(" ", s)
+    return ":" in s
+
+
+# --- start visualization (WebVisu / TargetVisu) ------------------------------
+#
+# The Visualization Manager children WebVisu and TargetVisu hold the start
+# visualization in ViewSettings.StartVisu (a visualization name). There is no
+# scripting API for it; it is written through the CODESYS object manager:
+# GetObjectToModify(handle, guid) -> Object.ViewSettings.StartVisu -> SetObject
+# (found by reflection, SP20 P5). A native replace import works for WebVisu
+# but is skipped for TargetVisu. CODESYS sets StartVisu to the first
+# visualization created in an application (the one that creates the
+# Visualization Manager), even if it has an interface - a start
+# visualization with an interface is a compile error ("... is not
+# instantiated"), an empty one only warning C373.
+
+VU_CLIENT_TYPES = {
+    u"0fdbf158-1ae0-47d9-9269-cd84be308e9d": u"WebVisu",
+    u"bc63f5fa-d286-4786-994e-7b27e4f97bd5": u"TargetVisu",
+}
+
+
+def vu_application_of(obj):
+    cur = obj
+    while cur is not None:
+        if getattr(cur, "is_application", False):
+            return cur
+        try:
+            cur = cur.parent
+        except Exception:
+            return None
+    return None
+
+
+def vu_clients(app):
+    """{'WebVisu': obj, 'TargetVisu': obj} below the application's
+    Visualization Manager (missing keys = not present)."""
+    out = {}
+    if app is None:
+        return out
+    for vm in app.get_children(False):
+        if vu_type_of(vm) != VU_VM_TYPE:
+            continue
+        for c in vm.get_children(False):
+            kind = VU_CLIENT_TYPES.get(vu_type_of(c))
+            if kind:
+                out[kind] = c
+    return out
+
+
+def vu_object_manager():
+    if "om" not in _vu_cache:
+        from System.Reflection import BindingFlags
+        t = _vu_assembly("VisualObject.plugin").GetType("_3S.CoDeSys.VisualObject.APEnvironment")
+        if t is None:
+            raise RuntimeError("CODESYS object manager not reachable (VisualObject.plugin APEnvironment missing).")
+        flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static
+        _vu_cache["om"] = t.GetProperty("ObjectMgr", flags).GetValue(None, None)
+    return _vu_cache["om"]
+
+
+def _vu_handle_guid(obj):
+    import clr
+    from System.Reflection import BindingFlags
+    flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance
+    base = clr.GetClrType(type(obj)).GetField("BASE_OBJECT", flags).GetValue(obj)
+    return base.handle, base.guid
+
+
+def vu_get_start(client):
+    handle, guid = _vu_handle_guid(client)
+    return _to_unicode(vu_object_manager().GetObjectToRead(handle, guid).Object.ViewSettings.StartVisu or u"")
+
+
+def vu_set_start(client, name):
+    om = vu_object_manager()
+    handle, guid = _vu_handle_guid(client)
+    mo = om.GetObjectToModify(handle, guid)
+    try:
+        mo.Object.ViewSettings.StartVisu = name
+    except Exception:
+        om.SetObject(mo, False, None)
+        raise
+    om.SetObject(mo, True, None)
+    return vu_get_start(client)
+
+
+def vu_start_map(app):
+    """{'WebVisu': name, 'TargetVisu': name} for the application."""
+    return dict([(k, vu_get_start(c)) for k, c in vu_clients(app).items()])

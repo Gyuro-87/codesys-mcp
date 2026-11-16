@@ -43,6 +43,9 @@ try:
 
     saved = False
     path = norm
+    app = vu_application_of(creator)
+    had_clients = bool(vu_clients(app))
+    start = None
     if not dry:
         # Every step that can fail runs inside this try; the except branch
         # removes the object and re-raises, so save() below only runs after a
@@ -69,7 +72,24 @@ try:
             except Exception as re_err:
                 note = "CLEANUP FAILED (%s); delete '%s' manually" % (re_err, name)
             raise RuntimeError("%s (%s)" % (e, note))
-        # reached only when create + move + interface all succeeded
+        # reached only when create + move + interface all succeeded.
+        # The first visualization of an application creates the Visualization
+        # Manager and becomes its start visualization, even with an interface
+        # (a compile error). Clear it in that case; otherwise just report it.
+        try:
+            clients = vu_clients(app)
+            picked = sorted([k for k, c in clients.items() if vu_get_start(c) == name])
+            if picked:
+                if decl and vu_has_interface(decl):
+                    for k in picked:
+                        vu_set_start(clients[k], u"")
+                    start = {u"action": u"cleared", u"targets": picked}
+                else:
+                    start = {u"action": u"set_by_codesys", u"targets": picked}
+            elif not had_clients and clients:
+                start = {u"action": u"unchanged", u"targets": []}
+        except Exception as st_err:
+            start = {u"action": u"unknown", u"targets": [], u"error": _to_unicode(st_err)}
         primary_project.save()
         saved = True
         path = vu_object_path(visu)
@@ -79,6 +99,7 @@ try:
         u"saved": saved,
         u"interface": vu_normalize_decl(decl) if decl else u"",
         u"compileRecommended": not dry,
+        u"startVisualization": start,
     })
     print("SCRIPT_SUCCESS: visualization '%s' %s." % (norm, "planned" if dry else "created"))
     sys.exit(0)

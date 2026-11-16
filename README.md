@@ -4,7 +4,7 @@
 > - UTF-8 script transport: non-ASCII tool parameters (e.g. Hungarian comments in `set_pou_code`) reach CODESYS intact; previously they arrived as mojibake.
 > - Reliable compile results: the Build category is always read, syntax errors from the background precompiler (Precompile category) are reported, messages are not de-duplicated, and unreliable or truncated results are flagged.
 > - Text list tools: `list_textlists`, `get_textlist`, `set_textlist`.
-> - Visualization tools: `list_visualizations`, `get_visualization`, `create_visualization`, `set_visualization_interface`, `add_visu_elements`, `update_visu_elements`, `delete_visu_elements`, `list_visu_element_types` (SP20 P5).
+> - Visualization tools: `list_visualizations`, `get_visualization`, `create_visualization`, `set_visualization_interface`, `set_start_visualization`, `add_visu_elements`, `update_visu_elements`, `delete_visu_elements`, `list_visu_element_types` (SP20 P5).
 > - Launcher: `--lazy-launch`; a reused PID is no longer mistaken for CODESYS.
 > - Safer defaults: no silent headless fallback (`--fallback-headless` is opt-in) and `eval_python` only with `--enable-eval`.
 
@@ -101,7 +101,7 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 |---|---|
 | `launch_codesys` | Manually launch CODESYS (use with `--no-auto-launch`). Adopts a live session if one exists |
 | `shutdown_codesys` | Shut down the persistent CODESYS instance |
-| `get_codesys_status` | Report state, PID, execution mode |
+| `get_codesys_status` | Report state, PID, execution mode, and an open modal CODESYS dialog (`Dialog: CODESYS dialog is open: <title> – <text> [buttons]`) |
 | `eval_python` | **[DEV, only with `--enable-eval`]** Execute arbitrary IronPython 2.7 against the live `scriptengine`. Code must `print("SCRIPT_SUCCESS")` before exit |
 
 ### Project
@@ -109,7 +109,7 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 | Tool | Description |
 |---|---|
 | `open_project` | Open an existing `.project` file |
-| `create_project` | Create a new project. Defaults to copying CODESYS's installed `Standard.project`; pass `templatePath` to copy a specific `.project`, or `templateName` to instantiate a template registered with CODESYS's Template Manager |
+| `create_project` | Create a new project. With `device` (`{type, id, version?, name?}` from `list_device_repository`; no version = newest installed) it builds the project without a template: empty project, root device (CODESYS adds `Plc Logic/Application`), `standardLibrary` (default true), cyclic `MainTask` (`mainTask`, `cycleMs` default 20) and an ST `PLC_PRG` assigned to it (`plcPrg`). An existing target is refused; on failure the half-made project is closed and its files removed, and the reply names the failed step. The application keeps the name `Application` (renaming one always asks a modal question). Without `device` it copies CODESYS's installed `Standard.project`, or `templatePath` / `templateName` |
 | `list_project_templates` | Enumerate templates from CODESYS's Template Manager and `%ProgramData%/CODESYS` |
 | `save_project` | Save the currently open project |
 | `compile_project` | Build with structured error output; each message carries the object path (POU / GVL / DUT), line, column and section (`Impl` / `Decl`) when CODESYS reports them (120s timeout) |
@@ -146,9 +146,10 @@ Delete a text list with `delete_object`. CODESYS keeps a hidden bookkeeping row 
 
 | Tool | Description |
 |---|---|
-| `list_visualizations` | List visualizations (path, element count, whether an interface is declared) in the project or under `parentPath` |
+| `list_visualizations` | List visualizations (path, element count, whether an interface is declared, start visualization of WebVisu / TargetVisu) in the project or under `parentPath`; warns about a missing start visualization or one with an interface |
 | `get_visualization` | Interface declaration and elements as JSON: `uid` (stable GUID), `type`, `name`, x/y/width/height, properties that differ from the default (`includeDefaults` for all), frame references with parameter assignments, input events with their actions. Element types unknown to the tools are listed with their CODESYS `TypeName` |
-| `create_visualization` | Create a visualization under the application or a folder, optionally with an interface declaration |
+| `create_visualization` | Create a visualization under the application or a folder, optionally with an interface declaration. The first visualization of an application becomes the start visualization (CODESYS); if it has an interface, the start visualization is cleared and the reply says so |
+| `set_start_visualization` | Set the start visualization of WebVisu and / or TargetVisu (`targets`, default both). Refuses unknown visualizations and ones with an interface; `dryRun`. Download the application for it to take effect |
 | `set_visualization_interface` | Read (no `declaration`) or replace the interface (`VAR_IN_OUT` / `VAR_INPUT` ...). Frames that reference the visualization are re-resolved; parameter values are kept by name, dropped ones are reported |
 | `add_visu_elements` | Add elements in z-order: type, shortcuts (`name`, `x`, `y`, `width`, `height`, `text`), `props` by editor path, `actions` (`ChangeShownVisualization`, `WriteVariable` with min/max, `ExecuteST`), `frame` (`references`, `params`) |
 | `update_visu_elements` | Change only the given properties / frame references / parameters of elements addressed by `uid` or element name; `addActions` appends input actions |
@@ -157,7 +158,7 @@ Delete a text list with `delete_object`. CODESYS keeps a hidden bookkeeping row 
 
 Element types: `Rectangle`, `RoundedRectangle`, `Ellipse`, `Line`, `Polygon`, `Polyline`, `BezierCurve`, `Pie`, `Button`, `Image`, `Frame`, `Lamp`, the switch types, `TextField`, `CheckBox`, `ComboBox` (array; `Data array` = string array variable, `Variable` = selected index) and the preset `TextInput` (TextField + OnMouseClick Write Variable on the text output variable; limits via `input.min` / `input.max`). Use `Rectangle`/`Ellipse` with `Color variables.*` for lamps; the `Lamp` element needs an image configuration. `TextField`, `CheckBox` and `ComboBox` have no value in the scripting enum and are copied from the bundled template export (`dist/scripts/assets/visu_templates.export`); expression properties and `Data array` of the copy are cleared first. A copied `TextField` keeps the CODESYS default text `%s`; set `text: ""` when the element only shows a dynamic text (otherwise `%s` appears when the text list has no entry for the index).
 
-Property paths are the English display paths of the CODESYS property editor, e.g. `Texts.Text`, `Text variables.Text variable`, `Dynamic texts.Text list`, `Dynamic texts.Text index`, `Color variables.Normal state.Fill color`, `State variables.Invisible`, `Input configuration.Tap.Variable`, `Input configuration.Toggle.Variable`. Frame parameters go through `frame.params` (`{"stItem": "GVL.astRows[5]"}`). Paths and value types (int / bool / enum / string) are checked before CODESYS is called; static style colors and fonts are read-only (use the `... variables` properties). **Variable expressions are not validated by the tools; the compiler does that, so run `compile_project` after every change** (results say `Compile recommended`). The tools assume an English IDE (the paths are localized display names).
+Property paths are the English display paths of the CODESYS property editor, e.g. `Texts.Text`, `Text variables.Text variable`, `Dynamic texts.Text list`, `Dynamic texts.Text index`, `Color variables.Normal state.Fill color`, `State variables.Invisible`, `Input configuration.Tap.Variable`, `Input configuration.Toggle.Variable`. Frame parameters go through `frame.params` (`{"stItem": "GVL.astRows[5]"}`). Paths and value types (int / bool / enum / string) are checked before CODESYS is called; static style colors and fonts are read-only (use the `... variables` properties); the font size is written through `fontSize` (`Font variables.Size`: size in pt or an expression). **Variable expressions are not validated by the tools; the compiler does that, so run `compile_project` after every change** (results say `Compile recommended`). The tools assume an English IDE (the paths are localized display names).
 
 Every write accepts `dryRun` (planned diff, nothing changed), writes a native export of the visualization to `<project>.visu-backup/<visu>-<timestamp>.export` next to the project before changing it, and restores that backup automatically if the write phase fails. Only the addressed elements and fields change; other elements, unknown element types and unknown properties are untouched. The Visualization Manager and `__VisualizationStyle` are refused. Text travels as base64(UTF-8 JSON), so accented characters survive.
 
@@ -185,7 +186,7 @@ Online tools route every `scriptengine.online` call through an `ExecuteSource` f
 | Tool | Description |
 |---|---|
 | `list_project_libraries` | List the library references of every Library Manager (per application and at project level) with namespace, resolved version and company |
-| `add_library` | Add a library reference. Pass the fully-qualified placeholder string from the Library Manager UI (e.g. `Standard, * (System)`) — bare names like `Util` won't resolve |
+| `add_library` | Add a library reference to the Library Manager of the active application, or of `libraryManagerPath` (its path, its owner such as `Application`, or `(project)` for the project-level one). Pass the fully-qualified string from the Library Manager UI (e.g. `Standard, * (System)`) — bare names like `Util` won't resolve |
 
 ### Device tree
 
@@ -256,6 +257,8 @@ Lists every CODESYS installation with its profiles and the matching `--codesys-p
 **Every tool call returns `Marshal error: ... is no longer supported`** — you're on SP21+. Restart with `--mode headless`.
 
 **Watcher timeout** — default is 180s. Cold first launches of older SPs can exceed the older 60s budget. Bump further on slow hardware: `CODESYS_MCP_READY_TIMEOUT_MS=300000`. If CODESYS is still coming up, just call `launch_codesys` again — the launcher will re-attach to the live PID rather than spawning a second instance.
+
+**`CODESYS dialog is open: ...`** — a modal CODESYS dialog blocks the IDE (persistent mode). After 10 s of waiting, a call checks every 5 s whether the CODESYS main window is disabled by a dialog of its own process and then returns the dialog title, text and buttons instead of waiting for the timeout. Nothing is clicked: answer the dialog in the IDE; the pending command then runs to completion (its result is discarded).
 
 **Command timeout** — default 60s; `compile_project`, `get_all_pou_code`, and `download_to_device` use 120s. Increase with `--timeout <ms>`.
 

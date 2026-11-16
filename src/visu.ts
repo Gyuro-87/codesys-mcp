@@ -101,6 +101,8 @@ export interface ElementShortcuts {
   width?: number;
   height?: number;
   text?: string;
+  /** Font variables.Size: size in pt, or an expression (e.g. 'GVL.iSize'). */
+  fontSize?: number | string;
 }
 
 export interface AddElementSpec extends ElementShortcuts {
@@ -125,7 +127,15 @@ const SHORTCUT_PATHS: Record<keyof ElementShortcuts, string> = {
   width: 'Position.Width',
   height: 'Position.Height',
   text: 'Texts.Text',
+  fontSize: 'Font variables.Size',
 };
+
+/**
+ * 'complex' properties the tools can write anyway. Font variables.Size is a
+ * FontSizeObject {Expression, Unit='pt'}; its Expression takes a constant
+ * ('28') or a variable (SP20 P5). Other style objects stay read-only.
+ */
+export const WRITABLE_COMPLEX = new Set(['Font variables.Size']);
 
 /** Paths every element accepts although they are not in the type tree. */
 const UNIVERSAL: CatalogProperty[] = [
@@ -168,7 +178,11 @@ function suggest(path: string, props: CatalogProperty[]): string {
 function checkValue(label: string, prop: CatalogProperty, value: PropValue, problems: string[]): void {
   const where = `${label}: '${prop.path}'`;
   if (prop.kind === 'complex') {
-    problems.push(`${where} is a style object (read-only); use the matching '... variables' property instead.`);
+    if (!WRITABLE_COMPLEX.has(prop.path)) {
+      problems.push(`${where} is a style object (read-only); use the matching '... variables' property instead.`);
+    } else if (typeof value === 'number' ? !(Number.isInteger(value) && value > 0) : typeof value === 'string' ? value.trim() === '' : value !== null) {
+      problems.push(`${where} expects a font size in pt (positive integer), an expression string, or null to clear; got ${JSON.stringify(value)}.`);
+    }
     return;
   }
   if (value === null) {
@@ -335,7 +349,12 @@ export interface VisuSummary {
   guid: string;
   elementCount: number;
   hasInterface: boolean;
+  /** Clients ('WebVisu', 'TargetVisu') that use this visualization as start visualization. */
+  startFor?: string[];
 }
+
+/** Application path -> client -> start visualization name ('' = none). */
+export type StartMap = Record<string, Record<string, string>>;
 
 export interface RawElement {
   uid: string;
@@ -375,6 +394,7 @@ function isDefault(value: PropValue | { complex: string }, prop: CatalogProperty
   if (value === null || value === undefined) return true;
   if (typeof value === 'object') return true; // style objects: not reported unless includeDefaults
   if (!prop) return false;
+  if (prop.kind === 'complex') return value === ''; // Font variables.Size: '' = style font size
   if (value === TOGGLE_PLACEHOLDER) return true;
   if (prop.kind === 'expression') return value === '';
   if (prop.default === undefined) return false;
@@ -407,10 +427,21 @@ export function shapeElement(raw: RawElement, includeDefaults: boolean): Record<
   return out;
 }
 
-export function formatVisuIndex(items: VisuSummary[]): string {
+export function formatVisuIndex(items: VisuSummary[], start: StartMap = {}): string {
   if (!items.length) return 'No visualizations found.';
-  const lines = items.map((v) => `- ${v.path} (${v.elementCount} element(s)${v.hasInterface ? ', interface' : ''})`);
-  return `${items.length} visualization(s):\n${lines.join('\n')}`;
+  const lines = items.map((v) => {
+    const role = v.startFor?.length ? `, start visualization for ${v.startFor.join(' + ')}` : '';
+    return `- ${v.path} (${v.elementCount} element(s)${v.hasInterface ? ', interface' : ''}${role})`;
+  });
+  const notes: string[] = [];
+  for (const [app, clients] of Object.entries(start)) {
+    for (const [client, name] of Object.entries(clients)) {
+      if (!name) notes.push(`${app}: ${client} has no start visualization (CODESYS shows an arbitrary one; see set_start_visualization).`);
+      else if (!items.some((v) => v.name === name)) notes.push(`${app}: ${client} start visualization '${name}' does not exist.`);
+      else if (items.some((v) => v.name === name && v.hasInterface)) notes.push(`${app}: ${client} start visualization '${name}' has an interface (compile error).`);
+    }
+  }
+  return `${items.length} visualization(s):\n${lines.join('\n')}${notes.length ? '\n\n' + notes.join('\n') : ''}`;
 }
 
 export function formatVisualization(raw: RawVisualization, includeDefaults: boolean): string {
@@ -500,13 +531,50 @@ export function formatInterfaceResult(r: InterfaceResult, readOnly: boolean): st
   return [...lines, ...footer(r.compileRecommended)].join('\n');
 }
 
-export interface CreateResult { path: string; dryRun: boolean; saved: boolean; interface: string; compileRecommended: boolean }
+export interface StartNote { action: 'cleared' | 'set_by_codesys' | 'unchanged' | 'unknown'; targets: string[]; error?: string }
+
+export interface CreateResult {
+  path: string; dryRun: boolean; saved: boolean; interface: string; compileRecommended: boolean;
+  startVisualization?: StartNote | null;
+}
+
+function startNote(n: StartNote | null | undefined): string[] {
+  if (!n) return [];
+  const t = n.targets.join(' + ');
+  switch (n.action) {
+    case 'cleared':
+      return [`CODESYS made it the start visualization of ${t}; cleared because a start visualization with an interface does not compile. Set one with set_start_visualization.`];
+    case 'set_by_codesys':
+      return [`CODESYS made it the start visualization of ${t} (first visualization of the application).`];
+    case 'unchanged':
+      return ['Visualization Manager created; no start visualization set. Use set_start_visualization.'];
+    default:
+      return [`Start visualization could not be checked: ${n.error ?? 'unknown error'}.`];
+  }
+}
 
 export function formatCreateResult(r: CreateResult): string {
   const lines = header(r.path, r.dryRun, r.saved);
   lines.push(`${r.dryRun ? 'Would create' : 'Created'} visualization ${r.path}${r.interface ? ' with interface:' : ' (no interface).'}`);
   if (r.interface) lines.push(r.interface);
+  lines.push(...startNote(r.startVisualization));
   return [...lines, ...footer(r.compileRecommended)].join('\n');
+}
+
+export interface StartResult {
+  visualization: string; dryRun: boolean; saved: boolean;
+  changes: Array<{ target: string; before: string; after: string }>;
+}
+
+export function formatStartResult(r: StartResult): string {
+  const lines = header(r.visualization, r.dryRun, r.saved);
+  for (const c of r.changes) {
+    lines.push(c.before === c.after
+      ? `${c.target}: start visualization already '${c.after}'.`
+      : `${c.target}: start visualization ${c.before ? `'${c.before}'` : '(none)'} -> '${c.after}'${r.dryRun ? ' (planned)' : ''}.`);
+  }
+  if (!r.dryRun && r.saved) lines.push('Download the application for the change to take effect on the PLC.');
+  return lines.join('\n');
 }
 
 /** list_visu_element_types output (no CODESYS call). */
@@ -518,7 +586,7 @@ export function formatElementTypes(type?: string): string {
     const props = typeProperties(t).map((p) => {
       const extra = p.kind === 'enum' ? ` {${(p.enumValues ?? []).join('|')}}` : '';
       const def = p.default !== undefined && p.default !== '' ? ` = ${JSON.stringify(p.default)}` : '';
-      const ro = p.kind === 'complex' ? ' (read-only)' : '';
+      const ro = p.kind === 'complex' ? (WRITABLE_COMPLEX.has(p.path) ? ' (font size in pt or expression)' : ' (read-only)') : '';
       return `  ${p.path}: ${p.kind}${extra}${def}${ro}`;
     });
     const head = preset ? `${type} = ${preset.description}` : `${t.type} (${t.typeName}, ${t.source})`;

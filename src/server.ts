@@ -18,6 +18,7 @@ import { parseCompileOutput, formatCompileSummary } from './compile-messages';
 import { serverLog, setLogLevel } from './logger';
 import { credentialHint, deviceCredentialStatus } from './device-credentials';
 import { formatLibraryList, LibraryReference } from './libraries';
+import { DeviceSpec, DeviceProjectResult, deviceProjectParams, formatDeviceProjectResult } from './project-create';
 import {
   TextListRowInput, TextListSummary, TextListContent, SetTextListResult,
   encodeTextListPayload, formatTextListIndex, formatTextList, formatSetTextListResult,
@@ -26,7 +27,7 @@ import {
   AddElementSpec, UpdateElementSpec, VisuSummary, RawVisualization, CreateResult, InterfaceResult,
   AddResult, UpdateResult, DeleteResult, VisuValidationError, prepareAddElements, prepareUpdates,
   encodeVisuPayload, formatVisuIndex, formatVisualization, formatCreateResult, formatInterfaceResult,
-  formatAddResult, formatUpdateResult, formatDeleteResult, formatElementTypes,
+  formatAddResult, formatUpdateResult, formatDeleteResult, formatElementTypes, StartMap, StartResult, formatStartResult,
 } from './visu';
 import { validateInterfaceDeclaration } from './visu-interface';
 
@@ -283,7 +284,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'get_codesys_status',
-    'Get the current status of the CODESYS instance (state, PID, mode).',
+    'Get the current status of the CODESYS instance (state, PID, mode, open modal dialog).',
     async () => {
       const status = launcher ? launcher.getStatus() : {
         state: 'stopped',
@@ -302,6 +303,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         `Started: ${status.startedAt ? new Date(status.startedAt).toISOString() : 'N/A'}`,
         deviceCredentialStatus(),
         status.lastError ? `Last Error: ${status.lastError}` : null,
+        launcher && status.pid !== null ? `Dialog: ${(await launcher.findDialog()) ?? 'none'}` : null,
       ].filter(Boolean).join('\n');
       return {
         content: [{ type: 'text' as const, text }],
@@ -330,16 +332,63 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'create_project',
-    "Create a new CODESYS project from a template. By default copies the bundled Standard.project. Pass templatePath to copy a different .project file (Option A), or templateName to instantiate a template registered with CODESYS's Template Manager — e.g. an ifm AE3100 template from an installed device package (Option B). Use list_project_templates to discover valid templateName / templatePath values.",
+    "Create a project. With device {type,id,version?} (list_device_repository): empty project + device, application, MainTask, PLC_PRG. Else copies a template.",
     {
       filePath: z.string().describe("Path where the new project file should be created."),
       templatePath: z.string().optional().describe("Optional path to a .project file to copy as the template. Use when you have a known-good reference project on disk."),
       templateName: z.string().optional().describe("Optional name of a template registered with CODESYS (as seen in File > New Project > Standard Project from Template). Resolved via ScriptEngine; use list_project_templates to discover names."),
+      device: z.object({
+        type: z.number().int().describe("Device type from list_device_repository, e.g. 4096."),
+        id: z.string().trim().min(1).describe("Device id string, e.g. '0000 0004' (CODESYS Control Win V3 x64)."),
+        version: z.string().trim().min(1).optional().describe("Exact version; omitted = newest installed version."),
+        name: z.string().optional().describe("Device node name, default 'Device'."),
+      }).optional().describe(
+        "Build the project without a template: empty project + this root device (CODESYS adds Plc Logic/Application/Library Manager). " +
+        "Refuses an existing target file; on failure the half-made project is closed and deleted and the failed step is named."
+      ),
+      mainTask: z.boolean().optional().describe("With device: create Task Configuration + cyclic MainTask (default true)."),
+      cycleMs: z.number().int().positive().optional().describe("With device: MainTask cycle time in ms (default 20)."),
+      plcPrg: z.boolean().optional().describe("With device: create PLC_PRG (ST program), assigned to MainTask (default true)."),
+      standardLibrary: z.boolean().optional().describe("With device: add the 'Standard, * (System)' library placeholder like the Standard template (default true)."),
     },
-    async (args: { filePath: string; templatePath?: string; templateName?: string }) => {
+    async (args: {
+      filePath: string; templatePath?: string; templateName?: string; device?: DeviceSpec;
+      mainTask?: boolean; cycleMs?: number; plcPrg?: boolean; standardLibrary?: boolean;
+    }) => {
       const absPath = path.normalize(
         path.isAbsolute(args.filePath) ? args.filePath : path.join(workspaceDir, args.filePath)
       );
+
+      const deviceOnly = ['mainTask', 'cycleMs', 'plcPrg', 'standardLibrary'] as const;
+      if (!args.device) {
+        const misplaced = deviceOnly.filter((k) => args[k] !== undefined);
+        if (misplaced.length) {
+          return { content: [{ type: 'text' as const, text: `${misplaced.join(', ')} only apply together with device.` }], isError: true };
+        }
+      } else {
+        if (args.templatePath || args.templateName) {
+          return { content: [{ type: 'text' as const, text: 'device cannot be combined with templatePath or templateName.' }], isError: true };
+        }
+        const mapped = deviceProjectParams({ ...args, device: args.device });
+        if (mapped.error || !mapped.params) {
+          return { content: [{ type: 'text' as const, text: `create_project: ${mapped.error}` }], isError: true };
+        }
+        const script = scriptManager.prepareScriptWithHelpers(
+          'create_project_device', { PROJECT_FILE_PATH: absPath, ...mapped.params }, ['_text_utils']
+        );
+        const result = await executor.executeScript(script, 120_000);
+        const success = result.success && result.output.includes('SCRIPT_SUCCESS');
+        if (!success) {
+          const reason = result.output.match(/SCRIPT_ERROR: (.+)$/m)?.[1];
+          return {
+            content: [{ type: 'text' as const, text: reason ?? `create_project failed. Output:\n${result.output}${result.error ? '\nError: ' + result.error : ''}` }],
+            isError: true,
+          };
+        }
+        const parsed = parseResultJson<DeviceProjectResult>(result.output);
+        if (!parsed.ok) return formatToolResponse(result, `Project created: ${absPath} (result details unreadable: ${parsed.error})`);
+        return { content: [{ type: 'text' as const, text: formatDeviceProjectResult(parsed.data) }], isError: false };
+      }
 
       // templateName takes precedence over templatePath (more specific intent).
       // If neither is provided, fall back to the bundled Standard.project copy.
@@ -898,6 +947,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     width: z.number().int().optional(),
     height: z.number().int().optional(),
     text: z.string().optional().describe("Static text (Texts.Text), may contain a format like '%d', '%.1f', '%s', '%t[yyyy.MM.dd HH:mm]'."),
+    fontSize: z.union([z.number().int().positive(), z.string().min(1)]).optional().describe("Font size in pt (Font variables.Size), or an expression such as 'GVL.iSize'."),
   };
   const zEvent = z.enum(['OnMouseClick', 'OnMouseDown', 'OnMouseUp', 'OnMouseMove', 'OnMouseEnter', 'OnMouseLeave', 'OnValueChanged', 'OnDialogClosed']);
   const zAction = z.object({
@@ -943,15 +993,38 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'list_visualizations',
-    'Lists the visualizations in the open project (path, element count, interface). Read-only.',
+    'Lists the visualizations in the open project (path, element count, interface, start visualization). Read-only.',
     {
       projectFilePath: z.string().describe("Path to the project file (must be the currently-open project)."),
       parentPath: z.string().optional().describe("Optional subtree, e.g. 'Application'. Default: whole project."),
     },
-    async (args: { projectFilePath: string; parentPath?: string }) => runVisu<{ visualizations: VisuSummary[] }>(
+    async (args: { projectFilePath: string; parentPath?: string }) => runVisu<{ visualizations: VisuSummary[]; start?: StartMap }>(
       scriptManager.prepareScriptWithHelpers('list_visualizations', { PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir), PARENT_PATH: args.parentPath ? sanitizePouPath(args.parentPath) : '' }, VISU_HELPERS_RO),
-      (d) => formatVisuIndex(d.visualizations)
+      (d) => formatVisuIndex(d.visualizations, d.start ?? {})
     )
+  );
+
+  s.tool(
+    'set_start_visualization',
+    'Set the start visualization of WebVisu and/or TargetVisu. Refuses visualizations with an interface. Saves project; download to take effect.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      visualization: z.string().min(1).describe("Visualization name, e.g. 'VIS_Main' (or its path if the name is ambiguous)."),
+      targets: z.array(z.enum(['WebVisu', 'TargetVisu'])).min(1).optional().describe("Clients to change (default both)."),
+      dryRun: zDryRun,
+    },
+    async (args: { projectFilePath: string; visualization: string; targets?: Array<'WebVisu' | 'TargetVisu'>; dryRun?: boolean }) =>
+      runVisu<StartResult>(
+        scriptManager.prepareScriptWithHelpers('set_start_visualization', {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          PAYLOAD_B64: encodeVisuPayload({
+            visualization: args.visualization.trim(),
+            targets: [...new Set(args.targets ?? ['WebVisu', 'TargetVisu'])],
+            dryRun: args.dryRun ?? false,
+          }),
+        }, VISU_HELPERS_RW),
+        formatStartResult
+      )
   );
 
   s.tool(
@@ -2051,25 +2124,31 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'add_library',
-    'Adds a library reference to the CODESYS project. The library must be installed in the CODESYS library repository.',
+    "Adds an installed library to a Library Manager: by default the active application's, or libraryManagerPath. Saves project.",
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      libraryName: z.string().describe("Name of the library to add (e.g., 'Standard', 'Util', 'CAA Memory')."),
+      libraryName: z.string().describe("Library in Library Manager form, e.g. 'Standard, * (System)' or 'Util, 3.5.16.0 (3S - Smart Software Solutions GmbH)'."),
+      libraryManagerPath: z.string().optional().describe(
+        "Target Library Manager: its path ('Application/Library Manager'), its owner ('Application'), or '(project)' for the project-level one. Default: the active application's."
+      ),
     },
-    async (args: { projectFilePath: string; libraryName: string }) => {
+    async (args: { projectFilePath: string; libraryName: string; libraryManagerPath?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
+      const lmPath = (args.libraryManagerPath ?? '').trim();
       const script = scriptManager.prepareScriptWithHelpers(
         'add_library',
         {
           PROJECT_FILE_PATH: escaped,
           LIBRARY_NAME: args.libraryName.trim(),
+          LIBRARY_MANAGER_PATH: lmPath.toLowerCase() === '(project)' ? '(project)' : sanitizePouPath(lmPath),
         },
-        ['_text_utils', 'ensure_project_open']
+        ['_text_utils', 'ensure_project_open', 'find_object_by_path']
       );
       const result = await executor.executeScript(script);
+      const where = result.output.match(/^Library Manager: (.+)$/m)?.[1]?.trim();
       return formatToolResponse(
         result,
-        `Library '${args.libraryName}' added to ${args.projectFilePath}. Project saved.`
+        `Library '${args.libraryName}' added to the Library Manager of ${where ?? 'the project'} in ${args.projectFilePath}. Project saved.`
       );
     }
   );

@@ -13,6 +13,7 @@ import { IpcClient, DEFAULT_IPC_CONFIG } from './ipc';
 import { ScriptManager } from './script-manager';
 import { launcherLog } from './logger';
 import { checkPidIdentity, checkPidIdentityAsync } from './process-check';
+import { findBlockingDialog } from './dialog-probe';
 
 const SESSION_DIR_PREFIX = 'codesys-mcp-hc';
 // Cold first-launch of CODESYS V3.5 SP16 Patch 5 takes ~120s on a bench PC
@@ -102,6 +103,7 @@ export class CodesysLauncher implements ScriptExecutor {
       this.sessionId = path.basename(chosen.dir);
       this.ipcDir = chosen.dir;
       this.ipcClient = new IpcClient({ baseDir: this.ipcDir, ...DEFAULT_IPC_CONFIG });
+      this.ipcClient.setDialogProbe(() => this.findDialog());
       await this.ipcClient.ensureDirectories();
       this.pid = chosen.pid;
       this.process = null; // we didn't spawn it; no ChildProcess handle
@@ -218,6 +220,7 @@ export class CodesysLauncher implements ScriptExecutor {
       baseDir: this.ipcDir,
       ...DEFAULT_IPC_CONFIG,
     });
+    this.ipcClient.setDialogProbe(() => this.findDialog());
     await this.ipcClient.ensureDirectories();
 
     // Prepare watcher script with interpolated IPC path. ScriptManager.
@@ -404,6 +407,15 @@ sys.exit(0)
       throw new Error(`Cannot execute script: launcher state is '${this.state}'`);
     }
     return this.ipcClient.sendCommand(content, timeoutMs);
+  }
+
+  /**
+   * 'CODESYS dialog is open: <title> – <text> [buttons]' when a modal dialog
+   * blocks the IDE, else null. Read-only; see dialog-probe.ts.
+   */
+  async findDialog(): Promise<string | null> {
+    if (this.pid === null || !this.ipcDir) return null;
+    return findBlockingDialog(this.pid, this.ipcDir);
   }
 
   /** Get current launcher status */
