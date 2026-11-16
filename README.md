@@ -184,7 +184,7 @@ Online tools route every `scriptengine.online` call through an `ExecuteSource` f
 
 | Tool | Description |
 |---|---|
-| `list_project_libraries` | List referenced libraries with version info |
+| `list_project_libraries` | List the library references of every Library Manager (per application and at project level) with namespace, resolved version and company |
 | `add_library` | Add a library reference. Pass the fully-qualified placeholder string from the Library Manager UI (e.g. `Standard, * (System)`) — bare names like `Util` won't resolve |
 
 ### Device tree

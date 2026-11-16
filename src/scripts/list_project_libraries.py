@@ -1,83 +1,91 @@
-import sys, scriptengine as script_engine, os, traceback, json
+import sys, scriptengine as script_engine, os, traceback, json, re
+
+# Library references are NOT child objects of a Library Manager:
+# get_children() on it returns nothing. They live in its `references`
+# property (ScriptLibManObject; one entry per reference with name,
+# namespace, is_placeholder, effective_resolution, ...). A project can hold
+# several Library Managers: one per application (e.g.
+# Device/Plc Logic/Application/Library Manager in a CODESYS Control Win V3
+# x64 project) and one at the project root (POU pool). All are listed.
+
+_RESOLUTION_RE = re.compile(r'^(.*), (\S+) \((.*)\)$')
+
+
+def _owner_path(obj):
+    """Slash path of the object that holds `obj`, or '' for the project root."""
+    parts = []
+    cur = getattr(obj, 'parent', None)
+    while cur is not None:
+        if not hasattr(cur, 'get_name') or getattr(cur, 'is_root', False):
+            break
+        try:
+            parts.append(cur.get_name())
+        except Exception:
+            break
+        cur = getattr(cur, 'parent', None)
+    parts.reverse()
+    return u'/'.join([_to_unicode(p) for p in parts])
+
+
+def _attr(obj, name):
+    try:
+        return getattr(obj, name)
+    except Exception:
+        return None
+
+
+def _describe_reference(ref, owner):
+    resolution = _attr(ref, 'effective_resolution')
+    resolution = _to_unicode(resolution) if resolution is not None else None
+    entry = {
+        u'library_manager': owner or u'(project)',
+        u'name': _to_unicode(_attr(ref, 'name') or u'?'),
+        u'namespace': _to_unicode(_attr(ref, 'namespace')) if _attr(ref, 'namespace') is not None else None,
+        u'resolution': resolution,
+        u'placeholder': bool(_attr(ref, 'is_placeholder')),
+        u'redirected': bool(_attr(ref, 'is_redirected')),
+        u'optional': bool(_attr(ref, 'optional')),
+    }
+    if entry[u'placeholder'] and _attr(ref, 'placeholder_name'):
+        entry[u'placeholder_name'] = _to_unicode(ref.placeholder_name)
+    # "Title, 3.5.17.0 (Company)" - the resolved library behind a placeholder.
+    m = _RESOLUTION_RE.match(resolution or u'')
+    if m:
+        entry[u'title'] = m.group(1)
+        entry[u'version'] = m.group(2)
+        entry[u'company'] = m.group(3)
+    return entry
+
 
 try:
     print("DEBUG: list_project_libraries script: Project='%s'" % PROJECT_FILE_PATH)
     primary_project = ensure_project_open(PROJECT_FILE_PATH)
-    project_name = os.path.basename(PROJECT_FILE_PATH)
+
+    managers = []
+    for obj in primary_project.get_children(True):
+        if _attr(obj, 'is_libman'):
+            managers.append(obj)
+    print("DEBUG: %d Library Manager object(s) found" % len(managers))
 
     libraries = []
-    lib_manager = None
+    for lm in managers:
+        owner = _owner_path(lm)
+        refs = _attr(lm, 'references')
+        if refs is None:
+            print("WARN: Library Manager under '%s' has no 'references' property" % owner)
+            continue
+        count = 0
+        for ref in refs:
+            libraries.append(_describe_reference(ref, owner))
+            count += 1
+        print("DEBUG: Library Manager '%s': %d reference(s)" % (owner or '(project)', count))
 
-    # Find Library Manager object
-    # Pattern 1: Search for it by name in project tree
-    try:
-        found_list = primary_project.find("Library Manager", True)
-        if found_list:
-            lib_manager = found_list[0]
-            print("DEBUG: Found Library Manager via find('Library Manager')")
-    except Exception as e:
-        print("DEBUG: find('Library Manager') failed: %s" % e)
-
-    # Pattern 2: Search all children
-    if not lib_manager:
-        try:
-            all_children = primary_project.get_children(True)
-            for child in all_children:
-                child_name = getattr(child, 'get_name', lambda: '')()
-                if 'library' in child_name.lower() and 'manager' in child_name.lower():
-                    lib_manager = child
-                    print("DEBUG: Found Library Manager by name search: %s" % child_name)
-                    break
-        except Exception as e:
-            print("DEBUG: Children search for Library Manager failed: %s" % e)
-
-    if lib_manager:
-        print("DEBUG: Library Manager found: %s" % getattr(lib_manager, 'get_name', lambda: '?')())
-
-        # Try to enumerate libraries
-        try:
-            lib_children = lib_manager.get_children(False)
-            for lib_child in lib_children:
-                lib_name = getattr(lib_child, 'get_name', lambda: '?')()
-                lib_entry = {'name': lib_name}
-
-                # Try to get version info
-                if hasattr(lib_child, 'version'):
-                    try:
-                        lib_entry['version'] = str(lib_child.version)
-                    except Exception:
-                        pass
-                if hasattr(lib_child, 'get_version'):
-                    try:
-                        lib_entry['version'] = str(lib_child.get_version())
-                    except Exception:
-                        pass
-
-                # Try to get company/vendor
-                if hasattr(lib_child, 'company'):
-                    try:
-                        lib_entry['company'] = str(lib_child.company)
-                    except Exception:
-                        pass
-
-                libraries.append(lib_entry)
-                print("DEBUG: Found library: %s" % lib_name)
-        except Exception as e:
-            print("WARN: Error enumerating libraries: %s" % e)
-    else:
-        print("WARN: Library Manager not found in project.")
-
-    for entry in libraries:
-        for k in ('name', 'version', 'company'):
-            if k in entry:
-                entry[k] = _to_unicode(entry[k])
-    libs_json = json.dumps(libraries, ensure_ascii=False)
+    libs_json = json.dumps({u'managers': len(managers), u'libraries': libraries},
+                           ensure_ascii=False, default=_json_default)
     if isinstance(libs_json, unicode):
-        libs_json_bytes = libs_json.encode('utf-8')
-    else:
-        libs_json_bytes = libs_json
+        libs_json = libs_json.encode('utf-8')
     sys.stdout.write("### LIBRARIES_START ###\n")
-    sys.stdout.write(libs_json_bytes)
+    sys.stdout.write(libs_json)
     sys.stdout.write("\n### LIBRARIES_END ###\n")
     sys.stdout.flush()
     print("Library Count: %d" % len(libraries))

@@ -17,6 +17,7 @@ import { parseResultJson } from './result-parser';
 import { parseCompileOutput, formatCompileSummary } from './compile-messages';
 import { serverLog, setLogLevel } from './logger';
 import { credentialHint, deviceCredentialStatus } from './device-credentials';
+import { formatLibraryList, LibraryReference } from './libraries';
 import {
   TextListRowInput, TextListSummary, TextListContent, SetTextListResult,
   encodeTextListPayload, formatTextListIndex, formatTextList, formatSetTextListResult,
@@ -1580,7 +1581,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'list_project_libraries',
-    'Lists all libraries currently referenced in the CODESYS project.',
+    'Lists the library references of every Library Manager in the project (application and project level), with namespace and resolved version.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
     },
@@ -1611,24 +1612,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
       try {
         const jsonStr = result.output.substring(startIdx + libStartMarker.length, endIdx).trim();
-        const libraries: Array<{ name: string; version?: string; company?: string }> = JSON.parse(jsonStr);
-
-        if (libraries.length === 0) {
-          return {
-            content: [{ type: 'text' as const, text: 'No libraries found in the project (or Library Manager not found).' }],
-            isError: false,
-          };
-        }
-
-        const lines = libraries.map((lib) => {
-          let line = `- ${lib.name}`;
-          if (lib.version) line += ` (v${lib.version})`;
-          if (lib.company) line += ` [${lib.company}]`;
-          return line;
-        });
-
+        const parsed: { managers: number; libraries: LibraryReference[] } = JSON.parse(jsonStr);
         return {
-          content: [{ type: 'text' as const, text: `${libraries.length} library/libraries:\n${lines.join('\n')}` }],
+          content: [{ type: 'text' as const, text: formatLibraryList(parsed.managers, parsed.libraries) }],
           isError: false,
         };
       } catch {
