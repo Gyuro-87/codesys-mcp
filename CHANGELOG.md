@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 — unreleased
+
+### Added
+
+- **`create_project` builds a project without a template (`device`).** `device: {type, id, version?, name?}` (the values of `list_device_repository`; no version = newest installed) creates an empty project (`projects.create`), adds the root device with `project.add(name, type, id, version)` (CODESYS adds `Plc Logic / Application / Library Manager`), then by default the `Standard, * (System)` library placeholder (`standardLibrary`; the device-created application has none, unlike the Standard template), a Task Configuration with a cyclic `MainTask` (`mainTask`, `cycleMs` default 20, written as `t#20ms`) and an ST `PLC_PRG` assigned to it (`plcPrg`). The reply lists device, version, task and libraries. An existing target file is refused, an open project with unsaved changes is not closed, and on failure the half-made project is closed, the `.project` and the side files written during the call (`*.opt`, `*_project.precompilecache`) are removed and the reply names the failed step (`create_project failed at step 'add device': ...`). The application keeps the name `Application`: renaming an application always raises a modal "no online change on this application will be possible any more" confirmation on SP20 P5 (`ScriptObject.rename` and `ObjectManager.RenameObject` alike; `system.prompt_answers` cannot catch it, the prompt has no message key). Verified live on SP20 P5: defaults (Control Win V3 x64, newest 3.5.20.50, MainTask t#20ms, PLC_PRG, Standard) and custom name / version / 10 ms / no Standard both compile with 0 errors; a wrong version fails at 'add device' and leaves no files; an unknown id fails at 'resolve device version'.
+
 ## 0.8.0 — 2026-11-16
 
 ### Changed (breaking)

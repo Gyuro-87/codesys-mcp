@@ -109,7 +109,7 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 | Tool | Description |
 |---|---|
 | `open_project` | Open an existing `.project` file |
-| `create_project` | Create a new project. Defaults to copying CODESYS's installed `Standard.project`; pass `templatePath` to copy a specific `.project`, or `templateName` to instantiate a template registered with CODESYS's Template Manager |
+| `create_project` | Create a new project. With `device` (`{type, id, version?, name?}` from `list_device_repository`; no version = newest installed) it builds the project without a template: empty project, root device (CODESYS adds `Plc Logic/Application`), `standardLibrary` (default true), cyclic `MainTask` (`mainTask`, `cycleMs` default 20) and an ST `PLC_PRG` assigned to it (`plcPrg`). An existing target is refused; on failure the half-made project is closed and its files removed, and the reply names the failed step. The application keeps the name `Application` (renaming one always asks a modal question). Without `device` it copies CODESYS's installed `Standard.project`, or `templatePath` / `templateName` |
 | `list_project_templates` | Enumerate templates from CODESYS's Template Manager and `%ProgramData%/CODESYS` |
 | `save_project` | Save the currently open project |
 | `compile_project` | Build with structured error output; each message carries the object path (POU / GVL / DUT), line, column and section (`Impl` / `Decl`) when CODESYS reports them (120s timeout) |
