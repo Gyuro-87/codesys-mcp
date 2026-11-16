@@ -335,7 +335,12 @@ export interface VisuSummary {
   guid: string;
   elementCount: number;
   hasInterface: boolean;
+  /** Clients ('WebVisu', 'TargetVisu') that use this visualization as start visualization. */
+  startFor?: string[];
 }
+
+/** Application path -> client -> start visualization name ('' = none). */
+export type StartMap = Record<string, Record<string, string>>;
 
 export interface RawElement {
   uid: string;
@@ -407,10 +412,21 @@ export function shapeElement(raw: RawElement, includeDefaults: boolean): Record<
   return out;
 }
 
-export function formatVisuIndex(items: VisuSummary[]): string {
+export function formatVisuIndex(items: VisuSummary[], start: StartMap = {}): string {
   if (!items.length) return 'No visualizations found.';
-  const lines = items.map((v) => `- ${v.path} (${v.elementCount} element(s)${v.hasInterface ? ', interface' : ''})`);
-  return `${items.length} visualization(s):\n${lines.join('\n')}`;
+  const lines = items.map((v) => {
+    const role = v.startFor?.length ? `, start visualization for ${v.startFor.join(' + ')}` : '';
+    return `- ${v.path} (${v.elementCount} element(s)${v.hasInterface ? ', interface' : ''}${role})`;
+  });
+  const notes: string[] = [];
+  for (const [app, clients] of Object.entries(start)) {
+    for (const [client, name] of Object.entries(clients)) {
+      if (!name) notes.push(`${app}: ${client} has no start visualization (CODESYS shows an arbitrary one; see set_start_visualization).`);
+      else if (!items.some((v) => v.name === name)) notes.push(`${app}: ${client} start visualization '${name}' does not exist.`);
+      else if (items.some((v) => v.name === name && v.hasInterface)) notes.push(`${app}: ${client} start visualization '${name}' has an interface (compile error).`);
+    }
+  }
+  return `${items.length} visualization(s):\n${lines.join('\n')}${notes.length ? '\n\n' + notes.join('\n') : ''}`;
 }
 
 export function formatVisualization(raw: RawVisualization, includeDefaults: boolean): string {
@@ -500,13 +516,50 @@ export function formatInterfaceResult(r: InterfaceResult, readOnly: boolean): st
   return [...lines, ...footer(r.compileRecommended)].join('\n');
 }
 
-export interface CreateResult { path: string; dryRun: boolean; saved: boolean; interface: string; compileRecommended: boolean }
+export interface StartNote { action: 'cleared' | 'set_by_codesys' | 'unchanged' | 'unknown'; targets: string[]; error?: string }
+
+export interface CreateResult {
+  path: string; dryRun: boolean; saved: boolean; interface: string; compileRecommended: boolean;
+  startVisualization?: StartNote | null;
+}
+
+function startNote(n: StartNote | null | undefined): string[] {
+  if (!n) return [];
+  const t = n.targets.join(' + ');
+  switch (n.action) {
+    case 'cleared':
+      return [`CODESYS made it the start visualization of ${t}; cleared because a start visualization with an interface does not compile. Set one with set_start_visualization.`];
+    case 'set_by_codesys':
+      return [`CODESYS made it the start visualization of ${t} (first visualization of the application).`];
+    case 'unchanged':
+      return ['Visualization Manager created; no start visualization set. Use set_start_visualization.'];
+    default:
+      return [`Start visualization could not be checked: ${n.error ?? 'unknown error'}.`];
+  }
+}
 
 export function formatCreateResult(r: CreateResult): string {
   const lines = header(r.path, r.dryRun, r.saved);
   lines.push(`${r.dryRun ? 'Would create' : 'Created'} visualization ${r.path}${r.interface ? ' with interface:' : ' (no interface).'}`);
   if (r.interface) lines.push(r.interface);
+  lines.push(...startNote(r.startVisualization));
   return [...lines, ...footer(r.compileRecommended)].join('\n');
+}
+
+export interface StartResult {
+  visualization: string; dryRun: boolean; saved: boolean;
+  changes: Array<{ target: string; before: string; after: string }>;
+}
+
+export function formatStartResult(r: StartResult): string {
+  const lines = header(r.visualization, r.dryRun, r.saved);
+  for (const c of r.changes) {
+    lines.push(c.before === c.after
+      ? `${c.target}: start visualization already '${c.after}'.`
+      : `${c.target}: start visualization ${c.before ? `'${c.before}'` : '(none)'} -> '${c.after}'${r.dryRun ? ' (planned)' : ''}.`);
+  }
+  if (!r.dryRun && r.saved) lines.push('Download the application for the change to take effect on the PLC.');
+  return lines.join('\n');
 }
 
 /** list_visu_element_types output (no CODESYS call). */

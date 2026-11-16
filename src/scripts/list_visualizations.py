@@ -1,23 +1,6 @@
-import sys, re, scriptengine as script_engine, traceback
+import sys, scriptengine as script_engine, traceback
 
 PARENT_PATH = "{PARENT_PATH}"
-
-_RE_BLOCK_COMMENT = re.compile(r"\(\*.*?\*\)", re.S)
-_RE_LINE_COMMENT = re.compile(r"//[^\r\n]*")
-_RE_PRAGMA = re.compile(r"\{[^}]*\}")
-_RE_SECTION_KW = re.compile(r"\b(?:END_VAR|VAR\w*)\b", re.I)
-
-
-def _has_decl(decl):
-    # Comments and pragmas may contain ':' -> strip them first; then drop the
-    # VAR_* / END_VAR keywords so single-line declarations
-    # ("VAR_IN_OUT x : INT; END_VAR") are recognised as well.
-    s = _RE_BLOCK_COMMENT.sub(" ", decl)
-    s = _RE_LINE_COMMENT.sub(" ", s)
-    s = _RE_PRAGMA.sub(" ", s)
-    s = _RE_SECTION_KW.sub(" ", s)
-    return ":" in s
-
 
 try:
     primary_project = require_project_open(PROJECT_FILE_PATH)
@@ -27,6 +10,7 @@ try:
         if root is None:
             raise ValueError("Parent not found: '%s'" % PARENT_PATH)
     items = []
+    starts = {}  # application path -> {'WebVisu': name, 'TargetVisu': name}
     for o in root.get_children(True):
         if not vu_is_visu(o):
             continue
@@ -34,14 +18,24 @@ try:
             decl = vu_read_interface(o)
         except Exception:
             decl = u""
+        app = vu_application_of(o)
+        app_path = vu_object_path(app) if app is not None else u""
+        if app is not None and app_path not in starts:
+            try:
+                starts[app_path] = vu_start_map(app)
+            except Exception as st_err:
+                print("WARN: start visualization unreadable: %s" % st_err)
+                starts[app_path] = {}
+        name = _to_unicode(o.get_name())
         items.append({
             u"path": vu_object_path(o),
-            u"name": _to_unicode(o.get_name()),
+            u"name": name,
             u"guid": unicode(o.guid),
             u"elementCount": len(o.visual_element_list),
-            u"hasInterface": _has_decl(decl),
+            u"hasInterface": vu_has_interface(decl),
+            u"startFor": sorted([k for k, v in starts.get(app_path, {}).items() if v == name]),
         })
-    emit_result({u"visualizations": items})
+    emit_result({u"visualizations": items, u"start": starts})
     print("SCRIPT_SUCCESS: %d visualization(s)." % len(items))
     sys.exit(0)
 except Exception as e:

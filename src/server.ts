@@ -27,7 +27,7 @@ import {
   AddElementSpec, UpdateElementSpec, VisuSummary, RawVisualization, CreateResult, InterfaceResult,
   AddResult, UpdateResult, DeleteResult, VisuValidationError, prepareAddElements, prepareUpdates,
   encodeVisuPayload, formatVisuIndex, formatVisualization, formatCreateResult, formatInterfaceResult,
-  formatAddResult, formatUpdateResult, formatDeleteResult, formatElementTypes,
+  formatAddResult, formatUpdateResult, formatDeleteResult, formatElementTypes, StartMap, StartResult, formatStartResult,
 } from './visu';
 import { validateInterfaceDeclaration } from './visu-interface';
 
@@ -991,15 +991,38 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'list_visualizations',
-    'Lists the visualizations in the open project (path, element count, interface). Read-only.',
+    'Lists the visualizations in the open project (path, element count, interface, start visualization). Read-only.',
     {
       projectFilePath: z.string().describe("Path to the project file (must be the currently-open project)."),
       parentPath: z.string().optional().describe("Optional subtree, e.g. 'Application'. Default: whole project."),
     },
-    async (args: { projectFilePath: string; parentPath?: string }) => runVisu<{ visualizations: VisuSummary[] }>(
+    async (args: { projectFilePath: string; parentPath?: string }) => runVisu<{ visualizations: VisuSummary[]; start?: StartMap }>(
       scriptManager.prepareScriptWithHelpers('list_visualizations', { PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir), PARENT_PATH: args.parentPath ? sanitizePouPath(args.parentPath) : '' }, VISU_HELPERS_RO),
-      (d) => formatVisuIndex(d.visualizations)
+      (d) => formatVisuIndex(d.visualizations, d.start ?? {})
     )
+  );
+
+  s.tool(
+    'set_start_visualization',
+    'Set the start visualization of WebVisu and/or TargetVisu. Refuses visualizations with an interface. Saves project; download to take effect.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      visualization: z.string().min(1).describe("Visualization name, e.g. 'VIS_Main' (or its path if the name is ambiguous)."),
+      targets: z.array(z.enum(['WebVisu', 'TargetVisu'])).min(1).optional().describe("Clients to change (default both)."),
+      dryRun: zDryRun,
+    },
+    async (args: { projectFilePath: string; visualization: string; targets?: Array<'WebVisu' | 'TargetVisu'>; dryRun?: boolean }) =>
+      runVisu<StartResult>(
+        scriptManager.prepareScriptWithHelpers('set_start_visualization', {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          PAYLOAD_B64: encodeVisuPayload({
+            visualization: args.visualization.trim(),
+            targets: [...new Set(args.targets ?? ['WebVisu', 'TargetVisu'])],
+            dryRun: args.dryRun ?? false,
+          }),
+        }, VISU_HELPERS_RW),
+        formatStartResult
+      )
   );
 
   s.tool(

@@ -4,7 +4,7 @@
 > - UTF-8 script transport: non-ASCII tool parameters (e.g. Hungarian comments in `set_pou_code`) reach CODESYS intact; previously they arrived as mojibake.
 > - Reliable compile results: the Build category is always read, syntax errors from the background precompiler (Precompile category) are reported, messages are not de-duplicated, and unreliable or truncated results are flagged.
 > - Text list tools: `list_textlists`, `get_textlist`, `set_textlist`.
-> - Visualization tools: `list_visualizations`, `get_visualization`, `create_visualization`, `set_visualization_interface`, `add_visu_elements`, `update_visu_elements`, `delete_visu_elements`, `list_visu_element_types` (SP20 P5).
+> - Visualization tools: `list_visualizations`, `get_visualization`, `create_visualization`, `set_visualization_interface`, `set_start_visualization`, `add_visu_elements`, `update_visu_elements`, `delete_visu_elements`, `list_visu_element_types` (SP20 P5).
 > - Launcher: `--lazy-launch`; a reused PID is no longer mistaken for CODESYS.
 > - Safer defaults: no silent headless fallback (`--fallback-headless` is opt-in) and `eval_python` only with `--enable-eval`.
 
@@ -146,9 +146,10 @@ Delete a text list with `delete_object`. CODESYS keeps a hidden bookkeeping row 
 
 | Tool | Description |
 |---|---|
-| `list_visualizations` | List visualizations (path, element count, whether an interface is declared) in the project or under `parentPath` |
+| `list_visualizations` | List visualizations (path, element count, whether an interface is declared, start visualization of WebVisu / TargetVisu) in the project or under `parentPath`; warns about a missing start visualization or one with an interface |
 | `get_visualization` | Interface declaration and elements as JSON: `uid` (stable GUID), `type`, `name`, x/y/width/height, properties that differ from the default (`includeDefaults` for all), frame references with parameter assignments, input events with their actions. Element types unknown to the tools are listed with their CODESYS `TypeName` |
-| `create_visualization` | Create a visualization under the application or a folder, optionally with an interface declaration |
+| `create_visualization` | Create a visualization under the application or a folder, optionally with an interface declaration. The first visualization of an application becomes the start visualization (CODESYS); if it has an interface, the start visualization is cleared and the reply says so |
+| `set_start_visualization` | Set the start visualization of WebVisu and / or TargetVisu (`targets`, default both). Refuses unknown visualizations and ones with an interface; `dryRun`. Download the application for it to take effect |
 | `set_visualization_interface` | Read (no `declaration`) or replace the interface (`VAR_IN_OUT` / `VAR_INPUT` ...). Frames that reference the visualization are re-resolved; parameter values are kept by name, dropped ones are reported |
 | `add_visu_elements` | Add elements in z-order: type, shortcuts (`name`, `x`, `y`, `width`, `height`, `text`), `props` by editor path, `actions` (`ChangeShownVisualization`, `WriteVariable` with min/max, `ExecuteST`), `frame` (`references`, `params`) |
 | `update_visu_elements` | Change only the given properties / frame references / parameters of elements addressed by `uid` or element name; `addActions` appends input actions |
