@@ -174,7 +174,7 @@ Limits: existing input actions can be read but not removed or edited (the script
 | `get_application_state` | Report run / stop / exception plus login status |
 | `read_variable` | Read a live variable. Path: `GVL.var` / `PRG.var` / `GVL.s.aRoi[0].field` (no `Application.` prefix) |
 | `write_variable` | Write via `set_prepared_value` + `force_prepared_values`. The variable is FORCED until unforced or runtime restart |
-| `download_to_device` | Download compiled application. `mode`: `auto` (default; `OnlineChangeOption.Try`: online change if possible, else full download), `online_change` (`Force`: online change only, no change if impossible), or `full` (`Never`: always full download). Boot application created after login. 120s timeout |
+| `download_to_device` | Download compiled application. `mode`: `auto` (default; `OnlineChangeOption.Try`: online change if possible, else full download), `online_change` (`Force`: online change only, no change if impossible), or `full` (`Never`: always full download). `restoreState` (default `true`): a running application is started again after the download (a full download leaves it in STOP); the reply shows the state before and after. Boot application created after login. 120s timeout |
 | `start_stop_application` | Start or stop the PLC application |
 | `monitor_variables` | Sample one or more variables at a fixed interval. Duration capped at 60s, `intervalMs` floor 10ms |
 

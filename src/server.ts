@@ -1527,27 +1527,39 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'download_to_device',
-    "Download the application to the PLC. mode: 'auto' (default) online change, else full download; 'online_change' only (no change if impossible); 'full' always.",
+    "Download the application to the PLC. mode: 'auto' (default) online change, else full; 'online_change' only; 'full' always. Restarts a running app (restoreState).",
     {
       projectFilePath: z.string().describe("Path to the project file."),
       mode: z.enum(['auto', 'online_change', 'full']).optional().describe(
         "Download strategy. 'auto' (default): OnlineChangeOption.Try, online change if possible, else full download (retried with .Never if Try raises). " +
         "'online_change': .Force, online change only; if not possible nothing changes and the call fails. 'full': .Never, always a full download (stops the application)."
       ),
+      restoreState: z.boolean().optional().describe(
+        "Default true: if the application was running before the download, start it again afterwards (a full download leaves it in STOP). " +
+        "Reading the previous state needs a login; when not logged in, a Keep login (no download) is done first."
+      ),
     },
-    async (args: { projectFilePath: string; mode?: 'auto' | 'online_change' | 'full' }) => {
+    async (args: { projectFilePath: string; mode?: 'auto' | 'online_change' | 'full'; restoreState?: boolean }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const mode = args.mode || 'auto';
+      const restoreState = args.restoreState !== false;
       const script = scriptManager.prepareScriptWithHelpers(
         'download_to_device',
-        { PROJECT_FILE_PATH: escaped, MODE: mode },
+        { PROJECT_FILE_PATH: escaped, MODE: mode, RESTORE_STATE: restoreState ? 'true' : 'false' },
         ['ensure_project_open', 'ensure_online_connection']
       );
       const result = await executor.executeScript(script, 120_000);
-      const option = result.output.match(/^Login option: (.+)$/m)?.[1]?.trim();
+      const line = (label: string) => result.output.match(new RegExp(`^${label}: (.+)$`, 'm'))?.[1]?.trim();
+      const option = line('Login option');
+      const before = line('State before') ?? 'unknown';
+      const after = line('State after') ?? 'unknown';
+      const restarted = line('Restarted') === 'yes';
+      const stateText = restoreState
+        ? ` Application state: ${before} -> ${after}${restarted ? ' (restarted after the download)' : ''}.`
+        : ` Application state: ${after} (restoreState=false).`;
       return formatToolResponse(
         result,
-        `Application downloaded to device for ${args.projectFilePath} (mode=${mode}${option ? `, OnlineChangeOption.${option}` : ''}).`
+        `Application downloaded to device for ${args.projectFilePath} (mode=${mode}${option ? `, OnlineChangeOption.${option}` : ''}).${stateText}`
       );
     }
   );

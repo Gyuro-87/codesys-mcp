@@ -10,6 +10,9 @@ import sys, scriptengine as script_engine, os, traceback
 #   'full'           - OnlineChangeOption.Never: no online change, always a
 #                      full download.
 MODE = "{MODE}"
+# RESTORE_STATE: 'true' = if the application was running before the
+# download, start it again afterwards (a full download leaves it in STOP).
+RESTORE_STATE = "{RESTORE_STATE}"
 
 
 def _login(online_app, mode):
@@ -81,6 +84,40 @@ def _login(online_app, mode):
         return 'Never (after Try failed)'
 
 
+def _app_state(online_app):
+    """Application state as a lower-case string ('run', 'stop', ...) or None."""
+    if not hasattr(online_app, 'application_state'):
+        return None
+    try:
+        return str(with_executor(lambda: online_app.application_state)).lower()
+    except Exception as e:
+        print("WARN: could not read application_state: %s" % e)
+        return None
+
+
+def _state_before_download(online_app):
+    """State of the application on the PLC before the download.
+
+    Reading the state needs a login. When not logged in yet, log in with
+    OnlineChangeOption.Keep (no online change, no download); the download
+    login that follows logs out and in again anyway (login() docstring).
+    Returns None when the state cannot be determined.
+    """
+    try:
+        logged_in = bool(with_executor(lambda: online_app.is_logged_in))
+    except Exception:
+        logged_in = False
+    if not logged_in:
+        if not hasattr(script_engine, 'OnlineChangeOption'):
+            return None
+        try:
+            with_executor(online_app.login, script_engine.OnlineChangeOption.Keep, False)
+            print("DEBUG: Logged in with Keep to read the state before the download.")
+        except Exception as e:
+            print("WARN: Keep login to read the previous state failed: %s" % e)
+            return None
+    return _app_state(online_app)
+
 try:
     print("DEBUG: download_to_device: Project='%s' Mode='%s'" % (
         PROJECT_FILE_PATH, MODE))
@@ -88,6 +125,10 @@ try:
 
     online_app, target_app = ensure_online_connection(primary_project)
     app_name = getattr(target_app, 'get_name', lambda: "Unknown")()
+
+    restore = RESTORE_STATE.lower() == 'true'
+    state_before = _state_before_download(online_app) if restore else None
+    print("DEBUG: state before download: %s" % state_before)
 
     login_option = _login(online_app, MODE)
 
@@ -105,8 +146,21 @@ try:
             # survive power-cycle. Log and move on.
             print("WARN: create_boot_application failed: %s" % boot_err)
 
+    state_after = _app_state(online_app)
+    restarted = False
+    if restore and state_before == 'run' and state_after != 'run':
+        # A full download stops the application. Start it again so the
+        # PLC ends in the state it was in before the download.
+        with_executor(online_app.start)
+        restarted = True
+        state_after = _app_state(online_app)
+        print("DEBUG: application restarted after the download.")
+
     print("Downloaded to device for application: %s" % app_name)
     print("Login option: %s" % login_option)
+    print("State before: %s" % (state_before or 'unknown'))
+    print("State after: %s" % (state_after or 'unknown'))
+    print("Restarted: %s" % ('yes' if restarted else 'no'))
     print("SCRIPT_SUCCESS: Application downloaded to device successfully.")
     sys.exit(0)
 except Exception as e:

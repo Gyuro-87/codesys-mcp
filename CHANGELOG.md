@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.7.2 — unreleased
+## 0.8.0 — unreleased
+
+### Changed (breaking)
+
+- **`add_device`: `deviceId` is a required string and `version` is required.** `deviceId` was an optional number; device ids are strings such as `"0000 0002"` (`DeviceID.id` in the device repository), and `add(name, type, id, version)` needs both id and version. Callers passing a number get a schema error. A numeric id never worked (see Fixed).
+
+### Added
+
+- **`download_to_device` restores the application state (`restoreState`, default `true`).** A full download leaves the application in STOP. The tool now reads the state before the download (when not logged in, with an extra `OnlineChangeOption.Keep` login, which downloads nothing) and, if the application was running and is not running afterwards, starts it again with `with_executor(online_app.start)`. The reply reports `Application state: <before> -> <after>` and whether it restarted; `restoreState=false` keeps the old behaviour and reports the final state. Verified live on SP20 P5 (McpDemo, simulation): run → full → run (restarted); `restoreState=false` run → stop; stop → full → stop (no start); run → online change → run (no restart needed); logged out with a running application → Keep login reads `run` → `auto` → run.
 
 ### Fixed
 
