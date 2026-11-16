@@ -1733,22 +1733,22 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'add_device',
-    'Add a device under an existing parent device. Use list_device_repository to source canonical deviceType/deviceId/version. Wrong ids produce a wrong-but-syntactically-valid node that fails at compile time.',
+    'Add a device under a parent device: deviceType (int), deviceId (string, e.g. "0000 0002") and exact version as in the device repository. Saves the project.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
       parentDevicePath: z.string().min(1).describe("Path to the parent device in the project tree, e.g. 'Device' for the root PLC, 'Device/Ethernet' for a fieldbus master."),
       deviceName: z.string().min(1).describe("Name for the new device node (must be a valid CODESYS object name)."),
-      deviceType: z.number().int().describe("CODESYS device type id (numeric, from the device repository)."),
-      deviceId: z.number().int().optional().describe("CODESYS device id (numeric). Some add_device signatures don't require this."),
-      version: z.string().optional().describe("Version string for the device (e.g. '3.5.16.0')."),
+      deviceType: z.number().int().describe("CODESYS device type (integer, e.g. 110 for Ethernet)."),
+      deviceId: z.string().trim().min(1).describe("Device identification string exactly as in the device repository, e.g. '0000 0002' (not a number)."),
+      version: z.string().trim().min(1).describe("Exact device version from the device repository (e.g. '4.2.0.0')."),
     },
     async (args: {
       projectFilePath: string;
       parentDevicePath: string;
       deviceName: string;
       deviceType: number;
-      deviceId?: number;
-      version?: string;
+      deviceId: string;
+      version: string;
     }) => {
       const escProj = resolvePath(args.projectFilePath, workspaceDir);
       const sanParent = sanitizePouPath(args.parentDevicePath);
@@ -1759,8 +1759,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           PARENT_DEVICE_PATH: sanParent,
           DEVICE_NAME: args.deviceName.trim(),
           DEVICE_TYPE: String(args.deviceType),
-          DEVICE_ID: args.deviceId !== undefined ? String(args.deviceId) : '',
-          DEVICE_VERSION: args.version ?? '',
+          DEVICE_ID: args.deviceId,
+          DEVICE_VERSION: args.version,
         },
         ['_text_utils', 'ensure_project_open', 'find_object_by_path']
       );

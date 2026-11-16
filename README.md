@@ -193,7 +193,7 @@ Online tools route every `scriptengine.online` call through an `ExecuteSource` f
 |---|---|
 | `list_device_repository` | Enumerate device descriptors in the local CODESYS Device Repository. Optional `vendor`, `nameContains`, `maxResults` filters |
 | `inspect_device_node` | Read-only introspection of a device node: descriptor metadata, parameters with values, child sub-devices |
-| `add_device` | Wrap `parent.add_device(name, type, id, version)`. Pair with `list_device_repository` to source canonical ids |
+| `add_device` | Wrap `parent.add(name, type, id, version)`: `deviceType` integer, `deviceId` string as in the device repository (e.g. `"0000 0002"`), exact `version`. Saves the project |
 | `set_device_parameter` | EXPERIMENTAL. Many fieldbus parameters are GUI-only and return a clear error |
 | `map_io_channel` | Bind (or clear) a fieldbus I/O channel to a global variable. Channel resolved by name path (`Inputs/Byte 0/Bit 3`) or numeric indices (`0/3`) |
 
