@@ -101,6 +101,8 @@ export interface ElementShortcuts {
   width?: number;
   height?: number;
   text?: string;
+  /** Font variables.Size: size in pt, or an expression (e.g. 'GVL.iSize'). */
+  fontSize?: number | string;
 }
 
 export interface AddElementSpec extends ElementShortcuts {
@@ -125,7 +127,15 @@ const SHORTCUT_PATHS: Record<keyof ElementShortcuts, string> = {
   width: 'Position.Width',
   height: 'Position.Height',
   text: 'Texts.Text',
+  fontSize: 'Font variables.Size',
 };
+
+/**
+ * 'complex' properties the tools can write anyway. Font variables.Size is a
+ * FontSizeObject {Expression, Unit='pt'}; its Expression takes a constant
+ * ('28') or a variable (SP20 P5). Other style objects stay read-only.
+ */
+export const WRITABLE_COMPLEX = new Set(['Font variables.Size']);
 
 /** Paths every element accepts although they are not in the type tree. */
 const UNIVERSAL: CatalogProperty[] = [
@@ -168,7 +178,11 @@ function suggest(path: string, props: CatalogProperty[]): string {
 function checkValue(label: string, prop: CatalogProperty, value: PropValue, problems: string[]): void {
   const where = `${label}: '${prop.path}'`;
   if (prop.kind === 'complex') {
-    problems.push(`${where} is a style object (read-only); use the matching '... variables' property instead.`);
+    if (!WRITABLE_COMPLEX.has(prop.path)) {
+      problems.push(`${where} is a style object (read-only); use the matching '... variables' property instead.`);
+    } else if (typeof value === 'number' ? !(Number.isInteger(value) && value > 0) : typeof value === 'string' ? value.trim() === '' : value !== null) {
+      problems.push(`${where} expects a font size in pt (positive integer), an expression string, or null to clear; got ${JSON.stringify(value)}.`);
+    }
     return;
   }
   if (value === null) {
@@ -571,7 +585,7 @@ export function formatElementTypes(type?: string): string {
     const props = typeProperties(t).map((p) => {
       const extra = p.kind === 'enum' ? ` {${(p.enumValues ?? []).join('|')}}` : '';
       const def = p.default !== undefined && p.default !== '' ? ` = ${JSON.stringify(p.default)}` : '';
-      const ro = p.kind === 'complex' ? ' (read-only)' : '';
+      const ro = p.kind === 'complex' ? (WRITABLE_COMPLEX.has(p.path) ? ' (font size in pt or expression)' : ' (read-only)') : '';
       return `  ${p.path}: ${p.kind}${extra}${def}${ro}`;
     });
     const head = preset ? `${type} = ${preset.description}` : `${t.type} (${t.typeName}, ${t.source})`;

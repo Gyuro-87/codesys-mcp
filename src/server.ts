@@ -947,6 +947,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     width: z.number().int().optional(),
     height: z.number().int().optional(),
     text: z.string().optional().describe("Static text (Texts.Text), may contain a format like '%d', '%.1f', '%s', '%t[yyyy.MM.dd HH:mm]'."),
+    fontSize: z.union([z.number().int().positive(), z.string().min(1)]).optional().describe("Font size in pt (Font variables.Size), or an expression such as 'GVL.iSize'."),
   };
   const zEvent = z.enum(['OnMouseClick', 'OnMouseDown', 'OnMouseUp', 'OnMouseMove', 'OnMouseEnter', 'OnMouseLeave', 'OnValueChanged', 'OnDialogClosed']);
   const zAction = z.object({

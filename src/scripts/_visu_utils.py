@@ -146,6 +146,9 @@ def vu_value(v):
     fonts) become {'complex': text} and are read-only for the tools."""
     if v is None:
         return None
+    if hasattr(v, "Expression") and hasattr(v, "Unit"):
+        # FontSizeObject (Font variables.Size): the expression is the value.
+        return _to_unicode(v.Expression or u"")
     if isinstance(v, (bool, System.Boolean)):
         return bool(v)
     if isinstance(v, (int, long) + _VU_NET_INTS):
@@ -351,15 +354,27 @@ def vu_set_props(elem, props, label):
     for path in sorted(props.keys()):
         value = props[path]
         try:
-            old = vu_value(elem.get_property(path))
+            raw = elem.get_property(path)
+            old = vu_value(raw)
         except Exception:
             raise ValueError("%s: unknown property '%s'." % (label, path))
         if value is None:
             value = u""
+        font_size = raw is not None and hasattr(raw, "Expression") and hasattr(raw, "Unit")
+        if font_size:
+            # Write the FontSizeObject back with a new Expression; a plain
+            # string would replace the object (SP20 P5).
+            if not isinstance(value, basestring):
+                value = unicode(value)
+            value = _to_unicode(value)
         if old == value:
             continue
         try:
-            elem.set_property(path, value)
+            if font_size:
+                raw.Expression = value
+                elem.set_property(path, raw)
+            else:
+                elem.set_property(path, value)
         except Exception as e:
             raise ValueError("%s: cannot set '%s' = %r: %s" % (label, path, value, e))
         changes.append((path, old, value))
