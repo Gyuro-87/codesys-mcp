@@ -71,6 +71,32 @@ simulation off, `connect_to_device(ipAddress="127.0.0.1")`,
 `--experimental-websocket`). `disconnect_from_device` afterwards; check
 `Logged In: False`.
 
+## IDE-parity step 1 (0.10.0)
+
+Test project only. Start from a project with `PLC_PRG` in `MainTask` and an FB
+`FB_Test` with a method `M1` (create with `create_pou` / `create_method`).
+
+| # | Tool call | Expected |
+|---|-----------|----------|
+| P1 | `get_pou_code(pouPath="Application/FB_Test", includeChildren=true)` | Declaration and implementation with `N| ` prefixes, `M1` as its own block |
+| P2 | `get_pou_code(..., section="declaration", startLine=2, endLine=3, lineNumbers=false)` | Only lines 2-3, `lines 2-3 of n` |
+| P3 | `replace_in_pou(pouPath="Application/FB_Test", section="declaration", edits=[{oldText:"END_VAR", newText:"\tiCnt : INT; // sz\u00e1ml\u00e1l\u00f3\nEND_VAR"}], dryRun=true)` | If `END_VAR` occurs more than once: error with line numbers; otherwise diff, nothing written |
+| P4 | Same with unique context and `dryRun=false`, then `get_pou_code` | Written, accents intact, CRLF kept (no blank-line doubling in the IDE), project saved |
+| P5 | `replace_in_pou` with an `oldText` that is not there but differs only in spaces | Error with the whitespace hint, nothing written |
+| P6 | (no manual step) | The stale-hash refusal cannot be provoked by hand (read and write run inside one call). P4 succeeding proves the read and write hashes agree on SP20 P5 |
+| P7 | `compile_project` | 0 errors |
+| P8 | `list_tasks()` | `MainTask` with its kind, interval, priority and `PLC_PRG` |
+| P9 | `create_pou(name="PRG_B", type="Program", ...)`, `configure_task(taskName="MainTask", addPous=["PRG_B"], dryRun=true)` | Planned list `PLC_PRG, PRG_B`, nothing changed |
+| P10 | Same without `dryRun`; then `addPous=["FB_Test"]` | Added; FB refused (`not a PROGRAM`) |
+| P11 | `configure_task(taskName="MainTask", addPous=["PRG_C"], position=0)` (after creating `PRG_C`) | `PRG_C` first, or a clear "position is not supported" error listing `task.pous` members |
+| P12 | `configure_task(taskName="MainTask", removePous=["PRG_B"])` | Removed, or an error listing `task.pous` members (record which call works) |
+| P13 | `configure_task(taskName="FastTask", create=true, kind="Cyclic", interval="t#5ms", priority=2, addPous=["PRG_B"])`, `list_tasks()` | New task with priority 2 (or an error listing task members) |
+| P14 | `add_library("Util, * (System)")` or another installed library, `remove_library("Util", dryRun=true)`, then without `dryRun` | Found; removed (or an error listing Library Manager members); `list_project_libraries` no longer shows it |
+| P15 | `compile_project` | 0 errors |
+
+Record every "members:" error in the CHANGELOG entry and fix the call before
+the release.
+
 ## Notes
 
 - `connect_to_device` is known to fail with `Stack empty` after enabling

@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased (0.10.0, step 1 of `dev/SPEC_IDE_PARITY.md`)
+
+Not live-verified yet: run the "IDE-parity step 1" section of `dev/SMOKE_TEST.md` on SP20 P5 before the release.
+
+### Added
+
+- **`replace_in_pou`**: targeted replacement of exact text in the declaration or implementation of a POU / Method / Property accessor / Action / DUT / GVL, instead of rewriting the object with `set_pou_code`. `edits` are applied in order and all-or-nothing; each `oldText` must match exactly once (in `section`, or across both sections when it is omitted) unless `replaceAll`. Not found: the error points to whitespace-insensitive matches; ambiguous: the error lists the line numbers. Line endings are normalised for matching and the section's own newline style is kept. The reply carries a compact unified diff (also for `dryRun`). The edit is computed on the TS side (`src/pou-edit.ts`); the write script (`write_pou_text.py`) checks a SHA-256 of each section against the text that was read and writes nothing if it changed in between (IDE edit, another call). Text travels as base64(UTF-8 JSON).
+- **`get_pou_code`** as a tool (until now only the resource `codesys://project/{path}/pou/{pou}/code`, which trims the text): exact text of one object, `section`, `startLine` / `endLine` per section, `includeChildren` (methods, property accessors, actions), `lineNumbers` (default on, `N| ` prefix). The resource is unchanged.
+- **`list_tasks`**: tasks of an application with kind, interval, priority, event and the called programs in call order.
+- **`configure_task`**: create a task (and the Task Configuration if missing), change kind / interval / priority / event, add or remove program calls, optional insert `position`, `dryRun`. Called POUs must be `PROGRAM`s (checked from the declaration header); an FB or function is refused. Interval, kind and list consistency are checked before CODESYS is called.
+- **`remove_library`**: removes a library reference by the name `list_project_libraries` shows (or placeholder name / resolved title) from the active application's Library Manager or `libraryManagerPath`; `dryRun`.
+
+### Changed
+
+- The Library Manager resolution of `add_library` moved to the helper `_libman_utils.py` (`lm_resolve`), shared with `remove_library`. Behaviour unchanged.
+
+### Not verified against the SP20 P5 API yet
+
+Written from the known scripting surface, failing with the object's public members if the call differs: enumerating `task.pous` and `task.pous.remove` / `insert`, writing `task.priority` (as string) and `task.event`, `libman.remove_library(name)`.
+
 ## 0.9.0 — 2026-11-16
 
 ### Added

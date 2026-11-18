@@ -14,6 +14,12 @@ import { HeadlessExecutor } from './headless';
 import { ScriptManager } from './script-manager';
 import { ExecutorProxy, UnavailableExecutor } from './executor-proxy';
 import { parseResultJson } from './result-parser';
+import {
+  PouTextResult, PouEdit, SectionName, applyEdits, unifiedDiff, encodePayload, formatPouCode, formatReplaceResult,
+} from './pou-edit';
+import {
+  ConfigureTaskPayload, ConfigureTaskResult, TaskListResult, validateConfigureTask, formatTaskList, formatConfigureTaskResult,
+} from './tasks';
 import { parseCompileOutput, formatCompileSummary } from './compile-messages';
 import { serverLog, setLogLevel } from './logger';
 import { credentialHint, deviceCredentialStatus } from './device-credentials';
@@ -571,6 +577,105 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         result,
         `Code set for '${sanPouPath}' in ${args.projectFilePath}. Project saved.`
       );
+    }
+  );
+
+  s.tool(
+    'get_pou_code',
+    'Read the declaration/implementation of one POU, Method, Property, DUT or GVL; optional line range and children (methods, properties, actions).',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
+      pouPath: z.string().min(1).describe("Path of the object, e.g. 'Application/FB_Pump', 'Application/FB_Pump/Start', 'Application/FB_Pump/Prop/Get'."),
+      section: z.enum(['declaration', 'implementation', 'both']).optional().describe("Which section(s) to return (default both)."),
+      startLine: z.number().int().positive().optional().describe("First line to return, 1-based, per section."),
+      endLine: z.number().int().positive().optional().describe("Last line to return (clamped to the section length)."),
+      includeChildren: z.boolean().optional().describe("Also return methods, property accessors and actions below the object (default false)."),
+      lineNumbers: z.boolean().optional().describe("Prefix lines with 'N| ' (default true). The prefix is not part of the code: never copy it into replace_in_pou."),
+    },
+    async (args: { projectFilePath: string; pouPath: string; section?: 'declaration' | 'implementation' | 'both'; startLine?: number; endLine?: number; includeChildren?: boolean; lineNumbers?: boolean }) => {
+      if (args.startLine && args.endLine && args.endLine < args.startLine) {
+        return { content: [{ type: 'text' as const, text: 'Error: endLine is before startLine.' }], isError: true };
+      }
+      const script = scriptManager.prepareScriptWithHelpers(
+        'read_pou_text',
+        {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          POU_FULL_PATH: sanitizePouPath(args.pouPath),
+          INCLUDE_CHILDREN: args.includeChildren ? '1' : '0',
+        },
+        ['_text_utils', 'require_project_open', 'find_object_by_path', '_pou_text_utils']
+      );
+      const result = await executor.executeScript(script);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      const parsed = parseResultJson<PouTextResult>(result.output);
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      const text = formatPouCode(parsed.data, {
+        section: args.section ?? 'both',
+        startLine: args.startLine,
+        endLine: args.endLine,
+        lineNumbers: args.lineNumbers ?? true,
+      });
+      return { content: [{ type: 'text' as const, text }], isError: false };
+    }
+  );
+
+  s.tool(
+    'replace_in_pou',
+    'Replace exact text in the declaration or implementation of a POU/Method/Property/DUT/GVL. Each oldText must match once unless replaceAll.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      pouPath: z.string().min(1).describe("Path of the object, e.g. 'Application/FB_Pump/Start'."),
+      section: z.enum(['declaration', 'implementation']).optional().describe("Section to edit. Omitted: each oldText must be unique across both sections."),
+      edits: z.array(z.object({
+        oldText: z.string().min(1).describe("Exact text to replace, including indentation; line endings are normalised."),
+        newText: z.string().describe("Replacement; empty string deletes oldText."),
+        replaceAll: z.boolean().optional().describe("Replace every occurrence instead of requiring exactly one."),
+      })).min(1).max(50).describe("Applied in order, each on the result of the previous one. All-or-nothing: if one fails, nothing is written."),
+      dryRun: z.boolean().optional().describe("Show the diff without writing (default false)."),
+    },
+    async (args: { projectFilePath: string; pouPath: string; section?: SectionName; edits: PouEdit[]; dryRun?: boolean }) => {
+      const projPath = resolvePath(args.projectFilePath, workspaceDir);
+      const pouPath = sanitizePouPath(args.pouPath);
+      const readScript = scriptManager.prepareScriptWithHelpers(
+        'read_pou_text',
+        { PROJECT_FILE_PATH: projPath, POU_FULL_PATH: pouPath, INCLUDE_CHILDREN: '0' },
+        ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_pou_text_utils']
+      );
+      const read = await executor.executeScript(readScript);
+      if (!(read.success && read.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(read, '');
+      const parsed = parseResultJson<PouTextResult>(read.output);
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the read result: ${parsed.error}` }], isError: true };
+      const cur = parsed.data;
+
+      const applied = applyEdits(
+        { declaration: cur.declaration?.text ?? null, implementation: cur.implementation?.text ?? null },
+        args.edits,
+        args.section
+      );
+      if (!applied.ok) return { content: [{ type: 'text' as const, text: `Error in ${pouPath}: ${applied.error} Nothing written.` }], isError: true };
+
+      const changed = (Object.keys(applied.texts) as SectionName[]);
+      const diffs: Partial<Record<SectionName, string>> = {};
+      for (const n of changed) diffs[n] = unifiedDiff(cur[n]!.text, applied.texts[n]!);
+      if (changed.length === 0) {
+        return { content: [{ type: 'text' as const, text: `No change in ${pouPath}: the edits produce the same text. Nothing written.` }], isError: false };
+      }
+      if (args.dryRun) {
+        return { content: [{ type: 'text' as const, text: formatReplaceResult(pouPath, applied.changes, diffs, true, false) }], isError: false };
+      }
+
+      const sections: Record<string, { text: string; expectedHash: string }> = {};
+      for (const n of changed) sections[n] = { text: applied.texts[n]!, expectedHash: cur[n]!.hash };
+      const writeScript = scriptManager.prepareScriptWithHelpers(
+        'write_pou_text',
+        { PROJECT_FILE_PATH: projPath, PAYLOAD_B64: encodePayload({ path: pouPath, sections }) },
+        ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_pou_text_utils']
+      );
+      const write = await executor.executeScript(writeScript);
+      if (!(write.success && write.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(write, '');
+      const wr = parseResultJson<{ written: string[]; saved: boolean }>(write.output);
+      const saved = wr.ok ? wr.data.saved : true;
+      return { content: [{ type: 'text' as const, text: formatReplaceResult(pouPath, applied.changes, diffs, false, saved) }], isError: false };
     }
   );
 
@@ -2142,7 +2247,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           LIBRARY_NAME: args.libraryName.trim(),
           LIBRARY_MANAGER_PATH: lmPath.toLowerCase() === '(project)' ? '(project)' : sanitizePouPath(lmPath),
         },
-        ['_text_utils', 'ensure_project_open', 'find_object_by_path']
+        ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_libman_utils']
       );
       const result = await executor.executeScript(script);
       const where = result.output.match(/^Library Manager: (.+)$/m)?.[1]?.trim();
@@ -2150,6 +2255,113 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         result,
         `Library '${args.libraryName}' added to the Library Manager of ${where ?? 'the project'} in ${args.projectFilePath}. Project saved.`
       );
+    }
+  );
+
+  s.tool(
+    'remove_library',
+    'Remove a library reference from a Library Manager. Name as shown by list_project_libraries. Run compile_project afterwards.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      libraryName: z.string().min(1).describe("Reference name as list_project_libraries shows it (e.g. 'Util', '#Standard'), its placeholder name or resolved title."),
+      libraryManagerPath: z.string().optional().describe("Same as add_library: Library Manager path, its owner, or '(project)'. Default: the active application's."),
+      dryRun: z.boolean().optional().describe("Only resolve the reference, change nothing (default false)."),
+    },
+    async (args: { projectFilePath: string; libraryName: string; libraryManagerPath?: string; dryRun?: boolean }) => {
+      const lmPath = (args.libraryManagerPath ?? '').trim();
+      const script = scriptManager.prepareScriptWithHelpers(
+        'remove_library',
+        {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          LIBRARY_NAME: args.libraryName.trim(),
+          LIBRARY_MANAGER_PATH: lmPath.toLowerCase() === '(project)' ? '(project)' : sanitizePouPath(lmPath),
+          DRY_RUN: args.dryRun ? '1' : '0',
+        },
+        ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_libman_utils']
+      );
+      const result = await executor.executeScript(script);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      const parsed = parseResultJson<{ libraryManager: string; removed: string; dryRun: boolean }>(result.output);
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      const d = parsed.data;
+      const text = d.dryRun
+        ? `Dry run: reference '${d.removed}' found in the Library Manager of ${d.libraryManager}; nothing changed.`
+        : `Reference '${d.removed}' removed from the Library Manager of ${d.libraryManager}. Project saved. Compile recommended.`;
+      return { content: [{ type: 'text' as const, text }], isError: false };
+    }
+  );
+
+  s.tool(
+    'list_tasks',
+    'List the task configuration of an application: tasks with kind, interval, priority and the programs they call, in call order.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
+      applicationPath: z.string().optional().describe("Application path, e.g. 'Device/Plc Logic/Application'. Default: the active application."),
+    },
+    async (args: { projectFilePath: string; applicationPath?: string }) => {
+      const script = scriptManager.prepareScriptWithHelpers(
+        'list_tasks',
+        {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          APPLICATION_PATH: args.applicationPath ? sanitizePouPath(args.applicationPath) : '',
+        },
+        ['_text_utils', 'require_project_open', 'find_object_by_path', '_task_utils']
+      );
+      const result = await executor.executeScript(script);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      const parsed = parseResultJson<TaskListResult>(result.output);
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      return { content: [{ type: 'text' as const, text: formatTaskList(parsed.data) }], isError: false };
+    }
+  );
+
+  s.tool(
+    'configure_task',
+    'Create a task or change its kind, interval, priority and program calls (add/remove). Validates that called POUs are Programs.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      applicationPath: z.string().optional().describe("Application path. Default: the active application."),
+      taskName: z.string().min(1).describe("Task name, e.g. 'MainTask'."),
+      create: z.boolean().optional().describe("Create the task (and the Task Configuration if missing). Error if it exists."),
+      kind: z.enum(['Cyclic', 'Freewheeling', 'Event', 'ExternalEvent', 'Status']).optional().describe("Task type (KindOfTask)."),
+      interval: z.string().optional().describe("Cycle time as IEC literal, e.g. 't#20ms' (Cyclic only)."),
+      priority: z.number().int().min(0).max(31).optional().describe("Priority 0 (highest) .. 31."),
+      event: z.string().optional().describe("BOOL variable that triggers an Event / Status task."),
+      addPous: z.array(z.string().min(1)).optional().describe("Programs to call, appended in this order (names or paths)."),
+      removePous: z.array(z.string().min(1)).optional().describe("Program calls to remove."),
+      position: z.number().int().min(0).optional().describe("Insert index for addPous (0 = first call). Default: append."),
+      dryRun: z.boolean().optional().describe("Validate and show the planned task without changing it (default false)."),
+    },
+    async (args: {
+      projectFilePath: string; applicationPath?: string; taskName: string; create?: boolean; kind?: string;
+      interval?: string; priority?: number; event?: string; addPous?: string[]; removePous?: string[];
+      position?: number; dryRun?: boolean;
+    }) => {
+      const payload: ConfigureTaskPayload = {
+        applicationPath: args.applicationPath ? sanitizePouPath(args.applicationPath) : '',
+        taskName: args.taskName.trim(),
+        create: args.create ?? false,
+        kind: args.kind,
+        interval: args.interval?.trim(),
+        priority: args.priority,
+        event: args.event?.trim(),
+        addPous: (args.addPous ?? []).map((x) => x.trim()),
+        removePous: (args.removePous ?? []).map((x) => x.trim()),
+        position: args.position,
+        dryRun: args.dryRun ?? false,
+      };
+      const invalid = validateConfigureTask(payload);
+      if (invalid) return { content: [{ type: 'text' as const, text: `Error: ${invalid}` }], isError: true };
+      const script = scriptManager.prepareScriptWithHelpers(
+        'configure_task',
+        { PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir), PAYLOAD_B64: encodePayload(payload) },
+        ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_pou_text_utils', '_task_utils']
+      );
+      const result = await executor.executeScript(script);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      const parsed = parseResultJson<ConfigureTaskResult>(result.output);
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      return { content: [{ type: 'text' as const, text: formatConfigureTaskResult(parsed.data) }], isError: false };
     }
   );
 
