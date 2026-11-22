@@ -8,7 +8,7 @@
 > - Launcher: `--lazy-launch`; a reused PID is no longer mistaken for CODESYS.
 > - Safer defaults: no silent headless fallback (`--fallback-headless` is opt-in) and `eval_python` only with `--enable-eval`.
 
-MCP server that exposes the CODESYS V3.5 IDE scripting API as 61 tools (62 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
+MCP server that exposes the CODESYS V3.5 IDE scripting API as 62 tools (63 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
 
@@ -130,11 +130,12 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 | `create_gvl` | Create a Global Variable List, optionally with initial declaration |
 | `create_folder` | Create an organisational folder |
 | `delete_object` | Delete a user-created object. Refuses system nodes (`Application`, `Device`, `Library Manager`, etc.) and top-level paths |
-| `rename_object` | Rename any project object |
+| `rename_object` | Rename a project object. `updateReferences=true`: through the CODESYS refactoring (no dialog), every reference is rewritten (declarations, calls, qualified access) and task calls of a renamed program are updated; `dryRun` lists the objects that would change. Default: only the object is renamed. Applications are refused |
+| `rename_variable` | Rename a variable of a POU / GVL / DUT and all its references through the CODESYS refactoring (semantic, not textual); `dryRun` lists the affected objects |
 | `get_all_pou_code` | Bulk read every declaration + implementation in the project (120s timeout) |
 | `search_code` | Regex or literal substring search across every textual POU/Method/Property/DUT/GVL body |
 | `find_references` | Word-boundary search for a symbol; wraps `search_code` |
-| `rename_symbol` | Textual rename across all POU bodies. Two-phase plan + apply; `dryRun=true` by default |
+| `rename_symbol` | Textual rename across all POU bodies (prefer `rename_variable` / `rename_object` with `updateReferences`, which use the compiler's references). Two-phase plan + apply; `dryRun=true` by default |
 
 ### Text lists
 

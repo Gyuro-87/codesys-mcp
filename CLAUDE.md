@@ -131,6 +131,7 @@ The `set_device_parameter.py` and `create_project_archive.py` scripts have multi
 21. **`task.pous` (`ScriptPouObjectList`) has no stub and cannot remove.** Members (reflection, SP20 P5): `add(pou_name, comment)`, `insert(index, pou_name, comment)`, `replace(index, pou_name, comment)`, `remove(Int32 index)`, `remove(String pou_name)`; iterating yields the names, `Item[i]` a tuple. `remove(pou_name)` returns without error and removes nothing; `remove(index)` raises "...not found in the specified Collection". `_task_utils.tk_remove_call` removes through the object manager instead (`GetObjectToModify(handle, guid)` -> `TaskObject.POUs` (`_3S.CoDeSys.TaskObject.PouObjectList`, `RemoveAt(int)`, items with `Name`) -> `SetObject`) and re-reads the list. `configure_task` compares the final call list with the plan before saving.
 22. **Library contents have no scripting API.** `scriptengine.librarymanager` lists libraries only (`find_library` wants the full display name `Standard, 3.5.18.0 (System)`, not the title). Contents come from `LibManObject.plugin` `APEnvironment`: `LanguageModelMgr.LibraryContexts` / `FindSignaturesByName(projectHandle, appGuid, callingObjectGuid, name)` for the libraries loaded for the project, `GlobalLibraryBrowser(ManagedLibraryMgr, None, newestVersionsOnly)` for all installed ones (~6 s). See `_lib_utils.py`. Library paths in the language model are lower-case (`standard, 3.5.18.0 (system)`).
 23. **Open editors / caret / selection are not readable from a script.** During any script execution `Frame.LengthyOperationIsActive` is true and the frame reports no editor views (`ActiveView` = Messages view, `EditorViewInFront` null, `GetEditorViews()` and `GetEditorViews(handle, guid)` empty; editor tabs are not WinForms children). Probes 7-10 (0.13.0 work); `get_ide_context` was dropped for this reason. Don't retry without a new idea (e.g. reading the state outside a script execution).
+24. **Refactoring needs the dialog's apply step.** `RefactoringService.PerformRefactoring(op, ui)` changes a snapshot project and returns True even if nothing reaches the real project: the transfer is the refactoring dialog's job (tree diff view `DisplayTwoProjects` -> `SetAllAccepted(Content)` -> `Finish(True)`). `_refactor_utils.RefactoringUI` wraps the real `RefactoringDialog` unshown and invokes its no-preview branch (`DialogResult = OK`, `ApplicationIdleLoadView`, `OnFormClosed`) by reflection. `clr.AddReference` of `refactoring.dll` is refused by the sandbox; use `clr.GetPythonType(assembly.GetType(...))`. Task calls of a renamed program are not refactored (`refactor_rename.py` updates them).
 
 ## Development workflow
 
@@ -141,7 +142,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (199 currently; codesys-detect registry parsing fails off Windows)
+# All tests (203 currently; codesys-detect registry parsing fails off Windows)
 npm test
 
 # Type check only

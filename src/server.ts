@@ -24,6 +24,7 @@ import { parseCompileOutput, formatCompileSummary, filterByObject, formatObjectC
 import { ComposePayload, ComposeResult, validateCompose, formatComposeResult } from './pou-compose';
 import { BrowseNode, formatBrowse } from './browse';
 import { SearchResult, LibraryInfoResult, formatSearch, formatLibraryInfo } from './libdocs';
+import { RefactorResult, checkIdentifier, formatRefactorResult } from './refactor';
 import { serverLog, setLogLevel } from './logger';
 import { credentialHint, deviceCredentialStatus } from './device-credentials';
 import { formatLibraryList, LibraryReference } from './libraries';
@@ -1458,31 +1459,69 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'rename_object',
-    'Renames a project object (POU, DUT, GVL, folder, etc.) in the CODESYS project.',
+    'Rename a project object; with updateReferences the CODESYS refactoring also rewrites every reference (and task calls). dryRun lists affected objects.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      objectPath: z.string().describe("Full relative path to the object to rename (e.g., 'Application/MyPOU')."),
-      newName: z.string().describe("New name for the object (must be a valid IEC identifier)."),
+      objectPath: z.string().describe("Path of the object, e.g. 'Application/FB_Pump', 'Application/GVL'. Applications are never renamed."),
+      newName: z.string().describe("New name (valid IEC identifier)."),
+      updateReferences: z.boolean().optional().describe("Rewrite all references through the CODESYS refactoring (declarations, calls, qualified access, task calls). Default false: only the object is renamed."),
+      dryRun: z.boolean().optional().describe("With updateReferences: list the objects that would change, change nothing."),
     },
-    async (args: { projectFilePath: string; objectPath: string; newName: string }) => {
+    async (args: { projectFilePath: string; objectPath: string; newName: string; updateReferences?: boolean; dryRun?: boolean }) => {
       const escProjPath = resolvePath(args.projectFilePath, workspaceDir);
       const sanObjPath = sanitizePouPath(args.objectPath);
-      const script = scriptManager.prepareScriptWithHelpers(
-        'rename_object',
-        {
-          PROJECT_FILE_PATH: escProjPath,
-          OBJECT_PATH: sanObjPath,
-          NEW_NAME: args.newName.trim(),
-        },
-        ['_text_utils', 'ensure_project_open', 'find_object_by_path']
-      );
-      const result = await executor.executeScript(script);
-      return formatToolResponse(
-        result,
-        `Object '${sanObjPath}' renamed to '${args.newName}' in ${args.projectFilePath}. Project saved.`
-      );
+      const newName = args.newName.trim();
+      const bad = checkIdentifier(newName);
+      if (bad) return { content: [{ type: 'text' as const, text: `Error: ${bad}` }], isError: true };
+      if (!args.updateReferences) {
+        if (args.dryRun) return { content: [{ type: 'text' as const, text: 'Error: dryRun needs updateReferences=true.' }], isError: true };
+        const script = scriptManager.prepareScriptWithHelpers(
+          'rename_object',
+          { PROJECT_FILE_PATH: escProjPath, OBJECT_PATH: sanObjPath, NEW_NAME: newName },
+          ['_text_utils', 'ensure_project_open', 'find_object_by_path']
+        );
+        const result = await executor.executeScript(script);
+        return formatToolResponse(
+          result,
+          `Object '${sanObjPath}' renamed to '${newName}' in ${args.projectFilePath}. Project saved. References were not changed (updateReferences=true rewrites them).`
+        );
+      }
+      return runRefactorRename(escProjPath, { kind: 'object', objectPath: sanObjPath, newName, dryRun: args.dryRun ?? false });
     }
   );
+
+  s.tool(
+    'rename_variable',
+    'Rename a variable of a POU, GVL or DUT and every reference to it with the CODESYS refactoring (no text search). dryRun lists affected objects.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      objectPath: z.string().describe("Object that declares the variable: POU, GVL or DUT, e.g. 'Application/FB_Pump', 'Application/GVL'."),
+      variable: z.string().min(1).describe("Current variable name."),
+      newName: z.string().describe("New name (valid IEC identifier)."),
+      dryRun: z.boolean().optional().describe("List the objects that would change, change nothing (default false)."),
+    },
+    async (args: { projectFilePath: string; objectPath: string; variable: string; newName: string; dryRun?: boolean }) => {
+      const newName = args.newName.trim();
+      const bad = checkIdentifier(newName);
+      if (bad) return { content: [{ type: 'text' as const, text: `Error: ${bad}` }], isError: true };
+      return runRefactorRename(resolvePath(args.projectFilePath, workspaceDir), {
+        kind: 'variable', objectPath: sanitizePouPath(args.objectPath), variable: args.variable.trim(), newName, dryRun: args.dryRun ?? false,
+      });
+    }
+  );
+
+  async function runRefactorRename(escProjPath: string, payload: Record<string, unknown>) {
+    const script = scriptManager.prepareScriptWithHelpers(
+      'refactor_rename',
+      { PROJECT_FILE_PATH: escProjPath, PAYLOAD_B64: encodePayload(payload) },
+      ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_pou_text_utils', '_task_utils', '_refactor_utils']
+    );
+    const result = await executor.executeScript(script, 120_000);
+    if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+    const parsed = parseResultJson<RefactorResult>(result.output);
+    if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+    return { content: [{ type: 'text' as const, text: formatRefactorResult(parsed.data) }], isError: false };
+  }
 
   s.tool(
     'get_all_pou_code',

@@ -19,7 +19,8 @@ Recommended order of tool calls, and which write tool fits which change.
 | A new FB / program / function, or a POU rewritten with its methods and properties | `create_or_replace_pou` (one call, backup and rollback, precompile check of the POU in the reply) |
 | Whole declaration or implementation of one object | `set_pou_code` |
 | GVL / DUT | `create_gvl`, `create_dut`, then `replace_in_pou` |
-| Rename an identifier everywhere | `find_references`, then `rename_symbol` (dry run first) |
+| Rename a variable / an object with all references | `rename_variable` / `rename_object(updateReferences=true)` (CODESYS refactoring; `dryRun` first) |
+| Textual rename (anything else) | `find_references`, then `rename_symbol` (dry run first) |
 | Task calls, cycle time, priority | `list_tasks`, `configure_task` |
 | Libraries | `list_project_libraries`, `add_library`, `remove_library` |
 

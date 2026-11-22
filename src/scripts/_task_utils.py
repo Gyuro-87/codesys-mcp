@@ -153,3 +153,16 @@ def tk_remove_call(task, name):
         raise RuntimeError("Removing '%s' did not give the expected calls: expected [%s], got [%s]." % (
             name, u", ".join(expected), u", ".join(now)))
     return u'object manager (TaskObject.POUs.RemoveAt)'
+
+
+def tk_rename_call(task, old, new):
+    """Replace the call of program old by new at the same position (after a rename)."""
+    before = tk_pou_names(task)
+    idx = before.index(old)
+    tk_remove_call(task, old)
+    task.pous.insert(idx, new)
+    now = tk_pou_names(task)
+    expected = before[:idx] + [new] + before[idx + 1:]
+    if now != expected:
+        raise RuntimeError("Renaming the call of '%s' in task '%s' gave [%s], expected [%s]." % (
+            old, _to_unicode(task.get_name()), u", ".join(now), u", ".join(expected)))

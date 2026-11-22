@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added: rename with reference update (spec 3.3)
+
+- **`rename_object` `updateReferences`** (default `false`, decided in review) and `dryRun`: the rename runs through the CODESYS refactoring service, the same engine as the IDE's Refactoring -> Rename, so every reference is rewritten by the compiler's cross references (declarations, calls, qualified access), not by text search. Task calls of a renamed program are not covered by the refactoring and are updated with the task primitives afterwards. `dryRun` lists the objects that would change. Applications are refused (pitfall 19).
+- **`rename_variable`**: renames a variable of a POU, GVL or DUT and all its references the same way (`dryRun` too). `rename_symbol` stays as the textual fallback.
+
+How it works (probes 11-16, SP20 P5): `Refactoring.plugin` `APEnvironment.RefactoringService`; `Factories.CreateRenameLanguageModelProvidingObjectOperation(handle, guid, reason, newName)` / `CreateRenameVariableOperation(ownerGuid, variable, reason, newName)`; `operation.FindCrossReferences(ref)` for the dry run; `PerformRefactoring(operation, ui)`. The service changes a snapshot copy of the project and leaves the transfer to the UI: the refactoring dialog applies it through a tree diff view (`DisplayTwoProjects`, `SetAllAccepted(Content)`, `Finish(True)`). The tool's UI object wraps the real `RefactoringDialog` without showing it and runs the dialog's own no-preview branch (read from its IL); objects the refactoring cannot update cancel the whole operation. `clr.AddReference` of `refactoring.dll` is refused by the script sandbox, so the types come from the loaded assembly via `clr.GetPythonType`. Probe 16: variable rename (4 objects) ~300 ms, object rename ~110 ms, both reversible.
+
 ### Not built: `get_ide_context` (spec 3.1, NO-GO)
 
 Probes 7-10 on SP20 P5: the frame is reachable, but during a script execution CODESYS is in a lengthy operation and reports no editor views (`ActiveView` = Messages view, `EditorViewInFront` null, `GetEditorViews()` empty, `GetEditorViews(handle, guid)` empty for every object while an editor with a selection was open; editor tabs are not in the WinForms control tree). MCP scripts run inside a script execution as well, so the open editor, caret and selection cannot be read. Recorded in `dev/SPEC_IDE_PARITY.md` and CLAUDE.md pitfall 23.
