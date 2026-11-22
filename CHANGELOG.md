@@ -12,6 +12,15 @@ Not live-verified yet: run the "IDE-parity step 1" section of `dev/SMOKE_TEST.md
 - **`configure_task`**: create a task (and the Task Configuration if missing), change kind / interval / priority / event, add or remove program calls, optional insert `position`, `dryRun`. Called POUs must be `PROGRAM`s (checked from the declaration header); an FB or function is refused. Interval, kind and list consistency are checked before CODESYS is called.
 - **`remove_library`**: removes a library reference by the name `list_project_libraries` shows (or placeholder name / resolved title) from the active application's Library Manager or `libraryManagerPath`; `dryRun`.
 
+### Fixed (found in the first smoke run on SP20 P5)
+
+- **`_to_unicode` crashed on non-string values** (`'KindOfTask' object has no attribute 'decode'`, `'int' object ...`): every value without `decode` (.NET enums, ints) is now converted with `unicode()`. This broke `list_tasks` and every `configure_task` call before the first change (nothing was modified).
+- **`remove_library` did not find `Util`** when the reference was added as `Util, * (System)` (the form `add_library` creates): the part before the first comma of the reference name now matches too.
+- **`replace_in_pou` reported one line too many** when `newText` ended with a newline (`lines 6-9` instead of `6-8`).
+- **`get_pou_code` showed `ExtendedObject[IScriptObject]` as the object type**: the kind now comes from the first declaration keyword (`FUNCTION_BLOCK`, `METHOD`, `PROGRAM`, ...); objects without one (property accessors, actions) keep the proxy type name.
+
+Smoke run 1 (SP20 P5, Control Win V3 x64 3.5.20.50): P1-P7, P14 (with the full reference name) and P15 passed; P8-P13 failed on the `_to_unicode` bug above and must be rerun.
+
 ### Changed
 
 - The Library Manager resolution of `add_library` moved to the helper `_libman_utils.py` (`lm_resolve`), shared with `remove_library`. Behaviour unchanged.

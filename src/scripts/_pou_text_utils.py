@@ -57,10 +57,28 @@ def pt_name(obj):
         return u'?'
 
 
+_PT_KINDS = (u'PROGRAM', u'FUNCTION_BLOCK', u'FUNCTION', u'METHOD', u'PROPERTY', u'INTERFACE',
+             u'TYPE', u'VAR_GLOBAL', u'ACTION')
+
+
+def pt_kind(entry, obj):
+    """Object kind from the first keyword of the declaration (comments and
+    pragmas skipped); falls back to the proxy type name."""
+    import re
+    decl = entry.get(u'declaration')
+    if decl:
+        text = re.sub(r'\(\*.*?\*\)|//[^\n]*|\{[^}]*\}', u' ', decl[u'text'], flags=re.S)
+        m = re.match(r'\s*([A-Za-z_]+)', text)
+        if m and m.group(1).upper() in _PT_KINDS:
+            return m.group(1).upper()
+    return _to_unicode(type(obj).__name__)
+
+
 def pt_entry(obj, path):
-    entry = {u'path': _to_unicode(path), u'name': pt_name(obj), u'type': _to_unicode(type(obj).__name__)}
+    entry = {u'path': _to_unicode(path), u'name': pt_name(obj)}
     for s in PT_SECTIONS:
         entry[s] = pt_read_section(obj, s)
+    entry[u'type'] = pt_kind(entry, obj)
     return entry
 
 

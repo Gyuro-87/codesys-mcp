@@ -25,7 +25,11 @@ def _ref_names(ref):
         except Exception:
             v = None
         if v:
-            names.append(_to_unicode(v))
+            v = _to_unicode(v)
+            names.append(v)
+            # 'Util, * (System)' (a reference added by add_library) also matches 'Util'.
+            if u',' in v:
+                names.append(v.split(u',')[0].strip())
     try:
         res = _to_unicode(getattr(ref, 'effective_resolution') or u'')
         if res:

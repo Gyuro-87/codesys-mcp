@@ -15,6 +15,9 @@ def _to_unicode(s):
         return u""
     if isinstance(s, unicode):
         return s
+    if not hasattr(s, 'decode'):
+        # .NET enums (KindOfTask), ints, longs: no bytes to decode.
+        return unicode(s)
     try:
         return s.decode('utf-8')
     except UnicodeDecodeError:

@@ -76,6 +76,14 @@ describe('applyEdits', () => {
     expect(same.ok && Object.keys(same.texts).length).toBe(0);
   });
 
+  it('does not count a trailing newline of newText as an extra line', () => {
+    const r = applyEdits({ declaration: decl, implementation: impl }, [
+      { oldText: 'VAR\r\n\tnCount : INT;\r\nEND_VAR', newText: 'VAR\n\tnCount : INT;\n\tiCnt : INT;\nEND_VAR\n' },
+    ], 'declaration');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.changes[0]).toMatchObject({ startLine: 5, endLine: 8 });
+  });
+
   it('deletes with an empty newText', () => {
     const r = applyEdits({ declaration: decl, implementation: impl }, [{ oldText: '\r\nnCount := nCount;', newText: '' }], 'implementation');
     expect(r.ok).toBe(true);

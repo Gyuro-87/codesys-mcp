@@ -158,7 +158,8 @@ export function applyEdits(
       const first = h.offsets[0];
       work[h.section] = edits[i].replaceAll ? before.split(oldText).join(newText) : before.slice(0, first) + newText + before.slice(first + oldText.length);
       const startLine = lineAt(before, first);
-      const endLine = startLine + Math.max(0, newText.split('\n').length - 1);
+      const body = newText.endsWith('\n') ? newText.slice(0, -1) : newText;
+      const endLine = startLine + Math.max(0, body.split('\n').length - 1);
       changes.push({ index: i + 1, section: h.section, count: h.offsets.length, startLine, endLine });
     }
   }
