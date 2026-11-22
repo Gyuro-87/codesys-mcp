@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased (0.11.0, step 2 of `dev/SPEC_IDE_PARITY.md`)
+## 0.11.0 — 2026-11-22
 
-Not live-verified yet: run the "IDE-parity step 2" section of `dev/SMOKE_TEST.md` on SP20 P5 before the release.
+Step 2 of `dev/SPEC_IDE_PARITY.md`. Live-verified on SP20 P5 against CODESYS Control Win V3 x64 3.5.20.50: every step of the "IDE-parity step 2" section of `dev/SMOKE_TEST.md` passed (two smoke runs; findings and fixes below).
 
 ### Added
 
@@ -30,7 +30,7 @@ Smoke run 1: S1, S3-S6, S9, S10 passed (create with method / property / action, 
 
 ### Verified API surface (SP20 P5, smoke run 1)
 
-`pou.create_action(name)`, removing a property accessor (`Get` / `Set` child `.remove()`), `export_native` / `import_native` on a POU (backup and rollback), `is_device` / `is_application` / `is_libman` / `is_folder` kinds in `browse_project`. Not yet verified: `create_pou(..., return_type=...)` for functions.
+`pou.create_action(name)`, removing a property accessor (`Get` / `Set` child `.remove()`), `export_native` / `import_native` on a POU (backup and rollback), `is_device` / `is_application` / `is_libman` / `is_folder` kinds in `browse_project`. Smoke run 2: `create_pou(..., return_type=...)` creates a FUNCTION (S8 both calls), members under glob matches, `Accessor` / `Program call` / `ACCESSOR` / `ACTION` kinds, compile 0 errors.
 
 ## 0.10.0 — 2026-11-22
 
