@@ -67,7 +67,7 @@ export function validateConfigureTask(p: ConfigureTaskPayload): string | null {
 }
 
 export function formatTask(t: TaskInfo): string {
-  const attrs = [t.kind, t.interval && `interval ${t.interval}`, t.priority !== null && t.priority !== undefined && `priority ${t.priority}`, t.event && `event ${t.event}`]
+  const attrs = [t.kind, t.interval && (!t.kind || t.kind === 'Cyclic') && `interval ${t.interval}`, t.priority !== null && t.priority !== undefined && `priority ${t.priority}`, t.event && `event ${t.event}`]
     .filter(Boolean)
     .join(', ');
   const calls = t.pous.length ? t.pous.map((p, i) => `${i + 1}. ${p}`).join('  ') : '(no program calls)';

@@ -17,12 +17,13 @@ Not live-verified yet: run the "IDE-parity step 1" section of `dev/SMOKE_TEST.md
 - **`_to_unicode` crashed on non-string values** (`'KindOfTask' object has no attribute 'decode'`, `'int' object ...`): every value without `decode` (.NET enums, ints) is now converted with `unicode()`. This broke `list_tasks` and every `configure_task` call before the first change (nothing was modified).
 - **`remove_library` did not find `Util`** when the reference was added as `Util, * (System)` (the form `add_library` creates): the part before the first comma of the reference name now matches too.
 - **`replace_in_pou` reported one line too many** when `newText` ended with a newline (`lines 6-9` instead of `6-8`).
+- **`list_tasks` / `configure_task` showed the default interval of non-cyclic tasks**: only Cyclic tasks show it now.
 - **`get_pou_code` showed `ExtendedObject[IScriptObject]` as the object type**: the kind now comes from the first declaration keyword (`FUNCTION_BLOCK`, `METHOD`, `PROGRAM`, ...); objects without one (property accessors, actions) keep the proxy type name.
 
-- **`configure_task` `removePous` did nothing and reported success** (smoke run 2): `task.pous.remove(item)` returns without error and removes nothing on SP20 P5 (the list hands out new proxy objects, so the item never compares equal). Removal now tries `del pous[i]`, `pous.remove(name)`, `pous.RemoveAt(i)`, `pous.remove(item)` in turn, re-reads the call list after each and keeps the first that verifiably removed exactly that call; the reply says which (`Removed via: ...`), so the list can be cut to that one. If none works, the error lists what was tried and the members of the list and item.
+- **`configure_task` `removePous` did nothing and reported success** (smoke runs 2-3): `task.pous` is a `ScriptPouObjectList` (no stub; members read by reflection: `add(pou_name, comment)`, `insert(index, pou_name, comment)`, `replace(index, pou_name, comment)`, `remove(Int32 index)`, `remove(String pou_name)`; iterating yields the names). `remove(pou_name)` returns without error and removes nothing on SP20 P5; removal now uses `remove(index)` and checks that exactly that call is gone.
 - **`configure_task` saved even when the task did not end up as planned.** Before saving, the program calls are now compared with the plan; on a difference nothing is saved and the error shows expected vs. actual.
 
-Smoke run 2: P8-P11, P13 and the rechecks of P1, P4 (`lines 7-8`), P14 (`remove_library("Util")`) passed; `task.pous.insert` and writing `priority` on a new task work. Still open: P12, `event`, `priority` on an existing task.
+Smoke run 2: P8-P11, P13 and the rechecks of P1, P4 (`lines 7-8`), P14 (`remove_library("Util")`) passed; `task.pous.insert` and writing `priority` on a new task work. Smoke run 3: `priority` on an existing task and an Event task with `event` work; all four removal attempts failed, which led to the reflection probe above. Still open: P12 with `remove(index)`.
 
 Smoke run 1 (SP20 P5, Control Win V3 x64 3.5.20.50): P1-P7, P14 (with the full reference name) and P15 passed; P8-P13 failed on the `_to_unicode` bug above and must be rerun.
 
@@ -32,7 +33,7 @@ Smoke run 1 (SP20 P5, Control Win V3 x64 3.5.20.50): P1-P7, P14 (with the full r
 
 ### Not verified against the SP20 P5 API yet
 
-Verified in smoke run 2: enumerating `task.pous`, `task.pous.insert`, writing `task.priority` (as string) on a new task, `libman.remove_library(name)`. Not yet verified: the working removal call (see Fixed), writing `task.event`, `priority` on an existing task.
+Verified in smoke run 2: enumerating `task.pous`, `task.pous.insert`, writing `task.priority` (as string) on a new task, `libman.remove_library(name)`. Verified in smoke run 3: writing `task.event`, `priority` on an existing task. Not yet verified: `task.pous.remove(index)`.
 
 ## 0.9.0 — 2026-11-16
 

@@ -32,6 +32,10 @@ describe('task formatting', () => {
     expect(t).toContain('1. PLC_PRG  2. PRG_Io');
     expect(formatTaskList({ application: 'App', hasTaskConfiguration: false, tasks: [] })).toMatch(/no Task Configuration/);
   });
+  it('hides the interval of non-cyclic tasks', () => {
+    const t = formatTaskList({ application: 'A', hasTaskConfiguration: true, tasks: [{ ...task, kind: 'Event', event: 'PLC_PRG.xTrig' }] });
+    expect(t).toContain('- MainTask (Event, priority 1, event PLC_PRG.xTrig)');
+  });
   it('shows before/after and warnings', () => {
     const t = formatConfigureTaskResult({ dryRun: true, created: false, before: { ...task, pous: ['PLC_PRG'] }, after: task, warnings: ["'X' is not called"] });
     expect(t).toMatch(/^Dry run for task 'MainTask'/);
