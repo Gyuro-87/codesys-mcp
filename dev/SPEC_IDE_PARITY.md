@@ -1,6 +1,6 @@
 # Spec: IDE-parity tools (0.10.0 - 0.12.0)
 
-Status: **reviewed 2026-11-18** (decisions in the last section). Step 1 released in 0.10.0 (live-verified on SP20 P5). Step 2 released in 0.11.0 (live-verified on SP20 P5). Step 3.2 (library documentation) released in 0.12.0 (live-verified on SP20 P5). 3.1 (IDE context): NO-GO after probes 7-10. 3.3 (reference-updating rename): GO with the CODESYS refactoring service (probes 11-16), implemented on branch `feat/ide-parity-4` (not live-verified).
+Status: **reviewed 2026-11-18** (decisions in the last section). Step 1 released in 0.10.0 (live-verified on SP20 P5). Step 2 released in 0.11.0 (live-verified on SP20 P5). Step 3.2 (library documentation) released in 0.12.0 (live-verified on SP20 P5). 3.1 (IDE context): NO-GO after probes 7-10. 3.3 (reference-updating rename): released in 0.13.0 (CODESYS refactoring service, live-verified). **The spec is complete.**
 Source: comparison with the official CODESYS Development System MCP Server
 (1.0.0.0, PDE add-on), tool list at
 `content.helpme-codesys.com/en/CODESYS Development System MCP Server/_idemcp_mcp_tools_and_ressources.html`.

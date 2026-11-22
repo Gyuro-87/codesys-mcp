@@ -22,9 +22,10 @@ describe('formatRefactorResult', () => {
   });
   it('reports changes and task calls', () => {
     const t = formatRefactorResult({ kind: 'object', rename: 'PRG_B -> PRG_BX', dryRun: false, affected: [],
-      modified: ['App/PRG_B'], taskCalls: ['FastTask'] });
+      modified: ['App/PRG_B'], taskCalls: ['FastTask'], taskCallsByRefactoring: ['MainTask'] });
     expect(t).toContain('1 object(s) changed. Project saved.');
-    expect(t).toContain('Task calls updated: FastTask');
+    expect(t).toContain('Task calls updated by the tool: FastTask');
+    expect(t).toContain('Task calls already updated by the refactoring: MainTask');
   });
 });
 

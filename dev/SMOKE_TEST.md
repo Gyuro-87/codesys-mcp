@@ -148,7 +148,7 @@ First add an instance in `PLC_PRG` (skip if it is already there): declaration `f
 | R3 | `rename_variable(objectPath="Application/FB_Motor", variable="xOn", newName="xEnable")` | `FB_Motor` declaration, `Start` and the call `fbMotor(xEnable := TRUE)` in `PLC_PRG` changed |
 | R4 | `rename_variable(objectPath="Application/FB_Motor", variable="nope", newName="x")` | Clear error, nothing changed |
 | R5 | `rename_object(objectPath="Application/FB_Motor", newName="FB_Drive", updateReferences=true, dryRun=true)`, then without `dryRun` | Dry run lists `FB_Motor` and `PLC_PRG`; after it the declaration in `PLC_PRG` reads `fbMotor : FB_Drive;`; compile 0 errors |
-| R6 | `rename_object(objectPath="Application/PRG_B", newName="PRG_BX", updateReferences=true)`; `list_tasks()` | `Task calls updated: FastTask`; `FastTask` calls `PRG_BX` |
+| R6 | `rename_object(objectPath="Application/PRG_B", newName="PRG_BX", updateReferences=true)`; `list_tasks()` | `Task calls updated by the tool: FastTask` (or `... already updated by the refactoring`); `FastTask` calls `PRG_BX` |
 | R7 | `rename_object(objectPath="Application/PRG_BX", newName="PRG_B")` (no `updateReferences`), `list_tasks()`, then `configure_task(taskName="FastTask", removePous=["PRG_BX"], addPous=["PRG_B"])` | Only the object renamed, the reply says references were not changed; `FastTask` still calls `PRG_BX` until `configure_task` fixes it |
 | R8 | `rename_object(objectPath="Device/Plc Logic/Application", newName="App2", updateReferences=true)` | Refused (applications are never renamed) |
 | R9 | Rename back with `updateReferences=true` / `rename_variable` (`FB_Drive` -> `FB_Motor`, `xEnable` -> `xOn`, `rSpeedX` -> `rSpeed`), `compile_project` | 0 errors |

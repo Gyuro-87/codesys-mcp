@@ -10,6 +10,8 @@ export interface RefactorResult {
   affected: string[];
   modified?: string[];
   taskCalls: string[];
+  /** Task calls the CODESYS refactoring had already updated itself. */
+  taskCallsByRefactoring?: string[];
   warning?: string | null;
 }
 
@@ -32,7 +34,8 @@ export function formatRefactorResult(r: RefactorResult): string {
   const mod = r.modified ?? [];
   lines.push(`Renamed ${r.rename} with the CODESYS refactoring: ${mod.length} object(s) changed. Project saved.`);
   for (const m of mod) lines.push(`- ${m}`);
-  if (r.taskCalls.length) lines.push(`Task calls updated: ${r.taskCalls.join(', ')}`);
+  if (r.taskCalls.length) lines.push(`Task calls updated by the tool: ${r.taskCalls.join(', ')}`);
+  if (r.taskCallsByRefactoring?.length) lines.push(`Task calls already updated by the refactoring: ${r.taskCallsByRefactoring.join(', ')}`);
   if (r.warning) lines.push(`Warning: ${r.warning}`);
   lines.push('Compile recommended (get_compile_messages or compile_project).');
   return lines.join('\n');

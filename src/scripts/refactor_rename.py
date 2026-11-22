@@ -61,13 +61,18 @@ try:
     done = rf_perform(op, handle)
     result[u'modified'] = done[u'modified']
     result[u'warning'] = done[u'warning']
-    updated = []
+    # The refactoring sometimes updates task calls itself (seen in one
+    # direction of the same rename, smoke run 2); only the rest is done here.
+    updated, by_refactoring = [], []
     for t in tasks_calling:
         names = tk_pou_names(t)
         if old_name in names and new_name not in names:
             tk_rename_call(t, old_name, new_name)
-        updated.append(_to_unicode(t.get_name()))
+            updated.append(_to_unicode(t.get_name()))
+        else:
+            by_refactoring.append(_to_unicode(t.get_name()))
     result[u'taskCalls'] = updated
+    result[u'taskCallsByRefactoring'] = by_refactoring
     primary_project.save()
     emit_result(result)
     print("SCRIPT_SUCCESS: %s" % label)
