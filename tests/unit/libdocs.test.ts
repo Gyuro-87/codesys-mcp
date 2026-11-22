@@ -66,6 +66,14 @@ describe('formatLibraryInfo', () => {
     expect(t).toContain('VAR_OUTPUT\n    Q : BOOL;\nEND_VAR');
     expect(t).not.toContain('VAR_IN_OUT');
   });
+  it('shows the return type of a function in the header', () => {
+    const t = formatLibraryInfo({ source: 'language model', library: 'standard, 3.5.18.0 (system)', element: {
+      name: 'LEN', kind: 'Function', summary: '', comment: '',
+      inputs: [{ name: 'STR', type: 'STRING(255)', comment: '', initial: null, hidden: false }],
+      outputs: [{ name: 'LEN', type: 'INT', comment: '', initial: null, hidden: false }], inouts: [], members: [] } });
+    expect(t.split('\n')[0]).toBe('FUNCTION LEN : INT    (standard, 3.5.18.0 (system))');
+    expect(t).not.toContain('VAR_OUTPUT');
+  });
   it('hides internal variables unless asked and notes browser-only results', () => {
     const withHidden: LibraryInfoResult = { ...ton, element: { ...ton.element!, inputs: [...ton.element!.inputs!, { name: 'M', type: 'BOOL', comment: '', initial: null, hidden: true }] } };
     expect(formatLibraryInfo(withHidden)).not.toContain('M : BOOL');

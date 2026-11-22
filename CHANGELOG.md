@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased (0.12.0, step 3 of `dev/SPEC_IDE_PARITY.md`, part 1: library documentation)
+## 0.12.0 — 2026-11-22
 
-Not live-verified yet: run the "IDE-parity step 3: library documentation" section of `dev/SMOKE_TEST.md` on SP20 P5.
+Step 3.2 of `dev/SPEC_IDE_PARITY.md`: library documentation, released on its own (3.1 IDE selection and 3.3 reference-updating rename follow). Live-verified on SP20 P5 against CODESYS Control Win V3 x64 3.5.20.50: every step of the "IDE-parity step 3: library documentation" section of `dev/SMOKE_TEST.md` passed (two smoke runs).
 
 ### Added
 
@@ -15,7 +15,7 @@ Not live-verified yet: run the "IDE-parity step 3: library documentation" sectio
 - **`includeHidden` did not show internal variables**: `M` / `STARTTIME` of TON are locals, not inputs or outputs; locals are now read and shown as a `VAR  (internal)` block with `includeHidden`. The element's attributes (`hide_all_locals`, `qualified_only`, ...) are listed.
 - **Comments**: rst line blocks (`| a`, `| b`) are joined with ` / ` without the bar, ``` ``x`` ``` becomes `` `x` ``.
 
-Smoke run 1: L2, L3, L6-L9 passed (TON declaration with documentation and commented variables; browser fallback for a non-referenced library and the full declaration after `add_library`); L1, L4, L5 failed on the hidden handling above. Known: the same library from two vendors (`3S` / `CODESYS`) appears twice in `scope="installed"`; some vendor comments contain markdown (`**Function**`).
+Smoke run 1: L2, L3, L6-L9 passed (TON declaration with documentation and commented variables; browser fallback for a non-referenced library and the full declaration after `add_library`); L1, L4, L5 failed on the hidden handling above. Smoke run 2: L1 (TON first without `includeHidden`), L3 (attributes, cleaned comments), L4 (`VAR  (internal)` with `M`, `StartTime`), L5 (all timers, counters, edge detectors) passed. `LEN_Internal` / `Memcopy_Internal` stay listed: they have no hiding attribute, and the CODESYS library browser lists them too (in its `Internal` folder); the expectation was changed. A function's return value is now shown in the header (`FUNCTION LEN_Internal : UINT`) instead of as an output. Known: the same library from two vendors (`3S` / `CODESYS`) appears twice in `scope="installed"`; some vendor comments contain markdown (`**Function**`).
 
 ### How it works (found by reflection, SP20 P5; probes 3-6)
 

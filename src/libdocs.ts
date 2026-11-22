@@ -147,13 +147,18 @@ export function formatLibraryInfo(r: LibraryInfoResult, showHidden = false): str
     const e = r.element;
     const lines: string[] = [];
     const kw = e.kind ? KEYWORD[e.kind] ?? e.kind : 'ELEMENT';
-    lines.push(`${kw} ${e.name}    (${r.library}${r.namespace ? `, namespace ${r.namespace}` : ''})`);
+    // A function's (or method's) return value is the output named like the element: show it in the header.
+    const ret = e.kind === 'Function' || e.kind === 'Method'
+      ? (e.outputs ?? []).find((v) => v.name.toUpperCase() === e.name.toUpperCase())
+      : undefined;
+    const outputs = ret ? (e.outputs ?? []).filter((v) => v !== ret) : e.outputs;
+    lines.push(`${kw} ${e.name}${ret ? ` : ${ret.type ?? '?'}` : ''}    (${r.library}${r.namespace ? `, namespace ${r.namespace}` : ''})`);
     if (e.attributes?.length) lines.push(`Attributes: ${e.attributes.join(', ')}`);
     const doc = cleanDoc(e.comment ?? '');
     if (doc) lines.push('', doc);
     const blocks = [
       ...varBlock('VAR_INPUT', e.inputs, showHidden),
-      ...varBlock('VAR_OUTPUT', e.outputs, showHidden),
+      ...varBlock('VAR_OUTPUT', outputs, showHidden),
       ...varBlock('VAR_IN_OUT', e.inouts, showHidden),
       ...(showHidden ? varBlock('VAR  (internal)', e.locals, true) : []),
     ];
