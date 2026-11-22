@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased (0.10.0, step 1 of `dev/SPEC_IDE_PARITY.md`)
+## 0.10.0 — 2026-11-22
 
-Not live-verified yet: run the "IDE-parity step 1" section of `dev/SMOKE_TEST.md` on SP20 P5 before the release.
+Step 1 of `dev/SPEC_IDE_PARITY.md` (tools adopted from a comparison with the official CODESYS Development System MCP Server). Live-verified on SP20 P5 against CODESYS Control Win V3 x64 3.5.20.50: every step of the "IDE-parity step 1" section of `dev/SMOKE_TEST.md` passed (five smoke runs; findings and fixes below).
 
 ### Added
 
@@ -23,7 +23,7 @@ Not live-verified yet: run the "IDE-parity step 1" section of `dev/SMOKE_TEST.md
 - **`configure_task` `removePous` did nothing and reported success** (smoke runs 2-4): the scripting list `task.pous` (`ScriptPouObjectList`: `add`, `insert`, `replace`, `remove(Int32 index)`, `remove(String pou_name)`; iterating yields the names) cannot remove on SP20 P5: `remove(pou_name)` returns without error and removes nothing, `remove(index)` raises "Cannot remove the specified item because it was not found in the specified Collection". Removal now goes through the CODESYS object manager (`GetObjectToModify` -> `TaskObject.POUs`, a `PouObjectList` with `RemoveAt(int)` -> `SetObject`, found by reflection; same entry point as `set_start_visualization`) and checks that exactly that call is gone.
 - **`configure_task` saved even when the task did not end up as planned.** Before saving, the program calls are now compared with the plan; on a difference nothing is saved and the error shows expected vs. actual.
 
-Smoke run 2: P8-P11, P13 and the rechecks of P1, P4 (`lines 7-8`), P14 (`remove_library("Util")`) passed; `task.pous.insert` and writing `priority` on a new task work. Smoke run 3: `priority` on an existing task and an Event task with `event` work; all four removal attempts failed, which led to the reflection probe above. Smoke run 4: `remove(index)` raised inside CODESYS; a reflection probe found the internal `TaskObject.POUs` list. Still open: P12 through the object manager.
+Smoke run 2: P8-P11, P13 and the rechecks of P1, P4 (`lines 7-8`), P14 (`remove_library("Util")`) passed; `task.pous.insert` and writing `priority` on a new task work. Smoke run 3: `priority` on an existing task and an Event task with `event` work; all four removal attempts failed, which led to the reflection probe above. Smoke run 4: `remove(index)` raised inside CODESYS; a reflection probe found the internal `TaskObject.POUs` list. Smoke run 5: removal through the object manager works (`PRG_B` removed from `MainTask`, kept in `FastTask`, compile 0 errors).
 
 Smoke run 1 (SP20 P5, Control Win V3 x64 3.5.20.50): P1-P7, P14 (with the full reference name) and P15 passed; P8-P13 failed on the `_to_unicode` bug above and must be rerun.
 
@@ -31,9 +31,9 @@ Smoke run 1 (SP20 P5, Control Win V3 x64 3.5.20.50): P1-P7, P14 (with the full r
 
 - The Library Manager resolution of `add_library` moved to the helper `_libman_utils.py` (`lm_resolve`), shared with `remove_library`. Behaviour unchanged.
 
-### Not verified against the SP20 P5 API yet
+### Verified API surface (SP20 P5)
 
-Verified in smoke run 2: enumerating `task.pous`, `task.pous.insert`, writing `task.priority` (as string) on a new task, `libman.remove_library(name)`. Verified in smoke run 3: writing `task.event`, `priority` on an existing task. Not yet verified: removal through the object manager.
+`task.pous` enumeration and `insert(index, pou_name, comment)`, writing `task.priority` (as string, new and existing tasks) and `task.event`, removal of program calls through the object manager, `libman.remove_library(name)`. Not checked: that a removed program call persists after closing and reopening the project (saved through the same `SetObject` + `save()` path as `set_start_visualization`, which was checked after a reopen).
 
 ## 0.9.0 — 2026-11-16
 
