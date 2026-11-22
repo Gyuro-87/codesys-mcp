@@ -86,8 +86,15 @@ def _lb_attrs(x):
         return []
 
 
+# Attributes that hide the element itself. Not 'hide_all_locals' (only the
+# locals of a POU; the Standard timers / counters carry it, smoke run 1).
 def lb_hidden(x):
-    return any([a.lower() == u'hide' or a.lower().startswith(u'hide') for a in _lb_attrs(x)])
+    return any([a.strip().lower() in (u'hide', u'conditionalshow') for a in _lb_attrs(x)])
+
+
+def lb_attributes(x):
+    """Attribute names without the internal comment markers (''NORMAL__COMMENT)."""
+    return [a for a in _lb_attrs(x) if a and not a.startswith(u"''")]
 
 
 def lb_signatures(cx):
@@ -131,6 +138,9 @@ def lb_sig_info(sig, full=False):
         info[u'inputs'] = _lb_vars(getattr(sig, 'Inputs', None))
         info[u'outputs'] = _lb_vars(getattr(sig, 'Outputs', None))
         info[u'inouts'] = _lb_vars(getattr(sig, 'InOuts', None))
+        # Locals (VAR): internal state such as TON.M / STARTTIME; shown only with includeHidden.
+        info[u'locals'] = _lb_vars(getattr(sig, 'Locals', None))
+        info[u'attributes'] = lb_attributes(sig)
         members = []
         try:
             for s in list(sig.SubSignatures or []):

@@ -30,6 +30,8 @@ export interface LibElement {
   inputs?: LibVar[];
   outputs?: LibVar[];
   inouts?: LibVar[];
+  locals?: LibVar[];
+  attributes?: string[];
   members?: Array<{ name: string; kind: string; summary: string; hidden: boolean }>;
 }
 
@@ -80,11 +82,19 @@ export function cleanDoc(comment: string): string {
     if (/^\.\.\s+cds:ranges::/.test(t)) { out.push('Value ranges:'); continue; }
     out.push(line.startsWith(' ') ? line.slice(1) : line);
   }
-  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return literals(out.join('\n').replace(/\n{3,}/g, '\n\n').trim());
 }
 
-function oneLine(s: string): string {
-  return s.replace(/\s*\r?\n\s*/g, ' / ').replace(/\s+/g, ' ').trim();
+/** rst inline literal ``x`` -> `x`. */
+function literals(s: string): string {
+  return s.replace(/``([^`]+)``/g, '`$1`');
+}
+
+/** Variable comment on one line: rst line blocks ("| a", "| b") joined with " / ". */
+export function oneLine(s: string): string {
+  return literals(
+    s.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim().replace(/^\|\s?/, '')).filter(Boolean).join(' / ')
+  ).replace(/\s+/g, ' ').trim();
 }
 
 export function formatSearch(r: SearchResult, maxResults: number): string {
@@ -138,12 +148,14 @@ export function formatLibraryInfo(r: LibraryInfoResult, showHidden = false): str
     const lines: string[] = [];
     const kw = e.kind ? KEYWORD[e.kind] ?? e.kind : 'ELEMENT';
     lines.push(`${kw} ${e.name}    (${r.library}${r.namespace ? `, namespace ${r.namespace}` : ''})`);
+    if (e.attributes?.length) lines.push(`Attributes: ${e.attributes.join(', ')}`);
     const doc = cleanDoc(e.comment ?? '');
     if (doc) lines.push('', doc);
     const blocks = [
       ...varBlock('VAR_INPUT', e.inputs, showHidden),
       ...varBlock('VAR_OUTPUT', e.outputs, showHidden),
       ...varBlock('VAR_IN_OUT', e.inouts, showHidden),
+      ...(showHidden ? varBlock('VAR  (internal)', e.locals, true) : []),
     ];
     if (blocks.length) lines.push('', ...blocks);
     const members = (e.members ?? []).filter((m) => showHidden || !m.hidden);

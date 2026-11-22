@@ -129,8 +129,8 @@ Test project only (`Smoke.project`; its Library Manager references `Standard`).
 | L1 | `search_libraries(query="TON")` | `FUNCTION_BLOCK TON (standard, 3.5.18.0 (system)) [STANDARD.TON] - Implements a timer with a turn-on delay` first; other hits (`LTON`, ...) after it |
 | L2 | `search_libraries(query="standard", kind="library")` | `standard, ...` marked `referenced`; other matches (if any) marked `dependency` |
 | L3 | `get_library_info(libraryName="Standard", element="TON")` | Declaration-like output: documentation with `Example:` / `Value ranges:`, `VAR_INPUT IN : BOOL; PT : TIME;`, `VAR_OUTPUT Q : BOOL; ET : TIME;` with comments; no `M` / `STARTTIME` |
-| L4 | Same with `includeHidden=true` | `M` and `STARTTIME` appear |
-| L5 | `get_library_info(libraryName="Standard")` | Elements grouped by kind (`FUNCTION_BLOCK`, `FUNCTION`, ...) with first documentation lines; no internal elements |
+| L4 | Same with `includeHidden=true` | Additional block `VAR  (internal)` with `M` and `STARTTIME`; `Attributes: hide_all_locals` (shown in L3 too) |
+| L5 | `get_library_info(libraryName="Standard")` | Elements grouped by kind with first documentation lines, incl. TON, TOF, TP, R_TRIG, F_TRIG, CTU, CTD, CTUD, RTC, SR, RS; `LEN_Internal` / `Memcopy_Internal` hidden (if they still show, run `get_library_info("Standard", element="LEN_Internal")` and record its `Attributes:` line) |
 | L6 | `get_library_info(libraryName="Standard", element="Nope")` | Clear error naming the library |
 | L7 | `search_libraries(query="BLINK", scope="installed")` | Takes a few seconds; `BLINK` in `Util, ...` with its comment line (names only) |
 | L8 | `get_library_info(libraryName="Util", element="BLINK")` (Util not referenced) | Comment of BLINK and the note "Not loaded for this project: names and comments only" |

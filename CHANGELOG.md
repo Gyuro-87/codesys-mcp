@@ -9,6 +9,14 @@ Not live-verified yet: run the "IDE-parity step 3: library documentation" sectio
 - **`search_libraries`**: finds libraries and elements by name. Default scope `referenced`: the libraries loaded for the open project (direct references and their dependencies), read from the compiler's language model, so compiled libraries (98% of the installed ones) are covered; hits show kind, library, namespace and the first documentation line, referenced libraries are told apart from dependencies. Scope `installed`: the newest version of every installed library through the CODESYS library browser (names and comments, ~6 s for ~1000 libraries).
 - **`get_library_info`**: the elements of one library grouped by kind, or one element rendered like a declaration: documentation comment (reStructuredText directives turned into plain headings), inputs / outputs / in-outs with types, initial values and comments, members. Internal elements and variables (`{attribute 'hide'}`) only with `includeHidden`. A library that is installed but not referenced falls back to the library browser (names and comments only) and says so.
 
+### Fixed (smoke run 1)
+
+- **Public elements were treated as hidden** (TON, TOF, TP, CTU, CTD, CTUD, R_TRIG, F_TRIG, RTC missing from `search_libraries` and the library overview): every attribute starting with `hide` counted, including `hide_all_locals`, which only hides the locals of a POU. Now an element is hidden only with `{attribute 'hide'}` or `{attribute 'conditionalshow'}` (the latter assumed for library internals such as `LEN_Internal`; to be confirmed in smoke run 2).
+- **`includeHidden` did not show internal variables**: `M` / `STARTTIME` of TON are locals, not inputs or outputs; locals are now read and shown as a `VAR  (internal)` block with `includeHidden`. The element's attributes (`hide_all_locals`, `qualified_only`, ...) are listed.
+- **Comments**: rst line blocks (`| a`, `| b`) are joined with ` / ` without the bar, ``` ``x`` ``` becomes `` `x` ``.
+
+Smoke run 1: L2, L3, L6-L9 passed (TON declaration with documentation and commented variables; browser fallback for a non-referenced library and the full declaration after `add_library`); L1, L4, L5 failed on the hidden handling above. Known: the same library from two vendors (`3S` / `CODESYS`) appears twice in `scope="installed"`; some vendor comments contain markdown (`**Function**`).
+
 ### How it works (found by reflection, SP20 P5; probes 3-6)
 
 The scripting API exposes the library list (`scriptengine.librarymanager`: `get_all_libraries`, `find_library(display_name)`, `get_file_path`; `ManagedLib.title / displayname / version / company / default_namespace / dependencies`) but no library contents. The contents come from two internal services reached through `LibManObject.plugin` `APEnvironment` (the same kind of entry point as the object manager used by `configure_task` and `set_start_visualization`):

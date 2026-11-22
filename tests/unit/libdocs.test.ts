@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as path from 'path';
-import { cleanDoc, rankByName, formatSearch, formatLibraryInfo, LibraryInfoResult } from '../../src/libdocs';
+import { cleanDoc, oneLine, rankByName, formatSearch, formatLibraryInfo, LibraryInfoResult } from '../../src/libdocs';
 import { encodePayload } from '../../src/pou-edit';
 import { ScriptManager } from '../../src/script-manager';
 
@@ -14,6 +14,12 @@ describe('cleanDoc', () => {
     expect(d).toContain('   TONInst : TON ;');
     expect(d).toContain('Value ranges:');
     expect(d).not.toContain('image');
+  });
+});
+
+describe('oneLine', () => {
+  it('joins rst line blocks and converts inline literals', () => {
+    expect(oneLine(' | ``FALSE`` if ``IN`` is ``FALSE``\r\n | ``TRUE`` if ``IN`` is ``TRUE``')).toBe('`FALSE` if `IN` is `FALSE` / `TRUE` if `IN` is `TRUE`');
   });
 });
 
@@ -56,6 +62,7 @@ describe('formatLibraryInfo', () => {
     const t = formatLibraryInfo(ton);
     expect(t.split('\n')[0]).toBe('FUNCTION_BLOCK TON    (standard, 3.5.18.0 (system), namespace STANDARD)');
     expect(t).toContain('VAR_INPUT\n    IN : BOOL;  // Rising edge: starts delay counter / Falling edge: resets delay counter');
+    expect(t).not.toContain('VAR  (internal)');
     expect(t).toContain('VAR_OUTPUT\n    Q : BOOL;\nEND_VAR');
     expect(t).not.toContain('VAR_IN_OUT');
   });
@@ -63,6 +70,10 @@ describe('formatLibraryInfo', () => {
     const withHidden: LibraryInfoResult = { ...ton, element: { ...ton.element!, inputs: [...ton.element!.inputs!, { name: 'M', type: 'BOOL', comment: '', initial: null, hidden: true }] } };
     expect(formatLibraryInfo(withHidden)).not.toContain('M : BOOL');
     expect(formatLibraryInfo(withHidden, true)).toContain('M : BOOL');
+    const withLocals: LibraryInfoResult = { ...ton, element: { ...ton.element!, attributes: ['hide_all_locals'], locals: [{ name: 'STARTTIME', type: 'TIME', comment: ' internal variable ', initial: null, hidden: true }] } };
+    expect(formatLibraryInfo(withLocals)).toContain('Attributes: hide_all_locals');
+    expect(formatLibraryInfo(withLocals)).not.toContain('STARTTIME');
+    expect(formatLibraryInfo(withLocals, true)).toContain('VAR  (internal)\n    STARTTIME : TIME;  // internal variable');
     const b = formatLibraryInfo({ source: 'library browser', library: 'Util, 3.5.17.0 (System)', elements: [{ name: 'BLINK', folder: 'Signals', summary: 'blinks' }] });
     expect(b).toContain('Signals:');
     expect(b).toContain('names and comments only');
