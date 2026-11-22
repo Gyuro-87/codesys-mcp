@@ -1,6 +1,6 @@
 # Spec: IDE-parity tools (0.10.0 - 0.12.0)
 
-Status: **reviewed 2026-11-18** (decisions in the last section). Step 1 released in 0.10.0 (live-verified on SP20 P5). Step 2 released in 0.11.0 (live-verified on SP20 P5). Step 3.2 (library documentation) released in 0.12.0 (live-verified on SP20 P5). 3.1 and 3.3 not started.
+Status: **reviewed 2026-11-18** (decisions in the last section). Step 1 released in 0.10.0 (live-verified on SP20 P5). Step 2 released in 0.11.0 (live-verified on SP20 P5). Step 3.2 (library documentation) released in 0.12.0 (live-verified on SP20 P5). 3.1 (IDE context): NO-GO after probes 7-10. 3.3 (reference-updating rename): probing.
 Source: comparison with the official CODESYS Development System MCP Server
 (1.0.0.0, PDE add-on), tool list at
 `content.helpme-codesys.com/en/CODESYS Development System MCP Server/_idemcp_mcp_tools_and_ressources.html`.
@@ -289,6 +289,8 @@ editor control (selection, caret), mapping the view back to the object GUID -> p
 that reading it from the watcher thread does not deadlock (runs inside `execute_on_primary_thread`).
 Go: object path + selection readable. Partial go: project + active application only (still useful,
 equals `get_active_app_as_path`). Headless: tool returns an error.
+
+**Probe result (2026-11-22, SP20 P5): NO-GO.** Engine and frame are reachable (`LibManObject.plugin` `APEnvironment.Engine.Frame`), but while a script runs CODESYS is in a lengthy operation (`LengthyOperationIsActive = True`) and reports no editor views: `Frame.ActiveView` is the Messages view, `EditorViewInFront` is null, `GetEditorViews()` is empty, and `GetEditorViews(projectHandle, objectGuid)` returned nothing for any of the 23 objects of the test project while PLC_PRG was open with a selection. The editor tabs are not in the WinForms control tree either. MCP scripts run the same way (inside a script execution), so they would see the same. The partial variant (open project + active application) adds nothing to `get_codesys_status` and is not built.
 
 ### 3.2 `search_libraries`, `get_library_info`
 

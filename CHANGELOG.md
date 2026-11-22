@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Not built: `get_ide_context` (spec 3.1, NO-GO)
+
+Probes 7-10 on SP20 P5: the frame is reachable, but during a script execution CODESYS is in a lengthy operation and reports no editor views (`ActiveView` = Messages view, `EditorViewInFront` null, `GetEditorViews()` empty, `GetEditorViews(handle, guid)` empty for every object while an editor with a selection was open; editor tabs are not in the WinForms control tree). MCP scripts run inside a script execution as well, so the open editor, caret and selection cannot be read. Recorded in `dev/SPEC_IDE_PARITY.md` and CLAUDE.md pitfall 23.
+
 ## 0.12.0 — 2026-11-22
 
 Step 3.2 of `dev/SPEC_IDE_PARITY.md`: library documentation, released on its own (3.1 IDE selection and 3.3 reference-updating rename follow). Live-verified on SP20 P5 against CODESYS Control Win V3 x64 3.5.20.50: every step of the "IDE-parity step 3: library documentation" section of `dev/SMOKE_TEST.md` passed (two smoke runs).
