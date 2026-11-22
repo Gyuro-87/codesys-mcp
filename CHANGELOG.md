@@ -19,6 +19,11 @@ Not live-verified yet: run the "IDE-parity step 1" section of `dev/SMOKE_TEST.md
 - **`replace_in_pou` reported one line too many** when `newText` ended with a newline (`lines 6-9` instead of `6-8`).
 - **`get_pou_code` showed `ExtendedObject[IScriptObject]` as the object type**: the kind now comes from the first declaration keyword (`FUNCTION_BLOCK`, `METHOD`, `PROGRAM`, ...); objects without one (property accessors, actions) keep the proxy type name.
 
+- **`configure_task` `removePous` did nothing and reported success** (smoke run 2): `task.pous.remove(item)` returns without error and removes nothing on SP20 P5 (the list hands out new proxy objects, so the item never compares equal). Removal now tries `del pous[i]`, `pous.remove(name)`, `pous.RemoveAt(i)`, `pous.remove(item)` in turn, re-reads the call list after each and keeps the first that verifiably removed exactly that call; the reply says which (`Removed via: ...`), so the list can be cut to that one. If none works, the error lists what was tried and the members of the list and item.
+- **`configure_task` saved even when the task did not end up as planned.** Before saving, the program calls are now compared with the plan; on a difference nothing is saved and the error shows expected vs. actual.
+
+Smoke run 2: P8-P11, P13 and the rechecks of P1, P4 (`lines 7-8`), P14 (`remove_library("Util")`) passed; `task.pous.insert` and writing `priority` on a new task work. Still open: P12, `event`, `priority` on an existing task.
+
 Smoke run 1 (SP20 P5, Control Win V3 x64 3.5.20.50): P1-P7, P14 (with the full reference name) and P15 passed; P8-P13 failed on the `_to_unicode` bug above and must be rerun.
 
 ### Changed
@@ -27,7 +32,7 @@ Smoke run 1 (SP20 P5, Control Win V3 x64 3.5.20.50): P1-P7, P14 (with the full r
 
 ### Not verified against the SP20 P5 API yet
 
-Written from the known scripting surface, failing with the object's public members if the call differs: enumerating `task.pous` and `task.pous.remove` / `insert`, writing `task.priority` (as string) and `task.event`, `libman.remove_library(name)`.
+Verified in smoke run 2: enumerating `task.pous`, `task.pous.insert`, writing `task.priority` (as string) on a new task, `libman.remove_library(name)`. Not yet verified: the working removal call (see Fixed), writing `task.event`, `priority` on an existing task.
 
 ## 0.9.0 — 2026-11-16
 

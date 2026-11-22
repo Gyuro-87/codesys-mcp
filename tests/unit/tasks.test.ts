@@ -39,6 +39,11 @@ describe('task formatting', () => {
     expect(t).toContain("Warning: 'X' is not called");
     expect(t).not.toContain('Compile recommended');
   });
+  it('reports the removal call that worked', () => {
+    const t = formatConfigureTaskResult({ dryRun: false, created: false, before: task, after: { ...task, pous: ['PLC_PRG'] }, warnings: [], removedWith: ['del pous[i]'] });
+    expect(t).toContain('Removed via: del pous[i]');
+    expect(t).toContain('Compile recommended');
+  });
 });
 
 describe('task and library scripts', () => {

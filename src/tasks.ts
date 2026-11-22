@@ -38,6 +38,8 @@ export interface ConfigureTaskResult {
   before: TaskInfo | null;
   after: TaskInfo;
   warnings: string[];
+  /** The task.pous call that removed each program call (diagnostic, see _task_utils.tk_remove_call). */
+  removedWith?: string[];
 }
 
 const IEC_TIME = /^(t|time|lt|ltime)#[0-9a-z_.]+$/i;
@@ -85,6 +87,7 @@ export function formatConfigureTaskResult(r: ConfigureTaskResult): string {
   if (r.before) lines.push(`Before:\n${formatTask(r.before)}`);
   lines.push(`${r.dryRun ? 'Planned' : 'After'}:\n${formatTask(r.after)}`);
   for (const w of r.warnings) lines.push(`Warning: ${w}`);
+  if (r.removedWith?.length) lines.push(`Removed via: ${[...new Set(r.removedWith)].join(', ')}`);
   if (!r.dryRun) lines.push('Compile recommended.');
   return lines.join('\n');
 }

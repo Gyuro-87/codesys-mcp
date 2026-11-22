@@ -100,15 +100,9 @@ try:
             raise RuntimeError("Setting event failed: %s. Task members: %s" % (e, tk_api(task)))
 
     pous = task.pous
+    removed_with = []
     for name in to_remove:
-        item = None
-        for it in pous:
-            if _to_unicode(getattr(it, 'name', it)) == name:
-                item = it
-        try:
-            pous.remove(item)
-        except Exception as e:
-            raise RuntimeError("Removing '%s' from the task failed: %s. task.pous members: %s" % (name, e, tk_api(pous)))
+        removed_with.append(tk_remove_call(task, name))
     for k, name in enumerate(to_add):
         if position is None:
             pous.add(name)
@@ -117,8 +111,18 @@ try:
                 raise RuntimeError("position is not supported here (task.pous has no insert; members: %s). Omit position." % tk_api(pous))
             pous.insert(position + k, name)
 
+    # The task.pous calls can fail silently (remove(item) was a no-op on SP20 P5):
+    # compare with the plan before saving.
+    actual = tk_pou_names(task)
+    if actual != after_pous:
+        raise RuntimeError(
+            "Program calls of '%s' differ from the plan: expected [%s], got [%s]. Project NOT saved; "
+            "check the task in the IDE (or close the project without saving)." % (
+                task_name, u", ".join(after_pous), u", ".join(actual)))
+
     primary_project.save()
-    emit_result({u'dryRun': False, u'created': create, u'before': before, u'after': tk_describe(task), u'warnings': warnings})
+    emit_result({u'dryRun': False, u'created': create, u'before': before, u'after': tk_describe(task),
+                 u'warnings': warnings, u'removedWith': removed_with})
     print("SCRIPT_SUCCESS: Task '%s' configured." % task_name)
     sys.exit(0)
 except Exception as e:
