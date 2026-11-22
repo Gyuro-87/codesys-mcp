@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased (0.11.0, step 2 of `dev/SPEC_IDE_PARITY.md`)
+
+Not live-verified yet: run the "IDE-parity step 2" section of `dev/SMOKE_TEST.md` on SP20 P5 before the release.
+
+### Added
+
+- **`create_or_replace_pou`**: an ST Program / FunctionBlock / Function with its methods, properties and actions in one call (until now `create_pou` + one `create_method` / `create_property` + `set_pou_code` per object). The declaration headers are authoritative: the return type of functions and methods and the type of properties come from them, and the header must match `type` and the names (checked on the TS side, `src/pou-compose.ts`, before CODESYS is called). Property accessors: texts for `get` / `set`, `false` removes one (read-only property). `mode` create / replace / upsert; children not listed are kept unless `removeMissingChildren`; an omitted implementation keeps the existing one. An existing POU is exported recursively to `<project>.pou-backup/` first; if any write step fails, the backup is imported back (or a half-created POU removed) and nothing is saved. A **type change** (decided in review: allowed with warnings) deletes and re-creates the POU, carries over the unlisted children the new type can hold (a FUNCTION holds none) and warns about task calls of a former PROGRAM. `dryRun` shows the plan and the warnings. After a write the reply contains the precompile messages of the POU (no build).
+- **`browse_project`**: the project tree as a tool (until now only the resource), with readable kinds from the declaration keyword (`FUNCTION_BLOCK`, `VAR_GLOBAL`, ...) or the object type (`Folder`, `Task`, `Library Manager`, ...), `rootPath`, `maxDepth`, `includeMembers`, and `glob` (`*` within a level, `**` any depth, case-insensitive).
+- **Guide resources** `codesys://guide/st-dialect` (CODESYS ST specifics and frequent compiler errors, written for this server) and `codesys://guide/workflow` (which tool for which change); the server `instructions` point to them, because many clients do not list resources on their own.
+- **`get_codesys_status` shows the server version** (`Server: codesys-mcp-hc x.y.z`), so a test session can tell which build runs.
+
+### Changed
+
+- **`get_compile_messages`** reads the current messages without a build: background-precompile syntax errors plus the last build's messages. New `objectPath` (messages of one object and its children; a shortened path matches by path segments) and `waitForPrecompile` (default true: re-read until two reads agree, the settle loop of `compile_project`, now shared as `readMessagesSettled`). The old description claimed the result was only the cached last build.
+
+### Not done from the spec
+
+- The type-change warning does not count `find_references` hits (a full-project search per call); it names the task calls and recommends `compile_project`.
+- `_backup_utils.py` duplicates the small backup / restore part of `_visu_utils.py` instead of replacing it, so the live-verified visualization code stays untouched.
+
+### Not verified against the SP20 P5 API yet
+
+`pou.create_action(name)`, removing a property accessor (`Get` / `Set` child `.remove()`), `export_native` / `import_native` on a POU (used by the visualization tools on visualizations), the readable kinds of `browse_project` (`is_device`, `is_application` may not exist; then those objects show `Object`).
+
 ## 0.10.0 — 2026-11-22
 
 Step 1 of `dev/SPEC_IDE_PARITY.md` (tools adopted from a comparison with the official CODESYS Development System MCP Server). Live-verified on SP20 P5 against CODESYS Control Win V3 x64 3.5.20.50: every step of the "IDE-parity step 1" section of `dev/SMOKE_TEST.md` passed (five smoke runs; findings and fixes below).

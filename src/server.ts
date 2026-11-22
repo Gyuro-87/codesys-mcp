@@ -20,7 +20,9 @@ import {
 import {
   ConfigureTaskPayload, ConfigureTaskResult, TaskListResult, validateConfigureTask, formatTaskList, formatConfigureTaskResult,
 } from './tasks';
-import { parseCompileOutput, formatCompileSummary } from './compile-messages';
+import { parseCompileOutput, formatCompileSummary, filterByObject, formatObjectCheck, CompileSummary } from './compile-messages';
+import { ComposePayload, ComposeResult, validateCompose, formatComposeResult } from './pou-compose';
+import { BrowseNode, formatBrowse } from './browse';
 import { serverLog, setLogLevel } from './logger';
 import { credentialHint, deviceCredentialStatus } from './device-credentials';
 import { formatLibraryList, LibraryReference } from './libraries';
@@ -193,6 +195,10 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         resources: { listChanged: true },
         tools: { listChanged: true },
       },
+      instructions:
+        'CODESYS V3.5 IDE tools. Before writing ST, read the resource codesys://guide/st-dialect (CODESYS specifics, ' +
+        'frequent compiler errors); codesys://guide/workflow lists which tool fits which change. Edit with ' +
+        'replace_in_pou / create_or_replace_pou, check with get_compile_messages(objectPath), build with compile_project.',
     }
   );
 
@@ -301,6 +307,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         lastError: null,
       };
       const text = [
+        `Server: codesys-mcp-hc ${SERVER_VERSION}`,
         `State: ${status.state}`,
         `Mode: ${executionMode}`,
         executor.isLazyPending() ? 'Lazy launch: armed (CODESYS starts on the first tool call that needs it)' : null,
@@ -680,6 +687,98 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   );
 
   s.tool(
+    'create_or_replace_pou',
+    'Create or replace an ST POU with its methods, properties and actions in one call. Children not listed are kept unless removeMissingChildren.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      parentPath: z.string().min(1).describe("Application or folder that holds the POU, e.g. 'Application' or 'Application/Pumps'."),
+      name: z.string().min(1).describe("POU name; must match the declaration header."),
+      type: z.enum(['Program', 'FunctionBlock', 'Function']).describe("POU type; the declaration must start with PROGRAM / FUNCTION_BLOCK / FUNCTION. A different type than the existing POU re-creates it (with warnings)."),
+      declaration: z.string().min(1).describe("Full declaration incl. header (e.g. 'FUNCTION_BLOCK FB_X EXTENDS FB_Base', 'FUNCTION F : INT') and VAR blocks."),
+      implementation: z.string().optional().describe("ST body. Omitted = keep the existing body (empty on create); '' clears it."),
+      children: z.array(z.object({
+        kind: z.enum(['Method', 'Property', 'Action']),
+        name: z.string().min(1),
+        declaration: z.string().optional().describe("Method: 'METHOD M : BOOL' + VAR blocks. Property: 'PROPERTY P : INT' (type taken from here). Not for actions."),
+        implementation: z.string().optional().describe("Method / action body. Omitted = keep existing."),
+        get: z.union([z.object({ declaration: z.string().optional(), implementation: z.string().optional() }), z.literal(false)]).optional()
+          .describe("Property getter texts; false removes the getter; omitted keeps it / CODESYS default."),
+        set: z.union([z.object({ declaration: z.string().optional(), implementation: z.string().optional() }), z.literal(false)]).optional()
+          .describe("Property setter texts; false removes the setter (read-only property)."),
+      })).max(100).optional().describe("Methods, properties and actions to create or overwrite."),
+      mode: z.enum(['create', 'replace', 'upsert']).optional().describe("create: fail if it exists; replace: fail if missing; upsert (default): either."),
+      removeMissingChildren: z.boolean().optional().describe("Delete existing methods/properties/actions not listed in children (default false)."),
+      dryRun: z.boolean().optional().describe("Show the plan and warnings without changing anything (default false)."),
+    },
+    async (args: {
+      projectFilePath: string; parentPath: string; name: string; type: 'Program' | 'FunctionBlock' | 'Function';
+      declaration: string; implementation?: string; children?: ComposePayload['children'];
+      mode?: 'create' | 'replace' | 'upsert'; removeMissingChildren?: boolean; dryRun?: boolean;
+    }) => {
+      const payload: ComposePayload = {
+        parentPath: sanitizePouPath(args.parentPath),
+        name: args.name.trim(),
+        type: args.type,
+        declaration: args.declaration,
+        implementation: args.implementation,
+        children: (args.children ?? []).map((c) => ({ ...c, name: c.name.trim() })),
+        mode: args.mode ?? 'upsert',
+        removeMissingChildren: args.removeMissingChildren ?? false,
+        dryRun: args.dryRun ?? false,
+      };
+      const invalid = validateCompose(payload);
+      if (invalid) return { content: [{ type: 'text' as const, text: `Error: ${invalid} Nothing changed.` }], isError: true };
+      const escaped = resolvePath(args.projectFilePath, workspaceDir);
+      const script = scriptManager.prepareScriptWithHelpers(
+        'compose_pou',
+        { PROJECT_FILE_PATH: escaped, PAYLOAD_B64: encodePayload(payload) },
+        ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_pou_text_utils', '_task_utils', '_backup_utils']
+      );
+      const result = await executor.executeScript(script);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      const parsed = parseResultJson<ComposeResult>(result.output);
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      let text = formatComposeResult(parsed.data);
+      if (!parsed.data.dryRun) {
+        const summary = await readMessagesSettled(escaped);
+        text += `\n\n${formatObjectCheck(filterByObject(summary, parsed.data.pouPath), parsed.data.pouPath)}`;
+      }
+      return { content: [{ type: 'text' as const, text }], isError: false };
+    }
+  );
+
+  s.tool(
+    'browse_project',
+    'Show the project tree or a subtree, optionally with methods/properties/actions, or find objects by glob pattern (e.g. **/FB_*).',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
+      rootPath: z.string().optional().describe("Subtree to show, e.g. 'Device/Plc Logic/Application'. Default: project root."),
+      maxDepth: z.number().int().min(1).max(30).optional().describe("Levels below rootPath (default 10)."),
+      includeMembers: z.boolean().optional().describe("Also list methods, properties (with Get/Set) and actions of POUs (default false)."),
+      glob: z.string().optional().describe("Only paths (relative to rootPath) matching this: '*' within a level, '**' any depth, case-insensitive. E.g. '**/FB_*', '**/GVL*'."),
+      maxResults: z.number().int().min(1).max(5000).optional().describe("Lines to return (default 500)."),
+    },
+    async (args: { projectFilePath: string; rootPath?: string; maxDepth?: number; includeMembers?: boolean; glob?: string; maxResults?: number }) => {
+      const script = scriptManager.prepareScriptWithHelpers(
+        'browse_project',
+        {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          ROOT_PATH: args.rootPath ? sanitizePouPath(args.rootPath) : '',
+          MAX_DEPTH: String(args.maxDepth ?? 10),
+          INCLUDE_MEMBERS: args.includeMembers ? '1' : '0',
+        },
+        ['_text_utils', 'require_project_open', 'find_object_by_path', '_pou_text_utils']
+      );
+      const result = await executor.executeScript(script);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      const parsed = parseResultJson<{ root: string; nodes: BrowseNode[] }>(result.output);
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      const text = formatBrowse(parsed.data.root, parsed.data.nodes, { glob: args.glob, maxResults: args.maxResults ?? 500 });
+      return { content: [{ type: 'text' as const, text }], isError: false };
+    }
+  );
+
+  s.tool(
     'create_property',
     'Creates a new Property within a specific Function Block POU.',
     {
@@ -739,6 +838,44 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     }
   );
 
+  /**
+   * Re-read the message store in separate IPC calls until two consecutive
+   * reads agree (the background precompiler posts only while the IDE is
+   * idle). Only re-reads are compared with each other, so at least two idle
+   * gaps always pass. Used by compile_project, get_compile_messages and the
+   * check after create_or_replace_pou.
+   */
+  async function readMessagesSettled(escapedProjectPath: string, initial?: CompileSummary): Promise<CompileSummary> {
+    const readScript = scriptManager.prepareScriptWithHelpers(
+      'get_compile_messages', { PROJECT_FILE_PATH: escapedProjectPath }, ['_text_utils', 'ensure_project_open', '_message_store']
+    );
+    const signature = (x: CompileSummary) => `${x.errors.length}/${x.warnings.length}/${x.messages.length}`;
+    let summary: CompileSummary = initial ?? { parsed: false, reliable: false, messages: [], errors: [], warnings: [] };
+    let prevSig: string | null = null;
+    let settled = false;
+    let waitedMs = 0;
+    for (let i = 0; i < COMPILE_SETTLE_MAX_READS; i++) {
+      await new Promise((r) => setTimeout(r, COMPILE_SETTLE_INTERVAL_MS));
+      waitedMs += COMPILE_SETTLE_INTERVAL_MS;
+      const reread = await executor.executeScript(readScript);
+      if (!(reread.success && reread.output.includes('SCRIPT_SUCCESS'))) break;
+      const next = parseCompileOutput(reread.output);
+      if (!next.parsed) break;
+      summary = next;
+      const sig = signature(next);
+      if (sig === prevSig) {
+        settled = true;
+        break;
+      }
+      prevSig = sig;
+    }
+    if (summary.meta) {
+      summary.meta.settled = settled;
+      summary.meta.settle_ms = waitedMs;
+    }
+    return summary;
+  }
+
   s.tool(
     'compile_project',
     'Compiles (Builds) the primary application within a CODESYS project. Returns structured compiler messages (errors, warnings) when available.',
@@ -762,38 +899,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
       // Syntax errors are posted by the background precompiler (Precompile
       // category) only while the IDE is idle, i.e. after the compile script
-      // has returned. Re-read the message store in separate IPC calls until
-      // two consecutive reads agree.
-      const readScript = scriptManager.prepareScriptWithHelpers(
-        'get_compile_messages', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open', '_message_store']
-      );
-      const signature = (s: ReturnType<typeof parseCompileOutput>) =>
-        `${s.errors.length}/${s.warnings.length}/${s.messages.length}`;
-      // Only re-reads are compared with each other (never with the compile
-      // output itself), so at least two idle gaps always pass.
-      let summary = parseCompileOutput(result.output);
-      let prevSig: string | null = null;
-      let settled = false;
-      let waitedMs = 0;
-      for (let i = 0; i < COMPILE_SETTLE_MAX_READS; i++) {
-        await new Promise((r) => setTimeout(r, COMPILE_SETTLE_INTERVAL_MS));
-        waitedMs += COMPILE_SETTLE_INTERVAL_MS;
-        const reread = await executor.executeScript(readScript);
-        if (!(reread.success && reread.output.includes('SCRIPT_SUCCESS'))) break;
-        const next = parseCompileOutput(reread.output);
-        if (!next.parsed) break;
-        summary = next;
-        const sig = signature(next);
-        if (sig === prevSig) {
-          settled = true;
-          break;
-        }
-        prevSig = sig;
-      }
-      if (summary.meta) {
-        summary.meta.settled = settled;
-        summary.meta.settle_ms = waitedMs;
-      }
+      // has returned: re-read until two consecutive reads agree.
+      const summary = await readMessagesSettled(escaped, parseCompileOutput(result.output));
 
       const { text, isError } = formatCompileSummary(
         summary,
@@ -805,26 +912,27 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'get_compile_messages',
-    "Retrieves the last compiler messages (errors, warnings) without triggering a new build. Note: returns the cached results from the last compile_project run; if you've edited code since, run compile_project to refresh.",
+    "Read current compiler messages without a build: background-precompile syntax errors plus the last build's messages, optionally for one object.",
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      objectPath: z.string().optional().describe("Only messages of this object and its children, e.g. 'Application/FB_Pump' (path may be shortened)."),
+      waitForPrecompile: z.boolean().optional().describe("Re-read until the background precompiler has settled (default true, takes 2-8 s). false = one immediate read."),
     },
-    async (args: { projectFilePath: string }) => {
+    async (args: { projectFilePath: string; objectPath?: string; waitForPrecompile?: boolean }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
+      // One immediate read first: it surfaces script errors (project not open, ...).
       const script = scriptManager.prepareScriptWithHelpers(
         'get_compile_messages', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open', '_message_store']
       );
       const result = await executor.executeScript(script);
-
-      const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) {
-        return formatToolResponse(result, '');
-      }
-
-      const { text, isError } = formatCompileSummary(
-        parseCompileOutput(result.output),
-        `Messages from the last build of ${args.projectFilePath}:`
-      );
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      let summary = parseCompileOutput(result.output);
+      if (args.waitForPrecompile !== false && summary.parsed) summary = await readMessagesSettled(escaped, summary);
+      const scoped = args.objectPath ? filterByObject(summary, sanitizePouPath(args.objectPath)) : summary;
+      const header = args.objectPath
+        ? `Messages for ${args.objectPath} (precompile + last build):`
+        : `Messages of ${args.projectFilePath} (precompile + last build):`;
+      const { text, isError } = formatCompileSummary(scoped, header);
       return { content: [{ type: 'text' as const, text }], isError };
     }
   );
@@ -2366,6 +2474,18 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   );
 
   // ─── Resources ───────────────────────────────────────────────────────
+
+  // Static guides written for this server (src/resources, copied to dist/resources).
+  for (const [id, file, title] of [
+    ['guide-st-dialect', 'st-dialect.md', 'CODESYS ST dialect and frequent compiler errors'],
+    ['guide-workflow', 'workflow.md', 'Which tool for which change, recommended order'],
+  ] as const) {
+    const uriStr = `codesys://guide/${file.replace(/\.md$/, '')}`;
+    server.resource(id, uriStr, { description: title, mimeType: 'text/markdown' }, async (uri) => {
+      const text = fs.readFileSync(path.join(__dirname, 'resources', file), 'utf8');
+      return { contents: [{ uri: uri.href, text, mimeType: 'text/markdown' }] };
+    });
+  }
 
   server.resource(
     'project-status',

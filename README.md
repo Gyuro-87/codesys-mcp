@@ -8,7 +8,7 @@
 > - Launcher: `--lazy-launch`; a reused PID is no longer mistaken for CODESYS.
 > - Safer defaults: no silent headless fallback (`--fallback-headless` is opt-in) and `eval_python` only with `--enable-eval`.
 
-MCP server that exposes the CODESYS V3.5 IDE scripting API as 57 tools (58 with `--enable-eval`) and 3 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
+MCP server that exposes the CODESYS V3.5 IDE scripting API as 59 tools (60 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
 
@@ -101,7 +101,7 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 |---|---|
 | `launch_codesys` | Manually launch CODESYS (use with `--no-auto-launch`). Adopts a live session if one exists |
 | `shutdown_codesys` | Shut down the persistent CODESYS instance |
-| `get_codesys_status` | Report state, PID, execution mode, and an open modal CODESYS dialog (`Dialog: CODESYS dialog is open: <title> – <text> [buttons]`) |
+| `get_codesys_status` | Report the server version (`Server: codesys-mcp-hc x.y.z`), state, PID, execution mode, and an open modal CODESYS dialog (`Dialog: CODESYS dialog is open: <title> – <text> [buttons]`) |
 | `eval_python` | **[DEV, only with `--enable-eval`]** Execute arbitrary IronPython 2.7 against the live `scriptengine`. Code must `print("SCRIPT_SUCCESS")` before exit |
 
 ### Project
@@ -113,15 +113,17 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 | `list_project_templates` | Enumerate templates from CODESYS's Template Manager and `%ProgramData%/CODESYS` |
 | `save_project` | Save the currently open project |
 | `compile_project` | Build with structured error output; each message carries the object path (POU / GVL / DUT), line, column and section (`Impl` / `Decl`) when CODESYS reports them (120s timeout) |
-| `get_compile_messages` | Retrieve last compiler messages without rebuilding |
+| `get_compile_messages` | Current compiler messages without a build: background-precompile syntax errors plus the last build's messages. `objectPath` limits them to one object and its children (path may be shortened); `waitForPrecompile` (default true) re-reads until the precompiler has settled (2-8 s) |
 
 ### POU / code authoring
 
 | Tool | Description |
 |---|---|
 | `create_pou` | Create a Program, Function Block, or Function |
+| `browse_project` | Project tree or a subtree (`rootPath`, `maxDepth`) with readable kinds (`FUNCTION_BLOCK`, `VAR_GLOBAL`, `Task`, ...); `includeMembers` adds methods / properties / actions; `glob` (`**/FB_*`) lists matching paths |
 | `get_pou_code` | Exact text of one POU / Method / Property / DUT / GVL: `section`, `startLine` / `endLine`, `includeChildren` (methods, property accessors, actions), `lineNumbers` (`N| ` prefix, not part of the code) |
 | `replace_in_pou` | Replace exact text in the declaration or implementation; `edits` in order, all-or-nothing, each `oldText` unique unless `replaceAll`; unified diff in the reply, `dryRun`. Refuses to write if the text changed since it was read (SHA-256). Saves the project |
+| `create_or_replace_pou` | Create or replace an ST Program / FunctionBlock / Function with its methods, properties (Get / Set texts, `false` removes an accessor) and actions in one call. Header texts are authoritative (return / property types come from them). `mode` create / replace / upsert, `removeMissingChildren`, `dryRun`. An existing POU is backed up (`<project>.pou-backup/`) and restored if the write fails; a type change re-creates the POU, carries over unlisted children the new type can hold and warns about task calls. The reply ends with a precompile check of the POU |
 | `set_pou_code` | Set declaration and/or implementation. Accepts Method/Property paths (`Application/MyFB/Method1`). Auto-saves to disk |
 | `create_property` / `create_method` | Add a Property / Method to a Function Block |
 | `create_dut` | Create a Data Unit Type (Structure, Enumeration, Union, Alias) |
@@ -221,6 +223,8 @@ Online tools route every `scriptengine.online` call through an `ExecuteSource` f
 | `codesys://project/status` | Scripting status and open-project info |
 | `codesys://project/{path}/structure` | Project tree |
 | `codesys://project/{path}/pou/{pou}/code` | POU / Method / Property declaration + implementation |
+| `codesys://guide/st-dialect` | CODESYS ST specifics language models get wrong, frequent compiler errors (static text, also pointed to by the server instructions) |
+| `codesys://guide/workflow` | Which tool for which change, recommended order |
 
 `{path}` and `{pou}` use [RFC 6570 reserved expansion](https://datatracker.ietf.org/doc/html/rfc6570#section-3.2.3) — pass values with raw `:` and `/`, **not** percent-encoded. On Windows, use forward slashes:
 

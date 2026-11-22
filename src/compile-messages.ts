@@ -84,7 +84,7 @@ function formatLocation(m: CompileMessage): string {
   return ` [${m.object}:${m.line}${col}${section}]`;
 }
 
-function formatMsg(m: CompileMessage): string {
+export function formatMsg(m: CompileMessage): string {
   const loc = formatLocation(m);
   const code = m.code ? ` ${m.code}` : '';
   return `${m.severity.toUpperCase()}${code}: ${m.text}${loc}`;
@@ -123,4 +123,39 @@ export function formatCompileSummary(
     text += '\n\nWarnings:\n' + summary.warnings.map(formatMsg).join('\n');
   }
   return { text, isError: summary.errors.length > 0 || !summary.reliable };
+}
+
+/**
+ * Messages of one object and its children. objectPath may be shortened
+ * ('Application/FB_Test'): it matches when its segments appear contiguously
+ * in the message's object path ('Device/Plc Logic/Application/FB_Test/M1').
+ */
+export function filterByObject(summary: CompileSummary, objectPath: string): CompileSummary {
+  const want = objectPath.replace(/\\/g, '/').split('/').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (want.length === 0) return summary;
+  const matches = (m: CompileMessage): boolean => {
+    if (!m.object) return false;
+    const segs = m.object.split('/').map((x) => x.trim().toLowerCase());
+    for (let i = 0; i + want.length <= segs.length; i++) {
+      if (want.every((w, k) => segs[i + k] === w)) return true;
+    }
+    return false;
+  };
+  const messages = summary.messages.filter(matches);
+  return {
+    ...summary,
+    messages,
+    errors: summary.errors.filter(matches),
+    warnings: summary.warnings.filter(matches),
+  };
+}
+
+/** Short result of a scoped check after a write (no build involved). */
+export function formatObjectCheck(summary: CompileSummary, objectPath: string): string {
+  if (!summary.parsed) return `Check of ${objectPath}: compiler messages could not be read.`;
+  let text = `Check of ${objectPath} (background precompile, no build): ${summary.errors.length} error(s), ${summary.warnings.length} warning(s).`;
+  if (summary.meta?.settled === false) text += ' Messages were still changing; run get_compile_messages again.';
+  if (summary.errors.length) text += '\nErrors:\n' + summary.errors.map(formatMsg).join('\n');
+  if (summary.warnings.length) text += '\nWarnings:\n' + summary.warnings.map(formatMsg).join('\n');
+  return text;
 }
