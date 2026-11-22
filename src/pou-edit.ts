@@ -121,7 +121,16 @@ export function applyEdits(
     const oldText = toLf(edits[i].oldText);
     const newText = toLf(edits[i].newText);
     const label = `Edit ${i + 1}`;
-    if (oldText.length === 0) return { ok: false, error: `${label}: oldText is empty.` };
+    if (oldText.length === 0) {
+      // Only allowed to fill an empty section (nothing to anchor on).
+      const target = only ?? (work.implementation !== undefined && work.implementation.trim() === '' ? 'implementation' : undefined);
+      if (!target || work[target] === undefined || work[target]!.trim() !== '') {
+        return { ok: false, error: `${label}: oldText is empty; that is only allowed to fill an empty section (give section).` };
+      }
+      work[target] = newText;
+      changes.push({ index: i + 1, section: target, count: 1, startLine: 1, endLine: Math.max(1, newText.replace(/\n$/, '').split('\n').length) });
+      continue;
+    }
 
     const hits: Array<{ section: SectionName; offsets: number[] }> = [];
     for (const n of names) {

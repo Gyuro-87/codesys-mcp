@@ -84,6 +84,13 @@ describe('applyEdits', () => {
     if (r.ok) expect(r.changes[0]).toMatchObject({ startLine: 5, endLine: 8 });
   });
 
+  it('fills an empty section with an empty oldText, refuses it otherwise', () => {
+    const r = applyEdits({ declaration: decl, implementation: '' }, [{ oldText: '', newText: 'fb(x := TRUE);' }], 'implementation');
+    expect(r.ok && r.texts.implementation).toBe('fb(x := TRUE);');
+    const bad = applyEdits({ declaration: decl, implementation: impl }, [{ oldText: '', newText: 'x' }], 'implementation');
+    expect(bad.ok).toBe(false);
+  });
+
   it('deletes with an empty newText', () => {
     const r = applyEdits({ declaration: decl, implementation: impl }, [{ oldText: '\r\nnCount := nCount;', newText: '' }], 'implementation');
     expect(r.ok).toBe(true);

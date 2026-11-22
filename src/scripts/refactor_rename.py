@@ -32,7 +32,16 @@ try:
             raise ValueError("Cannot rename '%s' in %s: %s" % (var, path, e))
         label = u"%s.%s -> %s" % (old_name, var, new_name)
     else:
-        op = factories.CreateRenameLanguageModelProvidingObjectOperation(handle, guid, u'MCP rename_object', new_name)
+        # POUs, types and GVLs are signatures: CreateRenameSignatureOperation
+        # renames the object and every use (type declarations, calls,
+        # qualified access). CreateRenameLanguageModelProvidingObjectOperation
+        # renames only the object itself (smoke run 1, R5: the declaration
+        # 'fb : FB_Motor' in another POU stayed). It is kept for objects
+        # without a declaration (folders and the like).
+        if tk_pou_kind(obj) in (u'PROGRAM', u'FUNCTION_BLOCK', u'FUNCTION', u'INTERFACE', u'TYPE', u'VAR_GLOBAL'):
+            op = factories.CreateRenameSignatureOperation(guid, u'MCP rename_object', new_name)
+        else:
+            op = factories.CreateRenameLanguageModelProvidingObjectOperation(handle, guid, u'MCP rename_object', new_name)
         label = u"%s -> %s" % (old_name, new_name)
 
     affected = rf_preview(op, handle)

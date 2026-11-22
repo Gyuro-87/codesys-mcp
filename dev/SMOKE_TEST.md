@@ -139,7 +139,7 @@ Test project only (`Smoke.project`; its Library Manager references `Standard`).
 ## IDE-parity step 3: rename with references (0.13.0)
 
 Test project only (`Smoke.project`: `FB_Motor` with `rSpeed` used in `Start`, `Reset`, `Speed/Get`; `PRG_B` called by `FastTask`).
-First add an instance: `replace_in_pou` in `PLC_PRG` declaration `fbMotor : FB_Motor;` and in the implementation `fbMotor(xOn := TRUE);`.
+First add an instance in `PLC_PRG` (skip if it is already there): declaration `fbMotor : FB_Motor;` (`replace_in_pou`), implementation `fbMotor(xOn := TRUE);` (`replace_in_pou` with `oldText: ""` and `section: "implementation"` when the body is empty).
 
 | # | Tool call | Expected |
 |---|-----------|----------|

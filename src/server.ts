@@ -636,7 +636,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       pouPath: z.string().min(1).describe("Path of the object, e.g. 'Application/FB_Pump/Start'."),
       section: z.enum(['declaration', 'implementation']).optional().describe("Section to edit. Omitted: each oldText must be unique across both sections."),
       edits: z.array(z.object({
-        oldText: z.string().min(1).describe("Exact text to replace, including indentation; line endings are normalised."),
+        oldText: z.string().describe("Exact text to replace, including indentation; line endings are normalised. Empty only to fill an empty section."),
         newText: z.string().describe("Replacement; empty string deletes oldText."),
         replaceAll: z.boolean().optional().describe("Replace every occurrence instead of requiring exactly one."),
       })).min(1).max(50).describe("Applied in order, each on the result of the previous one. All-or-nothing: if one fails, nothing is written."),
