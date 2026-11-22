@@ -129,6 +129,7 @@ The `set_device_parameter.py` and `create_project_archive.py` scripts have multi
 19. **Renaming an application always asks a modal question** ("no online change on this application will be possible any more"), via `ScriptObject.rename` and `ObjectManager.RenameObject` alike; `system.prompt_answers` does not catch it (no message key). Never rename applications from a tool.
 20. **`add_input_action` does not commit the action.** The action is stored, but the generated input code of the visualization is refreshed only by the next modification, so the action added last (typically the navigation button at the end of a screen) is dead at runtime while compile and `get_visualization` look fine. `vu_add_action` writes `Position.X` back with its own value after every `add_input_action`; keep that when touching the action code. Found in WebVisu, 0.9.0.
 21. **`task.pous` (`ScriptPouObjectList`) has no stub and cannot remove.** Members (reflection, SP20 P5): `add(pou_name, comment)`, `insert(index, pou_name, comment)`, `replace(index, pou_name, comment)`, `remove(Int32 index)`, `remove(String pou_name)`; iterating yields the names, `Item[i]` a tuple. `remove(pou_name)` returns without error and removes nothing; `remove(index)` raises "...not found in the specified Collection". `_task_utils.tk_remove_call` removes through the object manager instead (`GetObjectToModify(handle, guid)` -> `TaskObject.POUs` (`_3S.CoDeSys.TaskObject.PouObjectList`, `RemoveAt(int)`, items with `Name`) -> `SetObject`) and re-reads the list. `configure_task` compares the final call list with the plan before saving.
+22. **Library contents have no scripting API.** `scriptengine.librarymanager` lists libraries only (`find_library` wants the full display name `Standard, 3.5.18.0 (System)`, not the title). Contents come from `LibManObject.plugin` `APEnvironment`: `LanguageModelMgr.LibraryContexts` / `FindSignaturesByName(projectHandle, appGuid, callingObjectGuid, name)` for the libraries loaded for the project, `GlobalLibraryBrowser(ManagedLibraryMgr, None, newestVersionsOnly)` for all installed ones (~6 s). See `_lib_utils.py`. Library paths in the language model are lower-case (`standard, 3.5.18.0 (system)`).
 
 ## Development workflow
 
@@ -139,7 +140,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (190 currently; codesys-detect registry parsing fails off Windows)
+# All tests (197 currently; codesys-detect registry parsing fails off Windows)
 npm test
 
 # Type check only

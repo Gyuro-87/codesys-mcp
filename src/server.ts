@@ -23,6 +23,7 @@ import {
 import { parseCompileOutput, formatCompileSummary, filterByObject, formatObjectCheck, CompileSummary } from './compile-messages';
 import { ComposePayload, ComposeResult, validateCompose, formatComposeResult } from './pou-compose';
 import { BrowseNode, formatBrowse } from './browse';
+import { SearchResult, LibraryInfoResult, formatSearch, formatLibraryInfo } from './libdocs';
 import { serverLog, setLogLevel } from './logger';
 import { credentialHint, deviceCredentialStatus } from './device-credentials';
 import { formatLibraryList, LibraryReference } from './libraries';
@@ -2396,6 +2397,60 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ? `Dry run: reference '${d.removed}' found in the Library Manager of ${d.libraryManager}; nothing changed.`
         : `Reference '${d.removed}' removed from the Library Manager of ${d.libraryManager}. Project saved. Compile recommended.`;
       return { content: [{ type: 'text' as const, text }], isError: false };
+    }
+  );
+
+  s.tool(
+    'search_libraries',
+    'Search the libraries loaded for the project (default) or all installed libraries for a library, FB, function or type by name.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the open project for scope 'referenced')."),
+      query: z.string().min(1).describe("Part of a library or element name, case-insensitive, e.g. 'TON', 'blink', 'CAA'."),
+      scope: z.enum(['referenced', 'installed']).optional().describe("referenced (default): libraries of the project incl. dependencies, with signatures. installed: newest version of every installed library, names and comments only (~6 s)."),
+      kind: z.enum(['library', 'element', 'both']).optional().describe("What to search (default both)."),
+      includeHidden: z.boolean().optional().describe("Also list elements marked {attribute 'hide'} (default false)."),
+      maxResults: z.number().int().min(1).max(500).optional().describe("Hits per group to return (default 50)."),
+    },
+    async (args: { projectFilePath: string; query: string; scope?: 'referenced' | 'installed'; kind?: 'library' | 'element' | 'both'; includeHidden?: boolean; maxResults?: number }) => {
+      const script = scriptManager.prepareScriptWithHelpers(
+        'search_libraries',
+        {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          PAYLOAD_B64: encodePayload({ query: args.query, scope: args.scope ?? 'referenced', kind: args.kind ?? 'both', includeHidden: args.includeHidden ?? false, limit: 2000 }),
+        },
+        ['_text_utils', 'require_project_open', '_pou_text_utils', '_lib_utils']
+      );
+      const result = await executor.executeScript(script, args.scope === 'installed' ? 120_000 : undefined);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      const parsed = parseResultJson<SearchResult>(result.output);
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      return { content: [{ type: 'text' as const, text: formatSearch(parsed.data, args.maxResults ?? 50) }], isError: false };
+    }
+  );
+
+  s.tool(
+    'get_library_info',
+    'Overview of a library (its POUs and types) or the documentation, inputs, outputs and members of one element, e.g. TON in Standard.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
+      libraryName: z.string().min(1).describe("Library title, full name or namespace: 'Standard', 'Standard, 3.5.18.0 (System)', 'Util'."),
+      element: z.string().optional().describe("Element name (FB, function, type), e.g. 'TON'. Omitted: list of the library's elements."),
+      includeHidden: z.boolean().optional().describe("Also show hidden elements and internal variables (default false)."),
+    },
+    async (args: { projectFilePath: string; libraryName: string; element?: string; includeHidden?: boolean }) => {
+      const script = scriptManager.prepareScriptWithHelpers(
+        'library_info',
+        {
+          PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+          PAYLOAD_B64: encodePayload({ libraryName: args.libraryName, element: args.element ?? '', includeHidden: args.includeHidden ?? false }),
+        },
+        ['_text_utils', 'require_project_open', '_pou_text_utils', '_lib_utils']
+      );
+      const result = await executor.executeScript(script, 120_000);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      const parsed = parseResultJson<LibraryInfoResult>(result.output);
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      return { content: [{ type: 'text' as const, text: formatLibraryInfo(parsed.data, args.includeHidden ?? false) }], isError: false };
     }
   );
 

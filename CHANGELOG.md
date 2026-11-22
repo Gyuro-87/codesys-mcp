@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased (0.12.0, step 3 of `dev/SPEC_IDE_PARITY.md`, part 1: library documentation)
+
+Not live-verified yet: run the "IDE-parity step 3: library documentation" section of `dev/SMOKE_TEST.md` on SP20 P5.
+
+### Added
+
+- **`search_libraries`**: finds libraries and elements by name. Default scope `referenced`: the libraries loaded for the open project (direct references and their dependencies), read from the compiler's language model, so compiled libraries (98% of the installed ones) are covered; hits show kind, library, namespace and the first documentation line, referenced libraries are told apart from dependencies. Scope `installed`: the newest version of every installed library through the CODESYS library browser (names and comments, ~6 s for ~1000 libraries).
+- **`get_library_info`**: the elements of one library grouped by kind, or one element rendered like a declaration: documentation comment (reStructuredText directives turned into plain headings), inputs / outputs / in-outs with types, initial values and comments, members. Internal elements and variables (`{attribute 'hide'}`) only with `includeHidden`. A library that is installed but not referenced falls back to the library browser (names and comments only) and says so.
+
+### How it works (found by reflection, SP20 P5; probes 3-6)
+
+The scripting API exposes the library list (`scriptengine.librarymanager`: `get_all_libraries`, `find_library(display_name)`, `get_file_path`; `ManagedLib.title / displayname / version / company / default_namespace / dependencies`) but no library contents. The contents come from two internal services reached through `LibManObject.plugin` `APEnvironment` (the same kind of entry point as the object manager used by `configure_task` and `set_start_visualization`):
+- `LanguageModelMgr.LibraryContexts` (pre-compile contexts: `LibraryPath`, `Namespace`, `AllSignatures`) and `FindSignaturesByName(projectHandle, applicationGuid, callingObjectGuid, name)`; a signature carries `POUType`, `Comment`, `Attributes`, `Inputs` / `Outputs` / `InOuts` (variables with `Type`, `Comment`, `Initial`, `Attributes`) and `SubSignatures`.
+- `GlobalLibraryBrowser(ManagedLibraryMgr, None, newestVersionsOnly)`: `Libraries` -> `Nodes` (name, type GUID, comment; folders nested).
+Opening a library as a secondary project is no alternative: 2022 of the 2065 installed libraries are compiled (`.compiled-library*`), only 43 are `.library` sources.
+
 ## 0.11.0 — 2026-11-22
 
 Step 2 of `dev/SPEC_IDE_PARITY.md`. Live-verified on SP20 P5 against CODESYS Control Win V3 x64 3.5.20.50: every step of the "IDE-parity step 2" section of `dev/SMOKE_TEST.md` passed (two smoke runs; findings and fixes below).

@@ -120,6 +120,22 @@ Test project only (the `Smoke.project` of step 1: `PLC_PRG`, `FB_Test` with `M1`
 Record every "members:" error in the CHANGELOG entry and fix the call before
 the release.
 
+## IDE-parity step 3: library documentation (0.12.0)
+
+Test project only (`Smoke.project`; its Library Manager references `Standard`).
+
+| # | Tool call | Expected |
+|---|-----------|----------|
+| L1 | `search_libraries(query="TON")` | `FUNCTION_BLOCK TON (standard, 3.5.18.0 (system)) [STANDARD.TON] - Implements a timer with a turn-on delay` first; other hits (`LTON`, ...) after it |
+| L2 | `search_libraries(query="standard", kind="library")` | `standard, ...` marked `referenced`; other matches (if any) marked `dependency` |
+| L3 | `get_library_info(libraryName="Standard", element="TON")` | Declaration-like output: documentation with `Example:` / `Value ranges:`, `VAR_INPUT IN : BOOL; PT : TIME;`, `VAR_OUTPUT Q : BOOL; ET : TIME;` with comments; no `M` / `STARTTIME` |
+| L4 | Same with `includeHidden=true` | `M` and `STARTTIME` appear |
+| L5 | `get_library_info(libraryName="Standard")` | Elements grouped by kind (`FUNCTION_BLOCK`, `FUNCTION`, ...) with first documentation lines; no internal elements |
+| L6 | `get_library_info(libraryName="Standard", element="Nope")` | Clear error naming the library |
+| L7 | `search_libraries(query="BLINK", scope="installed")` | Takes a few seconds; `BLINK` in `Util, ...` with its comment line (names only) |
+| L8 | `get_library_info(libraryName="Util", element="BLINK")` (Util not referenced) | Comment of BLINK and the note "Not loaded for this project: names and comments only" |
+| L9 | `add_library("Util, * (System)")`, then L8 again, then `remove_library("Util")` | With the reference: full declaration of BLINK (inputs / outputs) from the language model |
+
 ## Notes
 
 - `connect_to_device` is known to fail with `Stack empty` after enabling

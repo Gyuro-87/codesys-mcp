@@ -8,7 +8,7 @@
 > - Launcher: `--lazy-launch`; a reused PID is no longer mistaken for CODESYS.
 > - Safer defaults: no silent headless fallback (`--fallback-headless` is opt-in) and `eval_python` only with `--enable-eval`.
 
-MCP server that exposes the CODESYS V3.5 IDE scripting API as 59 tools (60 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
+MCP server that exposes the CODESYS V3.5 IDE scripting API as 61 tools (62 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
 
@@ -199,6 +199,8 @@ Online tools route every `scriptengine.online` call through an `ExecuteSource` f
 | `list_project_libraries` | List the library references of every Library Manager (per application and at project level) with namespace, resolved version and company |
 | `add_library` | Add a library reference to the Library Manager of the active application, or of `libraryManagerPath` (its path, its owner such as `Application`, or `(project)` for the project-level one). Pass the fully-qualified string from the Library Manager UI (e.g. `Standard, * (System)`) — bare names like `Util` won't resolve |
 | `remove_library` | Remove a library reference by the name `list_project_libraries` shows (or placeholder name / resolved title); same `libraryManagerPath` as `add_library`; `dryRun`. Compile afterwards |
+| `search_libraries` | Find a library or an element (FB, function, type) by name. `scope` `referenced` (default): the libraries loaded for the project incl. dependencies, from the compiler's language model (kind, namespace, first documentation line); `installed`: newest version of every installed library, names and comments only (~6 s) |
+| `get_library_info` | Elements of a library grouped by kind, or one element as a declaration: documentation comment, `VAR_INPUT` / `VAR_OUTPUT` / `VAR_IN_OUT` with types and comments, members. Works for compiled libraries; a library not referenced by the project gives names and comments only. Internal (`hide`) elements and variables with `includeHidden` |
 
 ### Device tree
 

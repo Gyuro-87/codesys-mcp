@@ -1,6 +1,6 @@
 # Spec: IDE-parity tools (0.10.0 - 0.12.0)
 
-Status: **reviewed 2026-11-18** (decisions in the last section). Step 1 released in 0.10.0 (live-verified on SP20 P5). Step 2 released in 0.11.0 (live-verified on SP20 P5). Step 3 not started.
+Status: **reviewed 2026-11-18** (decisions in the last section). Step 1 released in 0.10.0 (live-verified on SP20 P5). Step 2 released in 0.11.0 (live-verified on SP20 P5). Step 3.2 (library documentation): probes done, GO, implemented on branch `feat/ide-parity-3` (not live-verified). 3.1 and 3.3 not started.
 Source: comparison with the official CODESYS Development System MCP Server
 (1.0.0.0, PDE add-on), tool list at
 `content.helpme-codesys.com/en/CODESYS Development System MCP Server/_idemcp_mcp_tools_and_ressources.html`.
@@ -309,6 +309,9 @@ Probe:
    are still reachable.
 Go: library list + element declarations of source libraries. Partial go: list only (then
 `get_library_info` is dropped and `search_libraries` covers only library names).
+
+
+**Probe result (2026-11-22, SP20 P5): GO, both levels.** The scripting API has the library list but no contents. Contents come from `LibManObject.plugin` `APEnvironment`: `LanguageModelMgr.LibraryContexts` / signatures (referenced libraries incl. dependencies: kind, documentation comment, variables with types and comments; compiled libraries included) and `GlobalLibraryBrowser` (every installed library, newest versions: element names and comments, ~6 s). Opening a `.library` as a secondary project was dropped: 98% of the installed libraries are compiled. Implemented as specified, with `scope` `referenced` (default) / `installed`; `get_library_info` falls back to the browser for a library the project does not reference.
 
 ### 3.3 Reference-updating rename
 
