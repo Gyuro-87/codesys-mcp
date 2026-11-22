@@ -33,7 +33,7 @@ Smoke run 1 (SP20 P5, Control Win V3 x64 3.5.20.50): P1-P7, P14 (with the full r
 
 ### Verified API surface (SP20 P5)
 
-`task.pous` enumeration and `insert(index, pou_name, comment)`, writing `task.priority` (as string, new and existing tasks) and `task.event`, removal of program calls through the object manager, `libman.remove_library(name)`. Not checked: that a removed program call persists after closing and reopening the project (saved through the same `SetObject` + `save()` path as `set_start_visualization`, which was checked after a reopen).
+`task.pous` enumeration and `insert(index, pou_name, comment)`, writing `task.priority` (as string, new and existing tasks) and `task.event`, removal of program calls through the object manager, `libman.remove_library(name)`. A removed program call, a changed priority and the new tasks persist after closing and reopening the project.
 
 ## 0.9.0 — 2026-11-16
 
