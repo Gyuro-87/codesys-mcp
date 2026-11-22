@@ -71,7 +71,12 @@ def pt_kind(entry, obj):
         m = re.match(r'\s*([A-Za-z_]+)', text)
         if m and m.group(1).upper() in _PT_KINDS:
             return m.group(1).upper()
-    return _to_unicode(type(obj).__name__)
+        if entry.get(u'name') in (u'Get', u'Set'):
+            return u'ACCESSOR'
+    elif entry.get(u'implementation') is not None:
+        return u'ACTION'
+    t = _to_unicode(type(obj).__name__)
+    return u'OBJECT' if t.startswith(u'ExtendedObject') else t
 
 
 def pt_entry(obj, path):

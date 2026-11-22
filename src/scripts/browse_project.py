@@ -15,7 +15,9 @@ _BP_KEYWORDS = (u'PROGRAM', u'FUNCTION_BLOCK', u'FUNCTION', u'METHOD', u'PROPERT
 _BP_POU = (u'PROGRAM', u'FUNCTION_BLOCK', u'FUNCTION', u'INTERFACE')
 
 
-def _bp_kind(obj):
+def _bp_kind(obj, parent_kind=None):
+    if parent_kind == u'Task':
+        return u'Program call'
     for attr, label in (('is_folder', u'Folder'), ('is_libman', u'Library Manager'),
                         ('is_device', u'Device'), ('is_application', u'Application')):
         try:
@@ -33,6 +35,8 @@ def _bp_kind(obj):
         m = _bp_re.match(r'\s*([A-Za-z_]+)', text)
         if m and m.group(1).upper() in _BP_KEYWORDS:
             return m.group(1).upper()
+        if parent_kind == u'PROPERTY':
+            return u'Accessor'
         return u'Declaration'
     if pt_doc(obj, u'implementation') is not None:
         return u'Action'
@@ -40,7 +44,7 @@ def _bp_kind(obj):
     return u'Object' if t.startswith(u'ExtendedObject') else t
 
 
-def _bp_walk(obj, rel, depth, max_depth, members, out):
+def _bp_walk(obj, rel, depth, max_depth, members, out, parent_kind=None):
     try:
         children = obj.get_children(False)
     except Exception:
@@ -48,13 +52,13 @@ def _bp_walk(obj, rel, depth, max_depth, members, out):
     for c in children:
         name = pt_name(c)
         path = name if not rel else u'%s/%s' % (rel, name)
-        kind = _bp_kind(c)
+        kind = _bp_kind(c, parent_kind)
         out.append({u'path': path, u'name': name, u'kind': kind, u'depth': depth})
         if depth >= max_depth:
             continue
         if kind in _BP_POU and not members:
             continue
-        _bp_walk(c, path, depth + 1, max_depth, members, out)
+        _bp_walk(c, path, depth + 1, max_depth, members, out, kind)
 
 
 try:

@@ -15,14 +15,22 @@ Not live-verified yet: run the "IDE-parity step 2" section of `dev/SMOKE_TEST.md
 
 - **`get_compile_messages`** reads the current messages without a build: background-precompile syntax errors plus the last build's messages. New `objectPath` (messages of one object and its children; a shortened path matches by path segments) and `waitForPrecompile` (default true: re-read until two reads agree, the settle loop of `compile_project`, now shared as `readMessagesSettled`). The old description claimed the result was only the cached last build.
 
+### Fixed (found in smoke run 1 on SP20 P5)
+
+- **`create_or_replace_pou` could not create a FUNCTION** (`Specified argument was out of the range of valid values. Parameter name: return_type`): `create_pou` needs the return type for functions; it is now taken from the declaration header. The rollback removed the half-created POU correctly.
+- **Object kinds**: property accessors show `ACCESSOR`, actions `ACTION` (`get_pou_code`, was `ExtendedObject[IScriptObject]`); in `browse_project` accessors show `Accessor` (was `Declaration`) and the entries under a task `Program call` (was `Object`). Some IDE nodes without a scripting kind (`Plc Logic`, `Project Settings`, `__VisualizationStyle`) still show `Object`.
+- **`browse_project` with `glob` and `includeMembers`** listed only the matched POU; the members of every matched object are now listed below it.
+
+Smoke run 1: S1, S3-S6, S9, S10 passed (create with method / property / action, read-only property, rollback from the backup on a failing write, scoped precompile messages, guide resources); S2 and S7 partly (findings above; the S7 expectation was wrong: on a type change the kept old body referenced a variable the new declaration no longer had, so the step now passes an implementation); S8 failed (FUNCTION, fixed above). C373 of a task without calls was missing from later builds: the incremental build does not repeat warnings of unchanged objects, and `compile_project` deliberately never cleans (see its comment: a clean breaks the next online change); not changed.
+
 ### Not done from the spec
 
 - The type-change warning does not count `find_references` hits (a full-project search per call); it names the task calls and recommends `compile_project`.
 - `_backup_utils.py` duplicates the small backup / restore part of `_visu_utils.py` instead of replacing it, so the live-verified visualization code stays untouched.
 
-### Not verified against the SP20 P5 API yet
+### Verified API surface (SP20 P5, smoke run 1)
 
-`pou.create_action(name)`, removing a property accessor (`Get` / `Set` child `.remove()`), `export_native` / `import_native` on a POU (used by the visualization tools on visualizations), the readable kinds of `browse_project` (`is_device`, `is_application` may not exist; then those objects show `Object`).
+`pou.create_action(name)`, removing a property accessor (`Get` / `Set` child `.remove()`), `export_native` / `import_native` on a POU (backup and rollback), `is_device` / `is_application` / `is_libman` / `is_folder` kinds in `browse_project`. Not yet verified: `create_pou(..., return_type=...)` for functions.
 
 ## 0.10.0 — 2026-11-22
 

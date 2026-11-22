@@ -31,6 +31,9 @@ describe('validateCompose', () => {
     ] });
     expect(validateCompose(p)).toBeNull();
     expect(p.children[1].propertyType).toBe('REAL');
+    const f = fb({ type: 'Function', name: 'F_Scale', declaration: 'FUNCTION F_Scale : REAL' });
+    expect(validateCompose(f)).toBeNull();
+    expect(f.returnType).toBe('REAL');
   });
   it('rejects a header that does not match type or name', () => {
     expect(validateCompose(fb({ type: 'Program' }))).toMatch(/needs a declaration starting with PROGRAM/);
@@ -85,6 +88,10 @@ describe('browse', () => {
     expect(g).toMatch(/^2 object\(s\) under \(project\) match/);
     expect(g).toContain('... 1 more');
     expect(formatBrowse('(project)', nodes, { glob: '**/Nope', maxResults: 5 })).toMatch(/No object/);
+    const withMembers = [...nodes, { path: 'Device/Plc Logic/Application/FB_Pump/Start', name: 'Start', kind: 'METHOD', depth: 5 }];
+    const gm = formatBrowse('(project)', withMembers, { glob: '**/FB_Pump', maxResults: 50, includeMembers: true });
+    expect(gm).toContain('(+1 member(s))');
+    expect(gm).toContain('FB_Pump/Start (METHOD)');
   });
 });
 

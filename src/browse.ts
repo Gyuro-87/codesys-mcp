@@ -31,16 +31,22 @@ export function globToRegex(glob: string): RegExp {
 export interface BrowseOptions {
   glob?: string;
   maxResults: number;
+  /** With glob: also list the members (descendants) of each matched object. */
+  includeMembers?: boolean;
 }
 
 export function formatBrowse(root: string, nodes: BrowseNode[], o: BrowseOptions): string {
   if (o.glob) {
     const re = globToRegex(o.glob);
-    const hits = nodes.filter((n) => re.test(n.path));
+    const matched = nodes.filter((n) => re.test(n.path));
+    const hits = o.includeMembers
+      ? nodes.filter((n) => matched.some((m) => n.path === m.path || n.path.startsWith(`${m.path}/`)))
+      : matched;
     if (hits.length === 0) return `No object under ${root} matches '${o.glob}' (${nodes.length} object(s) searched).`;
     const shown = hits.slice(0, o.maxResults);
     const more = hits.length > shown.length ? `\n... ${hits.length - shown.length} more (raise maxResults or narrow the pattern)` : '';
-    return `${hits.length} object(s) under ${root} match '${o.glob}':\n${shown.map((n) => `${n.path} (${n.kind})`).join('\n')}${more}`;
+    const extra = hits.length - matched.length;
+    return `${matched.length} object(s) under ${root} match '${o.glob}'${extra > 0 ? ` (+${extra} member(s))` : ''}:\n${shown.map((n) => `${n.path} (${n.kind})`).join('\n')}${more}`;
   }
   if (nodes.length === 0) return `${root} has no child objects.`;
   const shown = nodes.slice(0, o.maxResults);

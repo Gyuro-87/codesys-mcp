@@ -12,9 +12,10 @@ import sys, scriptengine as script_engine, traceback
 # APIs: parent.create_pou(name, type, language), pou.create_method(name,
 # return_type, language), pou.create_property(name, return_type, language)
 # are used by create_pou / create_method / create_property (live-verified).
-# Not yet live-verified (0.11.0): pou.create_action(name), removing a
-# property accessor (Get / Set child .remove()), export_native/import_native
-# on a POU.
+# Live-verified on SP20 P5 (0.11.0 smoke run 1): pou.create_action(name),
+# removing a property accessor (Get / Set child .remove()), export_native /
+# import_native on a POU (backup and rollback). create_pou of a FUNCTION needs
+# return_type.
 
 PAYLOAD_B64 = "{PAYLOAD_B64}"
 
@@ -202,7 +203,13 @@ try:
                 existing.remove()
             enum = {u'PROGRAM': script_engine.PouType.Program, u'FUNCTION_BLOCK': script_engine.PouType.FunctionBlock,
                     u'FUNCTION': script_engine.PouType.Function}[new_kind]
-            pou = parent.create_pou(name=name, type=enum, language=None)
+            if new_kind == u'FUNCTION':
+                # A function cannot be created without a return type (SP20 P5:
+                # "argument out of range, parameter return_type"); the header's
+                # type is set again with the declaration below.
+                pou = parent.create_pou(name=name, type=enum, language=None, return_type=p.get(u'returnType') or u'INT')
+            else:
+                pou = parent.create_pou(name=name, type=enum, language=None)
             if pou is None:
                 raise RuntimeError("create_pou returned None.")
         else:

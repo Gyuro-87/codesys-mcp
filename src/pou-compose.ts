@@ -35,6 +35,8 @@ export interface ComposePayload {
   declaration: string;
   /** Omitted = keep the existing implementation (empty on create). */
   implementation?: string;
+  /** Function only: filled from the declaration header by validateCompose (create_pou needs it). */
+  returnType?: string;
   children: ComposeChild[];
   mode: 'create' | 'replace' | 'upsert';
   removeMissingChildren: boolean;
@@ -118,6 +120,7 @@ export function validateCompose(p: ComposePayload): string | null {
   if (!sameIdent(h.name, p.name)) return `The declaration header names '${h.name}', but name is '${p.name}'.`;
   if (p.type === 'Function' && !h.type) return 'A FUNCTION declaration needs a return type ("FUNCTION F : INT").';
   if (p.type === 'Function' && p.children.length > 0) return 'A FUNCTION cannot have methods, properties or actions.';
+  if (p.type === 'Function') p.returnType = h.type;
 
   const seen = new Set<string>();
   for (const c of p.children) {

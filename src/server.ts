@@ -773,7 +773,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
       const parsed = parseResultJson<{ root: string; nodes: BrowseNode[] }>(result.output);
       if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
-      const text = formatBrowse(parsed.data.root, parsed.data.nodes, { glob: args.glob, maxResults: args.maxResults ?? 500 });
+      const text = formatBrowse(parsed.data.root, parsed.data.nodes, { glob: args.glob, maxResults: args.maxResults ?? 500, includeMembers: args.includeMembers });
       return { content: [{ type: 'text' as const, text }], isError: false };
     }
   );
