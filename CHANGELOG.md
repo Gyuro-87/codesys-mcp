@@ -20,10 +20,10 @@ Not live-verified yet: run the "IDE-parity step 1" section of `dev/SMOKE_TEST.md
 - **`list_tasks` / `configure_task` showed the default interval of non-cyclic tasks**: only Cyclic tasks show it now.
 - **`get_pou_code` showed `ExtendedObject[IScriptObject]` as the object type**: the kind now comes from the first declaration keyword (`FUNCTION_BLOCK`, `METHOD`, `PROGRAM`, ...); objects without one (property accessors, actions) keep the proxy type name.
 
-- **`configure_task` `removePous` did nothing and reported success** (smoke runs 2-3): `task.pous` is a `ScriptPouObjectList` (no stub; members read by reflection: `add(pou_name, comment)`, `insert(index, pou_name, comment)`, `replace(index, pou_name, comment)`, `remove(Int32 index)`, `remove(String pou_name)`; iterating yields the names). `remove(pou_name)` returns without error and removes nothing on SP20 P5; removal now uses `remove(index)` and checks that exactly that call is gone.
+- **`configure_task` `removePous` did nothing and reported success** (smoke runs 2-4): the scripting list `task.pous` (`ScriptPouObjectList`: `add`, `insert`, `replace`, `remove(Int32 index)`, `remove(String pou_name)`; iterating yields the names) cannot remove on SP20 P5: `remove(pou_name)` returns without error and removes nothing, `remove(index)` raises "Cannot remove the specified item because it was not found in the specified Collection". Removal now goes through the CODESYS object manager (`GetObjectToModify` -> `TaskObject.POUs`, a `PouObjectList` with `RemoveAt(int)` -> `SetObject`, found by reflection; same entry point as `set_start_visualization`) and checks that exactly that call is gone.
 - **`configure_task` saved even when the task did not end up as planned.** Before saving, the program calls are now compared with the plan; on a difference nothing is saved and the error shows expected vs. actual.
 
-Smoke run 2: P8-P11, P13 and the rechecks of P1, P4 (`lines 7-8`), P14 (`remove_library("Util")`) passed; `task.pous.insert` and writing `priority` on a new task work. Smoke run 3: `priority` on an existing task and an Event task with `event` work; all four removal attempts failed, which led to the reflection probe above. Still open: P12 with `remove(index)`.
+Smoke run 2: P8-P11, P13 and the rechecks of P1, P4 (`lines 7-8`), P14 (`remove_library("Util")`) passed; `task.pous.insert` and writing `priority` on a new task work. Smoke run 3: `priority` on an existing task and an Event task with `event` work; all four removal attempts failed, which led to the reflection probe above. Smoke run 4: `remove(index)` raised inside CODESYS; a reflection probe found the internal `TaskObject.POUs` list. Still open: P12 through the object manager.
 
 Smoke run 1 (SP20 P5, Control Win V3 x64 3.5.20.50): P1-P7, P14 (with the full reference name) and P15 passed; P8-P13 failed on the `_to_unicode` bug above and must be rerun.
 
@@ -33,7 +33,7 @@ Smoke run 1 (SP20 P5, Control Win V3 x64 3.5.20.50): P1-P7, P14 (with the full r
 
 ### Not verified against the SP20 P5 API yet
 
-Verified in smoke run 2: enumerating `task.pous`, `task.pous.insert`, writing `task.priority` (as string) on a new task, `libman.remove_library(name)`. Verified in smoke run 3: writing `task.event`, `priority` on an existing task. Not yet verified: `task.pous.remove(index)`.
+Verified in smoke run 2: enumerating `task.pous`, `task.pous.insert`, writing `task.priority` (as string) on a new task, `libman.remove_library(name)`. Verified in smoke run 3: writing `task.event`, `priority` on an existing task. Not yet verified: removal through the object manager.
 
 ## 0.9.0 — 2026-11-16
 

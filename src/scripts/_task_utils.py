@@ -6,7 +6,8 @@
 #   task.pous.add(name).
 # Live-verified on SP20 P5 (0.10.0 smoke run 2): enumerating task.pous,
 # task.pous.insert(index, name), writing task.priority and task.event.
-# task.pous.remove(pou_name) is a silent no-op; tk_remove_call uses remove(index). Failures there raise with the
+# task.pous cannot remove (remove(pou_name) no-op, remove(index) raises);
+# tk_remove_call goes through the object manager instead. Failures there raise with the
 # public members of the object (tk_api) so a smoke test shows the real API.
 
 import re as _tk_re
@@ -95,24 +96,60 @@ def tk_find_pou(app, ref):
     return name, hits
 
 
-def tk_remove_call(task, name):
-    """Remove one program call by index and verify the result; returns the call used.
+def _tk_object_manager():
+    """CODESYS object manager (same entry point as _visu_utils.vu_object_manager)."""
+    import System
+    from System.Reflection import BindingFlags
+    asms = [a for a in System.AppDomain.CurrentDomain.GetAssemblies() if a.GetName().Name == 'VisualObject.plugin']
+    if not asms:
+        raise RuntimeError("CODESYS object manager not reachable (VisualObject.plugin not loaded).")
+    t = asms[0].GetType('_3S.CoDeSys.VisualObject.APEnvironment')
+    flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static
+    return t.GetProperty('ObjectMgr', flags).GetValue(None, None)
 
-    ScriptPouObjectList (SP20 P5, no stub; signatures read by reflection):
-    add(pou_name, comment), insert(index, pou_name, comment),
-    replace(index, pou_name, comment), remove(Int32 index), remove(String pou_name),
-    Item -> IList of tuples; iterating yields the names. remove(pou_name)
-    returns without error and removes nothing, remove(index) is the working call.
+
+def _tk_handle_guid(obj):
+    import clr
+    from System.Reflection import BindingFlags
+    flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance
+    base = clr.GetClrType(type(obj)).GetField('BASE_OBJECT', flags).GetValue(obj)
+    return base.handle, base.guid
+
+
+def tk_remove_call(task, name):
+    """Remove one program call and verify the result; returns the route used.
+
+    The scripting list (task.pous, ScriptPouObjectList) cannot remove on
+    SP20 P5: remove(pou_name) is a silent no-op and remove(index) raises
+    "Cannot remove the specified item because it was not found in the
+    specified Collection". The call is removed from the internal task object
+    instead: object manager GetObjectToModify -> TaskObject.POUs
+    (_3S.CoDeSys.TaskObject.PouObjectList: RemoveAt(int), items with Name)
+    -> SetObject. Found by reflection (smoke run 4).
     """
-    pous = task.pous
     before = tk_pou_names(task)
     if name not in before:
         raise ValueError("'%s' is not called by the task." % name)
-    idx = before.index(name)
-    pous.remove(int(idx))
+    om = _tk_object_manager()
+    handle, guid = _tk_handle_guid(task)
+    mo = om.GetObjectToModify(handle, guid)
+    try:
+        lst = mo.Object.POUs
+        idx = -1
+        for k in range(lst.Count):
+            if _to_unicode(lst[k].Name) == name:
+                idx = k
+                break
+        if idx < 0:
+            raise RuntimeError("'%s' not found in the internal call list of the task." % name)
+        lst.RemoveAt(idx)
+    except Exception:
+        om.SetObject(mo, False, None)
+        raise
+    om.SetObject(mo, True, None)
     now = tk_pou_names(task)
-    expected = before[:idx] + before[idx + 1:]
+    expected = [n for k, n in enumerate(before) if k != before.index(name)]
     if now != expected:
-        raise RuntimeError("Removing '%s' (index %d) did not give the expected calls: expected [%s], got [%s]." % (
-            name, idx, u", ".join(expected), u", ".join(now)))
-    return u'remove(index)'
+        raise RuntimeError("Removing '%s' did not give the expected calls: expected [%s], got [%s]." % (
+            name, u", ".join(expected), u", ".join(now)))
+    return u'object manager (TaskObject.POUs.RemoveAt)'
