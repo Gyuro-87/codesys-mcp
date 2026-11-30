@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added: change shown visualization by expression
+
+- `add_visu_elements` / `update_visu_elements`: a `ChangeShownVisualization` action takes `visualizationExpression` (a STRING expression, e.g. a frame parameter `sBackVisu`) instead of `visualization`; exactly one of the two. It creates the action with `ChangeShownVisualizationType.AssignmentExpression` (native export: `AssignExpr`, `Type = AssignExpression`); the target is not checked at write time.
+- Live-verified on SP20 P5 / Control Win V3 x64 (2026-11-30): a frame `VIS_Header` with `VAR_INPUT sBackVisu : STRING(40)` and a "Back" button using the expression, three pages passing different targets; compile 0 errors; in WebVisu the button switches to the page given by the parameter, and two browser tabs switch independently of each other.
+
 ## 0.13.0 — 2026-11-22
 
 Steps 3.1 and 3.3 of `dev/SPEC_IDE_PARITY.md`; with it the spec is complete (3.1 closed as NO-GO). The rename tools are live-verified on SP20 P5 against CODESYS Control Win V3 x64 3.5.20.50: every step of the "IDE-parity step 3: rename with references" section of `dev/SMOKE_TEST.md` passed (two smoke runs). Smoke run 2: object rename with a type reference in another POU (dry run lists both, declaration rewritten, compile 0 errors), program rename with task call, both directions back, compile 0 errors. The reply now tells task calls updated by the tool from those the refactoring had already updated (it did so in one direction of the same rename only).

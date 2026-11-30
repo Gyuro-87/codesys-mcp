@@ -57,7 +57,7 @@ try:
                 diffs.append({u"field": u"frame.params." + k, u"old": None, u"new": v})
         for a in u.get(u"addActions") or []:
             vu_enum("InputActionEventType", a.get(u"event") or u"OnMouseClick")
-            if a.get(u"type") == u"ChangeShownVisualization":
+            if a.get(u"type") == u"ChangeShownVisualization" and not a.get(u"visualizationExpression"):
                 vu_find_visu_by_name(primary_project, a.get(u"visualization") or u"")
             diffs.append({u"field": u"action." + (a.get(u"event") or u"OnMouseClick"), u"old": None, u"new": a.get(u"type")})
         plan.append((e, u, label, diffs))

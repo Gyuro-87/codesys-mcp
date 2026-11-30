@@ -71,7 +71,7 @@ export type EventName =
   | 'OnMouseEnter' | 'OnMouseLeave' | 'OnValueChanged' | 'OnDialogClosed';
 
 export type ActionSpec =
-  | { event?: EventName; type: 'ChangeShownVisualization'; visualization: string }
+  | { event?: EventName; type: 'ChangeShownVisualization'; visualization?: string; visualizationExpression?: string }
   | {
     event?: EventName; type: 'WriteVariable'; variable?: string; inputType?: string;
     min?: string | number; max?: string | number; dialogTitle?: string; password?: boolean;
@@ -232,7 +232,9 @@ function validateProps(label: string, props: Record<string, PropValue>, allowed:
 
 function validateActions(label: string, actions: ActionSpec[] | undefined, problems: string[]): void {
   for (const a of actions ?? []) {
-    if (a.type === 'ChangeShownVisualization' && !a.visualization) problems.push(`${label}: ChangeShownVisualization needs 'visualization'.`);
+    if (a.type === 'ChangeShownVisualization' && !a.visualization === !a.visualizationExpression) {
+      problems.push(`${label}: ChangeShownVisualization needs exactly one of 'visualization' or 'visualizationExpression'.`);
+    }
     if (a.type === 'ExecuteST' && !a.code) problems.push(`${label}: ExecuteST needs 'code'.`);
   }
 }

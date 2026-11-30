@@ -1169,6 +1169,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     event: zEvent.optional().describe("Default OnMouseClick."),
     type: z.enum(['ChangeShownVisualization', 'WriteVariable', 'ExecuteST']),
     visualization: z.string().optional().describe("ChangeShownVisualization: target visualization name."),
+    visualizationExpression: z.string().optional().describe("ChangeShownVisualization: STRING expression that names the target at runtime (e.g. a frame parameter 'sBackVisu'), instead of 'visualization'."),
     variable: z.string().optional().describe("WriteVariable: variable (empty = text output variable)."),
     inputType: z.string().optional().describe("WriteVariable: 'Default' or a dialog, e.g. 'VisuDialogs.Numpad'."),
     min: z.union([z.string(), z.number()]).optional(),

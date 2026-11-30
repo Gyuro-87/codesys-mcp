@@ -48,7 +48,7 @@ try:
                     raise ValueError("%s: a frame cannot reference its own visualization." % label)
         for a in s.get(u"actions") or []:
             vu_enum("InputActionEventType", a.get(u"event") or u"OnMouseClick")
-            if a.get(u"type") == u"ChangeShownVisualization":
+            if a.get(u"type") == u"ChangeShownVisualization" and not a.get(u"visualizationExpression"):
                 vu_find_visu_by_name(primary_project, a.get(u"visualization") or u"")
 
     added = []

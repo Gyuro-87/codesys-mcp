@@ -486,10 +486,15 @@ def vu_add_action(project, visu, elem, spec, label):
     kind = spec.get(u"type")
     if kind == u"ChangeShownVisualization":
         target = spec.get(u"visualization")
-        if not target:
-            raise ValueError("%s: ChangeShownVisualization needs 'visualization'." % label)
-        vu_find_visu_by_name(project, target)
-        a = f.create_change_shown_visualization(vu_enum("ChangeShownVisualizationType", "Assignment"), target)
+        expr = spec.get(u"visualizationExpression")
+        if bool(target) == bool(expr):
+            raise ValueError("%s: ChangeShownVisualization needs exactly one of 'visualization' or 'visualizationExpression'." % label)
+        if expr:
+            # target resolved at runtime from a STRING expression (e.g. a frame parameter)
+            a = f.create_change_shown_visualization(vu_enum("ChangeShownVisualizationType", "AssignmentExpression"), expr)
+        else:
+            vu_find_visu_by_name(project, target)
+            a = f.create_change_shown_visualization(vu_enum("ChangeShownVisualizationType", "Assignment"), target)
     elif kind == u"WriteVariable":
         a = f.create_write_variable(
             spec.get(u"variable") or u"",
