@@ -1163,6 +1163,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     height: z.number().int().optional(),
     text: z.string().optional().describe("Static text (Texts.Text), may contain a format like '%d', '%.1f', '%s', '%t[yyyy.MM.dd HH:mm]'."),
     fontSize: z.union([z.number().int().positive(), z.string().min(1)]).optional().describe("Font size in pt (Font variables.Size), or an expression such as 'GVL.iSize'."),
+    url: z.string().optional().describe("WebBrowser: URL (Control variables.URL), a STRING expression: literal in single quotes ('http://...') or a variable."),
+    show: z.union([z.boolean(), z.string().min(1)]).optional().describe("WebBrowser: Show (Control variables.Show), BOOL expression; added WebBrowsers default to TRUE."),
   };
   const zEvent = z.enum(['OnMouseClick', 'OnMouseDown', 'OnMouseUp', 'OnMouseMove', 'OnMouseEnter', 'OnMouseLeave', 'OnValueChanged', 'OnDialogClosed']);
   const zAction = z.object({

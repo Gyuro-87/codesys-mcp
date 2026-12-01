@@ -31,7 +31,23 @@ TEMPLATE_NAMES = {
     "VisuFbCheckbox": "CheckBox",
     "VisuFbComboBoxArray": "ComboBox",
     "VisuFbComboBoxInteger": "ComboBoxInteger",
+    "VisuFbWebBrowser": "WebBrowser",
 }
+
+# Same as VU_TYPE_EXTRA_PATHS in src/scripts/_visu_utils.py: expression
+# properties the tree walk cannot name (no display text on the group node).
+TYPE_EXTRA_PATHS = {
+    "VisuFbWebBrowser": [
+        "Control variables.URL",
+        "Control variables.Show",
+        "Control variables.Back",
+        "Control variables.Forward",
+    ],
+}
+
+
+def extra_paths(elem):
+    return INPUT_PATHS + TYPE_EXTRA_PATHS.get(unicode(elem.ReadOnlyElement.TypeName), [])
 
 pr = se.projects.primary
 app = [o for o in pr.get_children(True) if getattr(o, "is_application", False)][0]
@@ -110,7 +126,7 @@ def collect(elem):
     nodes = elem.ReadOnlyElement.DescriptionTree.TypeNodes
     for k in range(len(nodes)):
         walk(nodes[k], [])
-    for path in INPUT_PATHS:
+    for path in extra_paths(elem):
         try:
             v = elem.get_property(path)
         except Exception:
@@ -155,7 +171,7 @@ def sanitize(elem):
     nodes = elem.ReadOnlyElement.DescriptionTree.TypeNodes
     for k in range(len(nodes)):
         walk(nodes[k], [])
-    for path in INPUT_PATHS:
+    for path in extra_paths(elem):
         try:
             v = elem.get_property(path)
             if isinstance(v, basestring) and v:

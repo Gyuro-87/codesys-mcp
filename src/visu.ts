@@ -103,6 +103,10 @@ export interface ElementShortcuts {
   text?: string;
   /** Font variables.Size: size in pt, or an expression (e.g. 'GVL.iSize'). */
   fontSize?: number | string;
+  /** WebBrowser: Control variables.URL, a STRING expression ('...' literal or variable). */
+  url?: string;
+  /** WebBrowser: Control variables.Show (BOOL expression; true/false -> 'TRUE'/'FALSE'). */
+  show?: string | boolean;
 }
 
 export interface AddElementSpec extends ElementShortcuts {
@@ -128,7 +132,12 @@ const SHORTCUT_PATHS: Record<keyof ElementShortcuts, string> = {
   height: 'Position.Height',
   text: 'Texts.Text',
   fontSize: 'Font variables.Size',
+  url: 'Control variables.URL',
+  show: 'Control variables.Show',
 };
+
+const WEB_URL = 'Control variables.URL';
+const WEB_SHOW = 'Control variables.Show';
 
 /**
  * 'complex' properties the tools can write anyway. Font variables.Size is a
@@ -203,6 +212,21 @@ function checkValue(label: string, prop: CatalogProperty, value: PropValue, prob
       break;
     default:
       if (typeof value !== 'string') problems.push(`${where} expects a string, got ${JSON.stringify(value)}.`);
+      else if (prop.path === WEB_URL) checkWebUrl(where, value, problems);
+  }
+}
+
+/**
+ * The Web Browser URL is a STRING expression. A bare URL is a compile error
+ * (C9 "Unexpected token ':'"); a "..." literal (WSTRING) compiles but the
+ * browser gets a broken relative URL at runtime (SP20 P5, seen in WebVisu).
+ */
+function checkWebUrl(where: string, value: string, problems: string[]): void {
+  const v = value.trim();
+  if (v.startsWith('"')) {
+    problems.push(`${where}: use a STRING literal in single quotes, e.g. '${v.replace(/^"|"$/g, '')}'; a "..." (WSTRING) literal compiles but breaks the URL in WebVisu.`);
+  } else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) {
+    problems.push(`${where}: a literal URL must be in single quotes ('${v}'); unquoted it does not compile.`);
   }
 }
 
@@ -210,8 +234,9 @@ function checkValue(label: string, prop: CatalogProperty, value: PropValue, prob
 function mergeProps(label: string, spec: ElementShortcuts & { props?: Record<string, PropValue> }, problems: string[]): Record<string, PropValue> {
   const out: Record<string, PropValue> = { ...(spec.props ?? {}) };
   for (const key of Object.keys(SHORTCUT_PATHS) as Array<keyof ElementShortcuts>) {
-    const v = spec[key];
-    if (v === undefined) continue;
+    const raw = spec[key];
+    if (raw === undefined) continue;
+    const v = typeof raw === 'boolean' ? (raw ? 'TRUE' : 'FALSE') : raw;
     const path = SHORTCUT_PATHS[key];
     if (path in out && out[path] !== v) problems.push(`${label}: '${key}' and props['${path}'] disagree.`);
     out[path] = v;
@@ -276,6 +301,8 @@ export function prepareAddElements(specs: AddElementSpec[]): PreparedAddElement[
     }
     if (spec.input && spec.type !== 'TextInput') problems.push(`${label}: 'input' is only allowed for TextInput.`);
     const props = mergeProps(label, spec, problems);
+    // Empty Show = "Missing element configuration" warning; the element is meant to be visible.
+    if (t.typeName === 'VisuFbWebBrowser' && !(WEB_SHOW in props)) props[WEB_SHOW] = 'TRUE';
     validateProps(label, props, typeProperties(t), problems);
     validateFrame(label, spec.frame, t.type === 'Frame', problems);
     let actions = spec.actions ? [...spec.actions] : undefined;

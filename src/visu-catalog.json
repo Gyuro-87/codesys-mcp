@@ -5033,6 +5033,88 @@
    "source": "template", 
    "type": "ComboBox", 
    "typeName": "VisuFbComboBoxArray"
+  }, 
+  {
+   "elementName": "BrowserControl", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Interior rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "default": 400, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 300, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 320, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 180, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Control variables.URL"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Control variables.Show"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Control variables.Back"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Control variables.Forward"
+    }
+   ], 
+   "source": "template", 
+   "type": "WebBrowser", 
+   "typeName": "VisuFbWebBrowser"
   }
  ]
 }

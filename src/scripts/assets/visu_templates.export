@@ -50,11 +50,11 @@
         </Dictionary>
         <Single Name="TypeGuid" Type="System.Guid">f18bec89-9fef-401d-9953-2f11739a6808</Single>
         <Null Name="EmbeddedTypeGuids" />
-        <Single Name="Timestamp" Type="long">639294732619834546</Single>
+        <Single Name="Timestamp" Type="long">639317187756669413</Single>
       </Single>
       <Single Name="Object" Type="{f18bec89-9fef-401d-9953-2f11739a6808}" Method="IArchivable">
         <Null Name="LastVisuLanguageModelEntry" />
-        <Single Name="UniqueIdGenerator" Type="string">39</Single>
+        <Single Name="UniqueIdGenerator" Type="string">69</Single>
         <Single Name="VisualElemList" Type="{f285c9a3-7019-446b-b98c-ccec3a0af8fa}" Method="IArchivable">
           <List Name="VisualElementList" Type="{ef9d0b20-c96e-48db-b361-2ded4063150e}">
             <Single Type="{f86c2928-8614-4cca-824b-e819ac4d58c4}" Method="IArchivable">
@@ -1251,6 +1251,116 @@
               <Single Name="ElementVersion" Type="byte">1</Single>
               <Null Name="TabOrder" />
             </Single>
+            <Single Type="{f86c2928-8614-4cca-824b-e819ac4d58c4}" Method="IArchivable">
+              <Array Name="ConfiguredComplexInputs" Type="{1de566f6-72a7-494c-9353-9a418172c96e}" />
+              <List Name="Elements" Type="System.Collections.ArrayList" />
+              <Null Name="VisualElementDescription" />
+              <Single Name="VisualElemMemberList" Type="{17e26cd1-bb9b-47fe-a3d5-18fcd63b9c96}" Method="IArchivable">
+                <List Name="VisualElemMemberList" Type="{a4b83bea-3742-489c-9fe8-d96d68dba7ab}">
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2812299069</Single>
+                    <Single Name="Value" Type="uint">4294967295</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">494569607</Single>
+                    <Single Name="Value" Type="uint">4278190080</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3719097617</Single>
+                    <Single Name="Value" Type="int">0</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1649127785</Single>
+                    <Single Name="Value" Type="int">400</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">357335551</Single>
+                    <Single Name="Value" Type="int">300</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2422045748</Single>
+                    <Single Name="Value" Type="int">320</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2134141914</Single>
+                    <Single Name="Value" Type="int">180</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">550940142</Single>
+                    <Single Name="Value" Type="int">560</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">1473355128</Single>
+                    <Single Name="Value" Type="int">390</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">493260384</Single>
+                    <Single Name="Value" Type="uint">4294967295</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">135947015</Single>
+                    <Single Name="Value" Type="uint">4278190080</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2678395525</Single>
+                    <Single Name="Value" Type="uint">1</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2340015797</Single>
+                    <Single Name="Value" Type="string">HCENTER</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2565699834</Single>
+                    <Single Name="Value" Type="string">VCENTER</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">390574330</Single>
+                    <Single Name="Value" Type="string"></Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">571893170</Single>
+                    <Single Name="Value" Type="string"></Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">3734058945</Single>
+                    <Single Name="Value" Type="string"></Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2597686782</Single>
+                    <Single Name="Value" Type="bool">False</Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2179181546</Single>
+                    <Single Name="Value" Type="string"></Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">2928617338</Single>
+                    <Single Name="Value" Type="string"></Single>
+                  </Single>
+                  <Single Type="{c694e3a2-5c0b-4177-ab35-cb06bd5a6a02}" Method="IArchivable">
+                    <Single Name="Id" Type="long">728663958</Single>
+                    <Single Name="Value" Type="string"></Single>
+                  </Single>
+                </List>
+              </Single>
+              <Single Name="VisualElementName" Type="string">BrowserControl</Single>
+              <Single Name="VisualElementTypeName" Type="string">VisuFbWebBrowser</Single>
+              <Single Name="VisualElementIsRectangle" Type="bool">True</Single>
+              <Single Name="VisualElementIdentifier" Type="string">WebBrowser</Single>
+              <Null Name="VisualElementOfflinePaintCommands" />
+              <Null Name="VisualElementFrameInformation" />
+              <Dictionary Type="System.Collections.Hashtable" Name="VisualElementInputActions" />
+              <Single Name="VisualElementIdentification" Type="System.Guid">7c7474b2-cbd9-44e8-a3f5-e33879525cb5</Single>
+              <Single Name="VisualElementOwningObjectGuid" Type="System.Guid">c39ac3b4-53c9-488a-8396-f744481ae297</Single>
+              <Array Name="LMGuids" Type="System.Guid" />
+              <Dictionary Type="System.Collections.Hashtable" Name="SubElements" />
+              <Single Name="VisualElementId" Type="int">2</Single>
+              <List Name="UserManagementAccessRights" Type="System.Collections.ArrayList" />
+              <Single Name="AnimationDuration" Type="string">0</Single>
+              <Single Name="BringToForeground" Type="string"></Single>
+              <Single Name="ElementVersion" Type="byte">1</Single>
+              <Null Name="TabOrder" />
+            </Single>
           </List>
           <Single Name="BackgroundBitmapId" Type="string"></Single>
           <Single Name="BackgroundColor" Type="int">16777215</Single>
@@ -1294,10 +1404,10 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">HasInputAccessIntern</Single>
+                  <Single Type="string">Update</Single>
                 </Key>
                 <Value>
-                  <Single Type="System.Guid">65338200-4eb3-5432-99a6-dcb28135a56f</Single>
+                  <Single Type="System.Guid">aae12d4d-4832-47e5-bd0f-36f4f4ee60ca</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1350,26 +1460,10 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">Update</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">aae12d4d-4832-47e5-bd0f-36f4f4ee60ca</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
                   <Single Type="string">SetClientData</Single>
                 </Key>
                 <Value>
                   <Single Type="System.Guid">ad2a94d7-56d4-4a0c-b079-d694012028fc</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
-                  <Single Type="string">HasVisibilityAccessIntern</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">ef414572-b89d-5cb3-ad72-a69162439829</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1406,10 +1500,10 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">SetVisuFlagsInternal</Single>
+                  <Single Type="string">HasVisibilityAccessIntern</Single>
                 </Key>
                 <Value>
-                  <Single Type="System.Guid">93399b9b-5770-47c3-a765-e654c2e835d6</Single>
+                  <Single Type="System.Guid">ef414572-b89d-5cb3-ad72-a69162439829</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1446,10 +1540,34 @@
               </Entry>
               <Entry>
                 <Key>
+                  <Single Type="string">HasInputAccessIntern</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">65338200-4eb3-5432-99a6-dcb28135a56f</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
                   <Single Type="string">Initialize</Single>
                 </Key>
                 <Value>
                   <Single Type="System.Guid">6057d50e-5ddc-48b0-a4fd-9900595a5ac8</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
+                  <Single Type="string">SetVisuFlagsInternal</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">93399b9b-5770-47c3-a765-e654c2e835d6</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
+                  <Single Type="string">Destruct</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">42e8d5fd-1a9b-412a-8bc0-905c3cc90ede</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1466,14 +1584,6 @@
                 </Key>
                 <Value>
                   <Single Type="System.Guid">d5df9ee6-4eae-429d-9a13-45b64dc753eb</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
-                  <Single Type="string">ElementInfo</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">bd27339f-614d-4e45-b1e1-22e73adb8784</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1582,10 +1692,10 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">Destruct</Single>
+                  <Single Type="string">ElementInfo</Single>
                 </Key>
                 <Value>
-                  <Single Type="System.Guid">42e8d5fd-1a9b-412a-8bc0-905c3cc90ede</Single>
+                  <Single Type="System.Guid">bd27339f-614d-4e45-b1e1-22e73adb8784</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1668,14 +1778,6 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">ExecuteMouseEnter</Single>
-                </Key>
-                <Value>
-                  <Single Type="System.Guid">ce9469a2-dba4-4733-83ff-01fcc05c582e</Single>
-                </Value>
-              </Entry>
-              <Entry>
-                <Key>
                   <Single Type="string">ExecuteMouseDblClick</Single>
                 </Key>
                 <Value>
@@ -1732,10 +1834,10 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">ExecuteValueChanged</Single>
+                  <Single Type="string">ExecuteKeyDown</Single>
                 </Key>
                 <Value>
-                  <Single Type="System.Guid">15f696a6-812e-48b5-80f9-844e0311d979</Single>
+                  <Single Type="System.Guid">b86314c4-166c-4091-a37c-cc05911df903</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1756,18 +1858,26 @@
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">ExecuteMouseLeave</Single>
+                  <Single Type="string">ExecuteValueChanged</Single>
                 </Key>
                 <Value>
-                  <Single Type="System.Guid">d87cc1a4-beca-4e59-9d7a-953b01986470</Single>
+                  <Single Type="System.Guid">15f696a6-812e-48b5-80f9-844e0311d979</Single>
                 </Value>
               </Entry>
               <Entry>
                 <Key>
-                  <Single Type="string">ExecuteKeyDown</Single>
+                  <Single Type="string">ExecuteMouseEnter</Single>
                 </Key>
                 <Value>
-                  <Single Type="System.Guid">b86314c4-166c-4091-a37c-cc05911df903</Single>
+                  <Single Type="System.Guid">ce9469a2-dba4-4733-83ff-01fcc05c582e</Single>
+                </Value>
+              </Entry>
+              <Entry>
+                <Key>
+                  <Single Type="string">ExecuteMouseLeave</Single>
+                </Key>
+                <Value>
+                  <Single Type="System.Guid">d87cc1a4-beca-4e59-9d7a-953b01986470</Single>
                 </Value>
               </Entry>
               <Entry>
@@ -1785,7 +1895,7 @@
           </Single>
           <Single Name="DialogDut" Type="System.Guid">a1a35fd3-af51-4332-96fe-e6eb1113a1eb</Single>
         </Single>
-        <Single Name="LastUsedIdForIdentifier" Type="int">4</Single>
+        <Single Name="LastUsedIdForIdentifier" Type="int">5</Single>
         <Single Name="TextDocument" Type="{f3878285-8e4f-490b-bb1b-9acbb7eb04db}" Method="IArchivable">
           <Single Name="TextBlobForSerialisation" Type="string">VAR_IN_OUT
 	

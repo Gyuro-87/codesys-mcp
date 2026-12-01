@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added: Web Browser element (`WebBrowser`)
+
+- `add_visu_elements` adds the toolbox "Web Browser" (`VisuFbWebBrowser`, no `VisualElementType` value) from the bundled template export like the text field; shortcuts `url` (`Control variables.URL`) and `show` (`Control variables.Show`, `true`/`false` -> `TRUE`/`FALSE`). An added WebBrowser gets `Show = TRUE` unless given (empty Show = compiler warning "Missing element configuration"). `Control variables.Back` / `.Forward` are settable through `props`.
+- The URL is a STRING expression: a `"..."` literal is refused (it compiles, but WebVisu gets a broken relative URL, seen on SP20 P5), a bare `http://...` is refused (compile error C9); use `'http://...'` or a variable.
+- `get_visualization` reads the four control variables. Their group nodes in the description tree have no display text, so the tree walk could not name them (all collapsed to `Control variables.Variable`, which `get_property` rejects); `VU_TYPE_EXTRA_PATHS` lists them per type name.
+- The template element was copied from a hand-made one into `VIS_Templates` (`C:\Temp\VisuProbe2`) and the catalog entry appended. The catalog was **not** regenerated as a whole: on a project with an uninstalled device the generator returns fewer paths for other types (no `Center.*`, TextField 45 -> 5), see `CLAUDE.md` pitfall 17.
+- Live-verified on SP20 P5 / Control Win V3 x64 (2026-12-01, copy of McpDemo): bad URLs (`"..."`, bare) refused with nothing changed; two WebBrowsers added (default `Show = TRUE`, `show: false`, `Back` via props), updated (URL, Show, Back cleared, Forward, Rotation, Invisible), read back with `get_visualization`; compile 0 errors, 0 warnings.
+
 ### Added: change shown visualization by expression
 
 - `add_visu_elements` / `update_visu_elements`: a `ChangeShownVisualization` action takes `visualizationExpression` (a STRING expression, e.g. a frame parameter `sBackVisu`) instead of `visualization`; exactly one of the two. It creates the action with `ChangeShownVisualizationType.AssignmentExpression` (native export: `AssignExpr`, `Type = AssignExpression`); the target is not checked at write time.

@@ -183,6 +183,15 @@ def vu_shape(elem):
     return None
 
 
+# Expression properties whose intermediate tree nodes have no display text, so
+# the walk cannot name them (they collapse to '<group>.Variable'); the paths
+# below are the property editor names and work with get/set_property.
+VU_TYPE_EXTRA_PATHS = {
+    u"VisuFbWebBrowser": (u"Control variables.URL", u"Control variables.Show",
+                          u"Control variables.Back", u"Control variables.Forward"),
+}
+
+
 def vu_property_nodes(elem):
     """[(display path, accepts_expression)] of the element's leaf properties."""
     lp = vu_localizer()
@@ -208,8 +217,9 @@ def vu_property_nodes(elem):
     nodes = elem.ReadOnlyElement.DescriptionTree.TypeNodes
     for k in range(len(nodes)):
         walk(nodes[k], [])
+    extra = VU_TYPE_EXTRA_PATHS.get(_to_unicode(elem.ReadOnlyElement.TypeName), ())
     for p, ex in ((u"Input configuration.Tap.Variable", True), (u"Input configuration.Tap.Tap FALSE", False),
-                  (u"Input configuration.Toggle.Variable", True)):
+                  (u"Input configuration.Toggle.Variable", True)) + tuple((x, True) for x in extra):
         if p not in seen:
             out.append((p, ex))
     return out
