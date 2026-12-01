@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 — 2026-12-01
+
+Web Browser element, change shown visualization by expression, visualization fixes (interface read mode, point based elements, `Use gradient color`, `Radius setting`) and a watcher fix (0.3.2: unreadable command files no longer block the queue). All live-verified on SP20 P5; the gradient / radius writes also on a CODESYS Control for Raspberry Pi device.
 
 ### Fixed
 
