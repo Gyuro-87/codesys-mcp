@@ -234,6 +234,9 @@ def vu_read_props(elem):
     for path in vu_property_paths(elem):
         if path.startswith(u"References"):
             continue
+        if path in VU_LAZY_MEMBERS:
+            props[path] = vu_lazy_read(elem, path)
+            continue
         try:
             props[path] = vu_value(elem.get_property(path))
         except Exception:
@@ -367,17 +370,145 @@ def vu_unique_name(visu, base):
     return u"%s_%d" % (base, i)
 
 
-def vu_set_props(elem, props, label):
+# get/set_property only resolve a path whose member exists in the element's
+# member list (and whose node is visible). These members are not created with
+# the element (SP20 P5: a new Button / Rectangle / Polygon / Pie has no
+# m_bUseGradient member, the IDE adds it on the first edit). A member holding
+# the default value is dropped when the object is stored, so a missing member
+# means "default". get/set_property fail while the member is missing and also
+# after it was reset to the default, so these paths bypass them: vu_lazy_read
+# reads the member list, vu_lazy_write sets or adds the member through the
+# object manager. path -> (type node name, default value).
+VU_LAZY_MEMBERS = {
+    u"Use gradient color": (u"m_bUseGradient", False),
+}
+
+
+def vu_lazy_node_crc(elem, path):
+    """CRC id of the type node behind a VU_LAZY_MEMBERS path, None if the
+    element type has no such node."""
+    node_name = VU_LAZY_MEMBERS[path][0]
+    nodes = elem.ReadOnlyElement.DescriptionTree.TypeNodes
+    for k in range(len(nodes)):
+        if nodes[k].Name == node_name and nodes[k].ChildCount == 0:
+            return nodes[k].CRCIdNumber
+    return None
+
+
+def vu_lazy_read(elem, path):
+    """Current value of a VU_LAZY_MEMBERS path from the member list (missing
+    member = default)."""
+    crc = vu_lazy_node_crc(elem, path)
+    m = elem.ReadOnlyElement.MemberList.GetVisualElemMemberByTypeNodeId(crc)
+    return VU_LAZY_MEMBERS[path][1] if m is None or m.Value is None else vu_value(m.Value)
+
+
+def vu_lazy_write(visu, elem, path, value):
+    """Write a VU_LAZY_MEMBERS path through the object manager: set the
+    member's value, or add the member when it is missing (get/set_property
+    are unreliable for these: they fail while the member is missing and
+    after it was reset to the default)."""
+    node_name = VU_LAZY_MEMBERS[path][0]
+    crc = vu_lazy_node_crc(elem, path)
+    uid = elem.ReadOnlyElement.Identification
+    member_type = _vu_assembly("VisualElem.plugin").GetType("_3S.CoDeSys.VisualElem.VisualElemMember")
+    om = vu_object_manager()
+    handle, guid = _vu_handle_guid(visu)
+    mo = om.GetObjectToModify(handle, guid)
+    done = False
+    try:
+        for el in mo.Object.VisualElemList:
+            if el.Identification == uid:
+                m = el.MemberList.GetVisualElemMemberByTypeNodeId(crc)
+                if m is not None:
+                    m.Value = value
+                else:
+                    args = System.Array[System.Object]([System.Int64(crc), node_name, value])
+                    el.MemberList.Add(System.Activator.CreateInstance(member_type, args))
+                done = True
+                break
+    finally:
+        om.SetObject(mo, done, None)
+    if not done:
+        raise RuntimeError("element %s not found in the modifiable visualization" % vu_uid(elem))
+
+
+def _vu_missing_prop_error(label, path):
+    if path.startswith(u"Radius setting."):
+        return ValueError("%s: '%s' is not available here: it exists on RoundedRectangle only, needs a device "
+                          "that supports a configurable radius (CODESYS 'ConfigurableRoundRectRadius'; "
+                          "e.g. not CODESYS Control Win), and 'Radius setting.Value' also needs "
+                          "'Radius setting.Radius' = VISU_ST_EXPLICIT (set both in one call)." % (label, path))
+    return ValueError("%s: unknown property '%s'." % (label, path))
+
+
+_VU_NO_PROP = object()
+
+
+def vu_planned_old(elem, path, props):
+    """Current value for the diff of a path get_property cannot resolve yet:
+    the initial value of a lazy member the type has (VU_LAZY_MEMBERS), None
+    for 'Radius setting.Value' made visible by 'Radius setting.Radius' =
+    VISU_ST_EXPLICIT in the same call, else _VU_NO_PROP."""
+    if path in VU_LAZY_MEMBERS and vu_lazy_node_crc(elem, path) is not None:
+        return vu_lazy_read(elem, path)
+    if path == u"Radius setting.Value" and (props or {}).get(u"Radius setting.Radius") == u"VISU_ST_EXPLICIT":
+        try:
+            elem.get_property(u"Radius setting.Radius")
+            return None
+        except Exception:
+            pass
+    return _VU_NO_PROP
+
+
+def vu_prop_order(props):
+    """Sorted paths, except that 'Radius setting.Value' (visible only with
+    Radius = VISU_ST_EXPLICIT) goes before 'Radius setting.Radius' when the
+    call switches the radius type away from VISU_ST_EXPLICIT."""
+    paths = sorted(props.keys())
+    r, v = u"Radius setting.Radius", u"Radius setting.Value"
+    if r in paths and v in paths and props[r] != u"VISU_ST_EXPLICIT":
+        paths.remove(v)
+        paths.insert(paths.index(r), v)
+    return paths
+
+
+def vu_set_props(elem, props, label, visu=None):
     """Apply {path: value}; returns [(path, old, new)]. Raises on the first
-    failing path (CODESYS rejects unknown paths)."""
+    failing path (CODESYS rejects unknown paths). VU_LAZY_MEMBERS paths are
+    written through the object manager (needs visu). Order: vu_prop_order."""
     changes = []
-    for path in sorted(props.keys()):
+    for path in vu_prop_order(props):
         value = props[path]
+        if path in VU_LAZY_MEMBERS:
+            if visu is None or vu_lazy_node_crc(elem, path) is None:
+                raise _vu_missing_prop_error(label, path)
+            if value is None:
+                value = VU_LAZY_MEMBERS[path][1]
+            old = vu_lazy_read(elem, path)
+            if old != value:
+                vu_lazy_write(visu, elem, path, value)
+                elem = vu_refetch(visu, elem)
+                now = vu_lazy_read(elem, path)
+                if now != value:
+                    raise ValueError("%s: '%s' reads back %r after writing %r." % (label, path, now, value))
+                changes.append((path, old, value))
+            continue
         try:
             raw = elem.get_property(path)
             old = vu_value(raw)
         except Exception:
-            raise ValueError("%s: unknown property '%s'." % (label, path))
+            if visu is None:
+                raise _vu_missing_prop_error(label, path)
+            # Retry once on a fresh wrapper: an earlier path of this call may
+            # have made this one visible ('Radius setting.Radius' =
+            # VISU_ST_EXPLICIT -> 'Radius setting.Value').
+            elem = vu_refetch(visu, elem)
+            try:
+                raw = elem.get_property(path)
+                old = vu_value(raw)
+            except Exception:
+                raise _vu_missing_prop_error(label, path)
         if value is None:
             value = u""
         font_size = raw is not None and hasattr(raw, "Expression") and hasattr(raw, "Unit")

@@ -28,11 +28,15 @@ try:
         seen.add(uid)
         label = u"%s (%s)" % (u.get(u"element"), uid)
         diffs = []
-        for path in sorted((u.get(u"props") or {}).keys()):
+        for path in vu_prop_order(u.get(u"props") or {}):
             try:
+                if path in VU_LAZY_MEMBERS:
+                    raise LookupError(path)  # read from the member list
                 old = vu_value(e.get_property(path))
             except Exception:
-                raise ValueError("%s: unknown property '%s' for %s." % (label, path, _to_unicode(e.ReadOnlyElement.TypeName)))
+                old = vu_planned_old(e, path, u.get(u"props"))
+                if old is _VU_NO_PROP:
+                    raise _vu_missing_prop_error(u"%s [%s]" % (label, _to_unicode(e.ReadOnlyElement.TypeName)), path)
             new = u.get(u"props")[path]
             if new is None:
                 new = u""
@@ -69,7 +73,7 @@ try:
         for e, u, label, diffs in plan:
             applied = diffs
             if not dry and diffs:
-                changes = vu_set_props(e, u.get(u"props") or {}, label)
+                changes = vu_set_props(e, u.get(u"props") or {}, label, visu)
                 if u.get(u"frame"):
                     changes += vu_apply_frame(primary_project, visu, e, u[u"frame"], label)
                 for a in u.get(u"addActions") or []:

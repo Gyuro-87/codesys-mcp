@@ -65,7 +65,7 @@ try:
                 base = _to_unicode(e.ReadOnlyElement.ElementName) or u"Element"
                 props[u"Element name"] = vu_unique_name(visu, base)
             label = u"%s (%s)" % (label, vu_uid(e))
-            changes = vu_set_props(e, props, label)
+            changes = vu_set_props(e, props, label, visu)
             if s.get(u"frame"):
                 changes += vu_apply_frame(primary_project, visu, e, s[u"frame"], label)
             for a in s.get(u"actions") or []:

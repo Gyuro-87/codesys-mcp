@@ -18,7 +18,7 @@ IPC_BASE_DIR = "{IPC_BASE_DIR}"
 COMMANDS_DIR = os.path.join(IPC_BASE_DIR, "commands")
 RESULTS_DIR = os.path.join(IPC_BASE_DIR, "results")
 POLL_INTERVAL = 50  # milliseconds
-WATCHER_VERSION = "0.3.1"
+WATCHER_VERSION = "0.3.2"
 
 # --- Error capture file (written before anything else can fail) ---
 _ERROR_FILE = os.path.join(IPC_BASE_DIR, "watcher_error.txt")
@@ -174,6 +174,16 @@ try:
         # source without a "# -*- coding: utf-8 -*-" header.
         exec(code, globs)
 
+    def _remove_command_files(command_path, request_id):
+        try:
+            if os.path.exists(command_path):
+                os.remove(command_path)
+            sp = os.path.join(COMMANDS_DIR, "%s.py" % request_id)
+            if os.path.exists(sp):
+                os.remove(sp)
+        except Exception as rm_err:
+            _log("Cleanup failed for %s: %s" % (request_id, rm_err))
+
     def process_command(command_file):
         """Process a single command. File I/O on bg thread, exec on primary thread."""
         command_path = os.path.join(COMMANDS_DIR, command_file)
@@ -199,6 +209,9 @@ try:
                 "error": "Read error: %s" % read_err,
                 "timestamp": time.time(),
             }))
+            # Remove the unreadable command too, otherwise the worker picks
+            # the same file again every poll and every later command waits.
+            _remove_command_files(command_path, request_id)
             return
 
         # Cross-thread communication
@@ -299,14 +312,7 @@ try:
             }))
 
         # Cleanup command and script files
-        try:
-            if os.path.exists(command_path):
-                os.remove(command_path)
-            sp = os.path.join(COMMANDS_DIR, "%s.py" % request_id)
-            if os.path.exists(sp):
-                os.remove(sp)
-        except:
-            pass
+        _remove_command_files(command_path, request_id)
 
 
     def worker():

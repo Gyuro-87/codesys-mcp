@@ -300,6 +300,12 @@
      "expression": true, 
      "kind": "expression", 
      "path": "Input configuration.Toggle.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Use gradient color"
     }
    ], 
    "source": "builtin", 
@@ -605,6 +611,27 @@
      "expression": true, 
      "kind": "expression", 
      "path": "Input configuration.Toggle.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Use gradient color"
+    }, 
+    {
+     "enumValues": [
+      "VISU_ST_STYLE", 
+      "VISU_ST_RELATIVE", 
+      "VISU_ST_EXPLICIT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Radius setting.Radius"
+    }, 
+    {
+     "expression": false, 
+     "kind": "int", 
+     "path": "Radius setting.Value"
     }
    ], 
    "source": "builtin", 
@@ -910,6 +937,12 @@
      "expression": true, 
      "kind": "expression", 
      "path": "Input configuration.Toggle.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Use gradient color"
     }
    ], 
    "source": "builtin", 
@@ -1186,6 +1219,12 @@
      "expression": true, 
      "kind": "expression", 
      "path": "Input configuration.Toggle.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Use gradient color"
     }
    ], 
    "source": "builtin", 
@@ -1462,6 +1501,12 @@
      "expression": true, 
      "kind": "expression", 
      "path": "Input configuration.Toggle.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Use gradient color"
     }
    ], 
    "source": "builtin", 
@@ -1738,6 +1783,12 @@
      "expression": true, 
      "kind": "expression", 
      "path": "Input configuration.Toggle.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Use gradient color"
     }
    ], 
    "source": "builtin", 
@@ -2285,6 +2336,12 @@
      "expression": true, 
      "kind": "expression", 
      "path": "Input configuration.Toggle.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Use gradient color"
     }
    ], 
    "source": "builtin", 
@@ -2878,6 +2935,12 @@
      "expression": true, 
      "kind": "expression", 
      "path": "Input configuration.Toggle.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Use gradient color"
     }
    ], 
    "source": "builtin", 
