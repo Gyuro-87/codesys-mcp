@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- `set_visualization_interface` in read mode (no `declaration`) failed with `name 'ensure_project_open' is not defined`: the server passes the read-only helper set there (`require_project_open`), the script always called `ensure_project_open`. Read mode now calls `require_project_open`, write mode `ensure_project_open`; a unit test renders the script with the helper set the server really passes (the old test used the read-write set for all scripts).
+- `get_visualization` failed with "Position.X not found" on visualizations with point based elements (Line, Polygon, Polyline, BezierCurve have no `Position.*`; seen on two visualizations of a user project). Missing position properties read as `null` and are left out of the element JSON. The same cause broke adding an input action to such an element (the commit write-back of pitfall 20 wrote `Position.X`); it now falls back to `Center.X`.
+- Live-verified on SP20 P5 (2026-12-01): interface read; Line with a ChangeShownVisualization action added, read back, compile 0 errors 0 warnings; two user-project visualizations with point based elements (68 elements / 1 Line, 45 elements / 4 Lines) read without error. Runtime behaviour of an action on a Line was not tested in WebVisu.
+
 ### Added: Web Browser element (`WebBrowser`)
 
 - `add_visu_elements` adds the toolbox "Web Browser" (`VisuFbWebBrowser`, no `VisualElementType` value) from the bundled template export like the text field; shortcuts `url` (`Control variables.URL`) and `show` (`Control variables.Show`, `true`/`false` -> `TRUE`/`FALSE`). An added WebBrowser gets `Show = TRUE` unless given (empty Show = compiler warning "Missing element configuration"). `Control variables.Back` / `.Forward` are settable through `props`.

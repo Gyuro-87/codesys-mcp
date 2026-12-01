@@ -6,10 +6,15 @@ PAYLOAD_B64 = "{PAYLOAD_B64}"
 # Payload: {declaration?: str (omitted = read only), dryRun: bool}
 
 try:
-    primary_project = ensure_project_open(PROJECT_FILE_PATH)
     p = vu_decode_payload(PAYLOAD_B64)
     dry = bool(p.get(u"dryRun"))
     decl = p.get(u"declaration")
+    # Read mode gets the read-only helper set (require_project_open only),
+    # write mode the read-write set (ensure_project_open only).
+    if decl is None:
+        primary_project = require_project_open(PROJECT_FILE_PATH)
+    else:
+        primary_project = ensure_project_open(PROJECT_FILE_PATH)
     visu = vu_resolve_visu(primary_project, VISU_PATH, writable=decl is not None)
     old = vu_read_interface(visu)
     result = {

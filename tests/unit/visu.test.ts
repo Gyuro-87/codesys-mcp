@@ -145,6 +145,29 @@ describe('visu payload', () => {
       expect(script, name).not.toMatch(/\{(PAYLOAD_B64|VISU_PATH|PROJECT_FILE_PATH|TEMPLATE_FILE|PARENT_PATH)\}/);
     }
   });
+
+  it('calls only the project helper of the helper set the server passes', () => {
+    // server.ts: read-only tools get require_project_open; set_visualization_interface
+    // gets the read-only set when no declaration is given, so ensure_project_open
+    // may only be called in its write branch.
+    const sm = new ScriptManager(path.join(__dirname, '../../src/scripts'));
+    const ro = ['_text_utils', 'require_project_open', 'find_object_by_path', '_visu_utils'];
+    for (const name of ['list_visualizations', 'get_visualization', 'set_visualization_interface']) {
+      const script = sm.prepareScriptWithHelpers(name, {
+        PROJECT_FILE_PATH: 'C:/p.project', VISU_PATH: 'Application/VIS_X', PARENT_PATH: '',
+        PAYLOAD_B64: encodeVisuPayload({}),
+      }, ro);
+      expect(script, name).toContain('def require_project_open');
+      expect(script, name).not.toContain('def ensure_project_open');
+      const body = script.slice(script.lastIndexOf('try:'));
+      if (name === 'set_visualization_interface') {
+        expect(body).toMatch(/if decl is None:\s+primary_project = require_project_open\(PROJECT_FILE_PATH\)\s+else:\s+primary_project = ensure_project_open\(/);
+        expect(body.indexOf('ensure_project_open(')).toBeGreaterThan(body.indexOf('if decl is None:'));
+      } else {
+        expect(body, name).not.toContain('ensure_project_open(');
+      }
+    }
+  });
 });
 
 describe('visu formatting', () => {
@@ -175,6 +198,15 @@ describe('visu formatting', () => {
     const e = shapeElement(raw, true) as { properties: Record<string, unknown> };
     expect(Object.keys(e.properties)).toHaveLength(7);
     expect(e.properties['Center.X']).toBe(12);
+  });
+
+  it('leaves out the position of point based elements (no Position.*)', () => {
+    const line = shapeElement({ ...raw, typeName: 'VisuFbElemLine', elementName: 'Line', shape: null, x: null, y: null, width: null, height: null }, false) as Record<string, unknown>;
+    expect(line.type).toBe('Line');
+    expect(line).not.toHaveProperty('x');
+    expect(line).not.toHaveProperty('width');
+    const rect = shapeElement(raw, false) as Record<string, unknown>;
+    expect(rect).toMatchObject({ x: 1, y: 2, width: 3, height: 4 });
   });
 
   it('keeps the CODESYS TypeName of element types unknown to the tools', () => {

@@ -442,14 +442,12 @@ export function shapeElement(raw: RawElement, includeDefaults: boolean): Record<
     if (!includeDefaults && isDefault(value, prop)) continue;
     props[path] = value;
   }
-  const out: Record<string, unknown> = {
-    uid: raw.uid,
-    index: raw.index,
-    type,
-    name: raw.name,
-    x: raw.x, y: raw.y, width: raw.width, height: raw.height,
-    properties: props,
-  };
+  const out: Record<string, unknown> = { uid: raw.uid, index: raw.index, type, name: raw.name };
+  // Point based elements (Line, Polygon, ...) have no Position.*: null, left out.
+  for (const [k, v] of [['x', raw.x], ['y', raw.y], ['width', raw.width], ['height', raw.height]] as const) {
+    if (v !== null && v !== undefined) out[k] = v;
+  }
+  out.properties = props;
   if (!cat) out.typeName = raw.typeName; // unknown to the tools: kept as is
   if (raw.frame) out.frame = raw.frame;
   if (raw.inputEvents?.length) out.inputEvents = raw.inputEvents;

@@ -293,6 +293,16 @@ def vu_input_events(elem):
     return out
 
 
+def vu_opt_prop(elem, path):
+    """Value of path, or None when the element has no such property (point
+    based elements such as Line / Polygon / Polyline / BezierCurve have no
+    Position.*)."""
+    try:
+        return vu_value(elem.get_property(path))
+    except Exception:
+        return None
+
+
 def vu_element_json(elem, index, include_props=True):
     ro = elem.ReadOnlyElement
     d = {
@@ -303,10 +313,10 @@ def vu_element_json(elem, index, include_props=True):
         u"elementName": _to_unicode(ro.ElementName),
         u"shape": vu_shape(elem),
         u"name": vu_value(elem.get_property("Element name")),
-        u"x": vu_value(elem.get_property("Position.X")),
-        u"y": vu_value(elem.get_property("Position.Y")),
-        u"width": vu_value(elem.get_property("Position.Width")),
-        u"height": vu_value(elem.get_property("Position.Height")),
+        u"x": vu_opt_prop(elem, "Position.X"),
+        u"y": vu_opt_prop(elem, "Position.Y"),
+        u"width": vu_opt_prop(elem, "Position.Width"),
+        u"height": vu_opt_prop(elem, "Position.Height"),
     }
     if include_props:
         d[u"properties"] = vu_read_props(elem)
@@ -525,7 +535,14 @@ def vu_add_action(project, visu, elem, spec, label):
     # add_input_action alone does not refresh the generated input code of the
     # visualization: the action is stored, but stays dead at runtime until the
     # next modification. Writing a property back (same value) commits it.
-    elem.set_property("Position.X", elem.get_property("Position.X"))
+    # Point based elements have no Position.X; Center.X exists on all types.
+    for path in ("Position.X", "Center.X"):
+        try:
+            v = elem.get_property(path)
+        except Exception:
+            continue
+        elem.set_property(path, v)
+        break
     return (u"action.%s" % event, None, u"%s" % a)
 
 
