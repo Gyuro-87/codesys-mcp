@@ -471,14 +471,18 @@ export function formatVisuIndex(items: VisuSummary[], start: StartMap = {}): str
   return `${items.length} visualization(s):\n${lines.join('\n')}${notes.length ? '\n\n' + notes.join('\n') : ''}`;
 }
 
-export function formatVisualization(raw: RawVisualization, includeDefaults: boolean): string {
-  const body = {
+/** JSON body of get_visualization; also the content of a mirror's .visu.json. */
+export function visualizationBody(raw: RawVisualization, includeDefaults: boolean): Record<string, unknown> {
+  return {
     path: raw.path,
     guid: raw.guid,
     interface: raw.interface,
     elements: raw.elements.map((e) => shapeElement(e, includeDefaults)),
   };
-  return `Visualization ${raw.path}: ${raw.elements.length} element(s)\n${JSON.stringify(body, null, 2)}`;
+}
+
+export function formatVisualization(raw: RawVisualization, includeDefaults: boolean): string {
+  return `Visualization ${raw.path}: ${raw.elements.length} element(s)\n${JSON.stringify(visualizationBody(raw, includeDefaults), null, 2)}`;
 }
 
 interface Change { field: string; old: unknown; new: unknown }

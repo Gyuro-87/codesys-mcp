@@ -1,0 +1,11 @@
+{
+  "libraries": [
+    {
+      "library_manager": "Device/Plc Logic/Application",
+      "name": "#Standard",
+      "namespace": "Standard",
+      "placeholder": true,
+      "resolution": "Standard, 3.5.18.0 (System)"
+    }
+  ]
+}

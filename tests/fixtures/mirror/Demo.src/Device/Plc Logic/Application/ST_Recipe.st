@@ -1,0 +1,6 @@
+(*@mirror DECLARATION*)
+TYPE ST_Recipe :
+STRUCT
+	rSetpoint : REAL;
+END_STRUCT
+END_TYPE

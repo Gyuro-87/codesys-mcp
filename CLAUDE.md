@@ -135,6 +135,9 @@ The `set_device_parameter.py` and `create_project_archive.py` scripts have multi
 
 25. **`get_property` / `set_property` resolve only paths backed by an existing, visible member.** A path whose member is not in the element's member list fails with "The property <...> was not found" although its node is in the description tree; a member holding the default value is dropped when the object is stored (new Button / Rectangle / Polygon / Pie: no `m_bUseGradient`). After resetting such a member to the default, `get_property` may still answer while `set_property` fails. Such paths go through `VU_LAZY_MEMBERS` (`vu_lazy_read` from the member list, `vu_lazy_write` via `GetObjectToModify` -> `VisualObject.VisualElemList` -> `MemberList` (`VisualElemMember(Id, path, Value)`) -> `SetObject`). Node attributes also hide paths: `VisibleIf` (e.g. `Radius setting.Value` only with `Radius = VISU_ST_EXPLICIT`) and device checks (`CheckTVSupport=ConfigurableRoundRectRadius`: radius only on devices that support it, not on Control Win; `CheckSupportGradientFill` did not block the gradient member on Control Win). The catalog generator therefore misses such paths; add them by hand.
 
+26. **PLCopenXML export (`export_xml`) facts, SP20 P5.** The second positional argument is the reporter: use keywords (`objects=, path=, recursive=`); without `path` it returns the text. An IL body is dropped silently (empty `<ST>`). The export of a method / action / transition also holds the body of the owner POU; a property accessor exports nothing alone, only through its property with `recursive=True`. Bodies are stable across a project reopen, only the header timestamps change. `import_xml` does not create the wires of a CFC. FBD, LD and IL share `NWLImplementationObject`; `DefaultViewMode` (`Fbd` / `Ld` / `Il`) tells them apart. Details: probe notes in `dev/SPEC_SOURCE_MIRROR.md`.
+27. **Native export is not a stable text format** (SFC step names / attributes and generated visualization members change after a project reopen) and asks a modal overwrite question if the target file exists: always export to a new file name.
+
 ## Development workflow
 
 ```powershell
@@ -144,7 +147,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (204 currently; codesys-detect registry parsing fails off Windows)
+# All tests (251 currently; codesys-detect registry parsing fails off Windows)
 npm test
 
 # Type check only
@@ -194,6 +197,6 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - `ARCHITECTURE.md` - IPC protocol, atomic-write strategy, watcher internals.
 - `CHANGELOG.md` - per-version detail; 0.6.0 substrate justification, 0.6.1 simplification cuts, 0.6.2 deep-test bug fixes.
 - `dev/SMOKE_TEST.md` - manual sequence after substantive changes.
-- `dev/SPEC_SOURCE_MIRROR.md` - spec (reviewed 2026-12-14, probes pending): source mirror export / diff / import, PLCopenXML.
+- `dev/SPEC_SOURCE_MIRROR.md` - spec and probe notes: source mirror export / diff (step A, `src/mirror/`), import and PLCopenXML (step B).
 - `dev/PLAN_SOURCE_MIRROR.md` - work plan with stop points for step A (0.15.0) of the source mirror.
 - `dev/check-scripts.ps1` - static checker (ASCII, template refs, orphans).

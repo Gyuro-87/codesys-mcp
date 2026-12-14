@@ -1,0 +1,2 @@
+(*@mirror DECLARATION*)
+PROPERTY Speed : REAL

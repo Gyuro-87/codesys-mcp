@@ -40,6 +40,10 @@ import {
   formatAddResult, formatUpdateResult, formatDeleteResult, formatElementTypes, StartMap, StartResult, formatStartResult,
 } from './visu';
 import { validateInterfaceDeclaration } from './visu-interface';
+import { COLLECT_HELPERS, Collected, collectParams, formatExport, fromCollected } from './mirror';
+import { RawMirror } from './mirror/format';
+import { loadSnapshot, writeSnapshot } from './mirror/writer';
+import { diffSnapshots, formatDiff } from './mirror/diff';
 
 let SERVER_VERSION = '0.0.0';
 try {
@@ -1593,6 +1597,87 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     }
   );
 
+  /** Read the open project for the source mirror; a string is the error text. */
+  const collectMirror = async (projectFile: string, scope: string | undefined, includeNonText: boolean): Promise<Collected | string> => {
+    const script = scriptManager.prepareScriptWithHelpers('mirror_collect', collectParams(projectFile, scope, includeNonText), COLLECT_HELPERS);
+    const result = await executor.executeScript(script, 300_000);
+    if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '').content[0].text;
+    const parsed = parseResultJson<RawMirror>(result.output);
+    if (!parsed.ok) return `Could not parse the result: ${parsed.error}`;
+    return fromCollected(parsed.data, scope, {
+      tool: `codesys-mcp-hc ${SERVER_VERSION}`, codesysVersion: config.profileName, includeNonText,
+    });
+  };
+  const mirrorReply = (text: string, isError = false) => ({ content: [{ type: 'text' as const, text }], isError });
+
+  s.tool(
+    'export_source_mirror',
+    "Writes the project's code and settings as a git-friendly text folder (one file per object). Read-only on the project.",
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
+      outputDir: z.string().optional().describe("Target folder; default '<projectDir>/<projectName>.src'. Must be empty, new or an existing mirror (mirror.json); other files in it are never touched."),
+      scope: z.string().optional().describe("Export only this subtree: path ('Application/Pumps') or glob over full tree paths ('**/FB_*'). The rest of an existing mirror stays as it is."),
+      includeNonText: z.boolean().optional().describe("Also text lists, visualizations, tasks, libraries and graphical bodies (default true)."),
+      dryRun: z.boolean().optional().describe("List the files that would change, write nothing (default false)."),
+    },
+    async (args: { projectFilePath: string; outputDir?: string; scope?: string; includeNonText?: boolean; dryRun?: boolean }) => {
+      const projectFile = resolvePath(args.projectFilePath, workspaceDir);
+      const dir = args.outputDir
+        ? resolvePath(args.outputDir, workspaceDir)
+        : path.join(path.dirname(projectFile), `${path.basename(projectFile, path.extname(projectFile))}.src`);
+      const started = Date.now();
+      try {
+        const c = await collectMirror(projectFile, args.scope, args.includeNonText ?? true);
+        if (typeof c === 'string') return mirrorReply(c, true);
+        const dryRun = args.dryRun ?? false;
+        const written = writeSnapshot(dir, c.snapshot, c.treeOrder, { dryRun, scope: c.scope });
+        return mirrorReply(formatExport(dir, written, c, dryRun, (Date.now() - started) / 1000));
+      } catch (err) {
+        return mirrorReply(`export_source_mirror: ${err instanceof Error ? err.message : String(err)}`, true);
+      }
+    }
+  );
+
+  s.tool(
+    'diff_source_mirror',
+    'Compares a source mirror with the live project or with another mirror; lists added, removed and changed objects with diffs.',
+    {
+      baseDir: z.string().min(1).describe("Mirror folder from export_source_mirror: the 'before' side."),
+      projectFilePath: z.string().optional().describe("Compare with this open project (nothing is written). Exactly one of projectFilePath / otherDir."),
+      otherDir: z.string().optional().describe("Compare with this second mirror folder (no CODESYS needed)."),
+      scope: z.string().optional().describe("Only this subtree: path or glob over full tree paths, e.g. '**/FB_*'."),
+      maxDiffLines: z.number().int().min(1).max(5000).optional().describe("Diff lines per file (default 80); 5 times this in total."),
+    },
+    async (args: { baseDir: string; projectFilePath?: string; otherDir?: string; scope?: string; maxDiffLines?: number }) => {
+      if ((args.projectFilePath === undefined) === (args.otherDir === undefined)) {
+        return mirrorReply('diff_source_mirror: pass exactly one of projectFilePath and otherDir.', true);
+      }
+      try {
+        const baseDir = resolvePath(args.baseDir, workspaceDir);
+        const base = loadSnapshot(baseDir);
+        let other;
+        let otherLabel;
+        if (args.otherDir !== undefined) {
+          otherLabel = resolvePath(args.otherDir, workspaceDir);
+          other = loadSnapshot(otherLabel);
+        } else {
+          otherLabel = resolvePath(args.projectFilePath as string, workspaceDir);
+          // The whole project is read: a deleted or renamed object must not fail the scope lookup.
+          const c = await collectMirror(otherLabel, undefined, true);
+          if (typeof c === 'string') return mirrorReply(c, true);
+          other = c.snapshot;
+        }
+        const perFile = args.maxDiffLines ?? 80;
+        return mirrorReply(formatDiff(diffSnapshots(base, other, args.scope), {
+          baseLabel: baseDir, otherLabel, maxLinesPerFile: perFile, maxLinesTotal: perFile * 5,
+          warnings: [...base.warnings, ...other.warnings],
+        }));
+      } catch (err) {
+        return mirrorReply(`diff_source_mirror: ${err instanceof Error ? err.message : String(err)}`, true);
+      }
+    }
+  );
+
   s.tool(
     'search_code',
     'Regex (or literal substring) search across every POU/Method/Property/DUT/GVL textual body. Returns file:line:col hits. Graphical bodies with no textual_implementation are skipped.',
@@ -1929,7 +2014,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     async (args: { projectFilePath: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
-        'list_project_libraries', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open']
+        'list_project_libraries', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open', '_libman_utils']
       );
       const result = await executor.executeScript(script);
 

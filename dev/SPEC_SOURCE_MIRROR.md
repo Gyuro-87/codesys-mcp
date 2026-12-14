@@ -1,6 +1,7 @@
 # Spec: source mirror export, diff and import (0.15.0 - 0.16.0)
 
-Status: **reviewed 2026-12-14** (decisions in the last section). Nothing is implemented. Probes P1-P5 decide go / no-go per step.
+Status: **reviewed 2026-12-14** (decisions and probe notes in the last sections). Step A is implemented, live smoke test
+pending. Step B is not started; probe P5 decides.
 
 Source: comparison with other CODESYS MCP servers (2026-12). `zbest1000/mcptoolkit-for-codesys` has
 `project.mirror_export` (one `.st` file per code object, git friendly), `project.diff` (compares two mirror
@@ -31,11 +32,11 @@ Each step is its own release (minor bump, README + CHANGELOG + `dev/SMOKE_TEST.m
 - **The CODESYS script collects, TypeScript writes.** The script walks the tree and emits one
   RESULT_JSON with every object (path, kind, GUID, texts). File writing, hashing, pruning and diffing happen
   in `src/mirror/*.ts`, so they are unit-testable without CODESYS and reusable for TwinCAT.
-  Exception: PLCopenXML / native exports are written by CODESYS to a temp file; the script reads the file
-  and embeds its text (base64) in the result.
+  PLCopenXML exports come from `export_xml` as a string (no temp file) and travel in the same result.
 - **Deterministic output.** Same project state -> byte-identical mirror. UTF-8 without BOM, `\n` line
   endings, exactly one trailing newline, no timestamps anywhere (not even in the manifest), JSON with
-  sorted keys and 2-space indent. Volatile XML attributes found by probe P1 are stripped.
+  sorted keys and 2-space indent. Of a PLCopenXML export only the object's own `<body>` is kept, so its timestamps,
+  the declaration and the owner's body never reach the mirror.
 - **Read-only on the project in step A.** Helpers `['_text_utils', 'require_project_open',
   'find_object_by_path']`; never opens, switches or saves.
 - **Only manifest-owned files are deleted.** Pruning removes files listed in the previous `mirror.json`
@@ -60,7 +61,7 @@ MyProject.src/
     GVL.st                          GVL: declaration only
     ST_Recipe.st                    DUT: declaration only
     CFC_Mixer.st                    graphical POU: declaration only ...
-    CFC_Mixer.plcopen.xml           ... implementation as PLCopenXML (probe P1)
+    CFC_Mixer.plcopen.xml           ... implementation: its <body> element from the PLCopenXML export
     TL_Status.textlist.json         text list (rows as in get_textlist)
     VIS_Main.visu.json              visualization (as in get_visualization: interface, elements, actions)
     Task Configuration.tasks.json   tasks and call lists (as in list_tasks)
@@ -82,12 +83,19 @@ MyProject.src/
   ```
 
   A GVL / DUT / interface has the DECLARATION section only. A graphical implementation gets
-  `(*@mirror IMPLEMENTATION external=CFC_Mixer.plcopen.xml*)` and no body.
+  `(*@mirror IMPLEMENTATION external=CFC_Mixer.plcopen.xml*)` and no body. An IL implementation is not mirrored
+  (probe P1): `(*@mirror IMPLEMENTATION unsupported=IL*)`.
 - **Not mirrored in v1:** device tree parameters and I/O mappings, symbol configuration, image pool,
   recipe manager, alarm configuration, trace. They are listed in the manifest as `kind: "unsupported"` with
   name and type GUID, so the diff still reports when one is added or removed.
 - **`mirror.json`:** `{ format: 1, tool: "codesys-mcp-hc 0.15.0", codesysVersion, project,
-  objects: [{ path, file, kind, guid, typeGuid, sha256 }] }`, objects in tree order.
+  objects: [{ path, kind, language?, guid, typeGuid, files: [{ file, sha256 }], contentSkipped? }] }`, objects in tree
+  order. `files` is a list because a graphical POU and an enum with text list have two. `contentSkipped`: not read
+  (`includeNonText: false`, read error), so the old file stays and the diff ignores it. `scopes`: only these parts were
+  ever exported; the diff is limited to them. `incomplete`: only while an export is writing.
+- **Not in the manifest:** tasks and their calls (they are in `.tasks.json`) and the hidden `__VisualizationStyle`.
+- **File name collisions** (names differing only in case or in replaced characters): the later object gets
+  `~<first 8 characters of its GUID>`.
 
 ## Step A (0.15.0)
 
@@ -128,10 +136,10 @@ Parameters:
 | Name | Type | Default | Meaning |
 |---|---|---|---|
 | `baseDir` | string | - | mirror folder (the "before") |
-| `projectFilePath` | string | - | compare with the live project (exported to a temp folder first) ... |
+| `projectFilePath` | string | - | compare with the live project (read into memory, nothing is written) ... |
 | `otherDir` | string | - | ... or with a second mirror (no CODESYS call at all); exactly one of the two |
 | `scope` | string | all | path / glob filter |
-| `maxDiffLines` | number | 80 per file, 400 total | cut-off; the reply says what was cut |
+| `maxDiffLines` | number | 80 | lines per file; 5 times this in total (400); the reply says what was cut |
 
 Reply: per object `added` / `removed` / `changed` / `renamed` (same GUID, other path), with a unified
 diff for text files (`unifiedDiff` from `pou-edit.ts`, extended to multiple hunks) and a key-level diff
@@ -195,3 +203,80 @@ tools). Import with dryRun (list of objects in the file and conflicts) and confl
 3. **No automatic mirror after mutators** in v1. A full tree walk after every write costs 10-60 s on larger
    projects and would record half-finished states. Instead `codesys://guide/workflow` recommends: mirror at
    the start of a session, `diff_source_mirror` against the live project at the end, then the user commits.
+
+## Probe notes (SP20 P5)
+
+Run 2026-12-14 on a throwaway project (one object of every kind below, graphical POUs empty and filled through
+`import_xml`) and on a synthetic 200-object copy for the timing. The graphical POUs were created by script:
+`create_pou(name=..., type=..., language=scriptengine.ImplementationLanguages.<cfc|fbd|ladder|sfc|instruction_list|page_oriented_cfc>)`.
+
+### P1 PLCopenXML determinism: GO for CFC / FBD / LD / SFC, NO-GO for IL
+
+- Signature: `export_xml(objects, reporter=None, path=None, recursive=False, export_folder_structure=False,
+  declarations_as_plaintext=False)`. The second positional argument is the reporter: use keywords. Without `path` it
+  returns the XML as a string, so no temp file is needed.
+- Exported twice in one session, and again in a new CODESYS process after reopening the project: only
+  `fileHeader/@creationDateTime` (always) and `contentHeader/@modificationDateTime` (after a save) differ. Local ids,
+  element order and positions are stable. `contentHeader/@name` is the project file name.
+- **The IL body is lost:** an IL POU exports as an empty `<ST>` body, without an error, although the networks exist
+  (they are in the native export).
+- The export of a method, action or transition also contains the body of the owner POU, and every export contains the
+  declaration.
+- CFC connections are exported (POU wired by hand in the IDE). `import_xml` does not create them (the compiler reports
+  unconnected inputs): matters for step B.2.
+- A property accessor exports nothing alone; its body comes with the property and `recursive=True`.
+- Native export is no alternative: it differs after a project reopen (SFC: variable names and attributes of the steps;
+  visualization: generated members). It also asks a modal overwrite question if the target file exists.
+
+### P2 implementation language: GO
+
+.NET type of `GetObjectToRead(handle, guid).Object.Implementation` (object manager), plus `DefaultViewMode` for network
+objects. Right for every probe object, including methods, actions, transitions and property accessors.
+
+| Implementation type | `DefaultViewMode` | Language |
+|---|---|---|
+| `_3S.CoDeSys.STObject.STImplementationObject` | - | ST |
+| `_3S.CoDeSys.NWLObject.NWLImplementationObject` | `Fbd` / `Ld` / `Il` | FBD / LD / IL |
+| `_3S.CODESYS.LadderObjectAP.LadderImplementationObject` | - | LD (created by `import_xml` of an `<LD>` body) |
+| `_3S.CoDeSys.CFCObject.CFCImplementationObject` | - | CFC |
+| `_3S.CoDeSys.CFCObject.PageOrientedCFCImplementationObject` | - | CFC (page oriented) |
+| `_3S.CoDeSys.SFCObject.SFCImplementationObject` | - | SFC |
+
+`has_textual_implementation` is true for ST only. The PLCopenXML body element is not usable (IL and CFC show `<ST>`).
+
+### P3 object kinds: GO
+
+| Type GUID | Kind |
+|---|---|
+| `6f9dac99-8de1-4efc-8465-68ac443b7d08` | program / function block / function (by declaration keyword) |
+| `f8a58466-d7f6-439f-bbb8-d4600e41d099` | method |
+| `8ac092e5-3128-4e26-9e7e-11016c6684f2` | action (no declaration) |
+| `a10c6218-cb94-436f-91c6-e1652575253d` | transition (no declaration) |
+| `5a3b8626-d3e9-4f37-98b5-66420063d91e` | property (POU and interface) |
+| `792f2eb6-721e-4e64-ba20-bc98351056db` | property accessor (Get / Set by name) |
+| `6654496c-404d-479a-aad2-8551054e5f1e` | interface |
+| `f89f7675-27f1-46b3-8abb-b7da8e774ffd` | interface method |
+| `28747452-a93d-4b34-8d05-d2c6018edd7d` | interface property accessor |
+| `ffbfa93a-b94d-45fc-a329-229860183b1d` | GVL |
+| `261bd6e6-249c-4232-bb6f-84c2fbeef430` | persistent GVL |
+| `2db5746d-d284-4425-9f7f-2663a34b0ebc` | DUT: struct / enum / union / alias (by declaration) |
+| `40989022-e4d2-4dc7-89d2-9a412930b20e` | enum with text list support |
+| `2bef0454-1bd3-412a-ac2c-af0f31dbc40f` | text list |
+| `63784cbb-9ba0-45e6-9d69-babf3f040511` | global text list |
+| `f18bec89-9fef-401d-9953-2f11739a6808` | visualization |
+| `4d3fdb8f-ab50-4c35-9d3a-d4bb9bb9a628` | visualization manager |
+| `0fdbf158-1ae0-47d9-9269-cd84be308e9d` / `bc63f5fa-d286-4786-994e-7b27e4f97bd5` | WebVisu / TargetVisu |
+| `ae1de277-a207-4a28-9efb-456c06bd52f3` | task configuration |
+| `98a2708a-9b18-4f31-82ed-a1465b24fa2d` / `413e2a7d-adb1-4d2c-be29-6ae6e4fab820` | task / program call in a task |
+| `adb5cb65-8e1d-4a00-b70a-375ea27582f3` | library manager (application and project root) |
+| `738bea1e-99bb-4f04-90bb-a7a567e74e3a` | folder |
+| `225bfe47-7336-4dbc-9419-4105a7c831fa` / `40b404f9-e5dc-42c6-907f-c89f4a517386` | device / Plc Logic |
+| `639b491f-5557-464c-af91-1471bac9f549` | application |
+| `8753fe6f-4a22-4320-8103-e553c4fc8e04` | project settings |
+| `8e687a04-7ca7-42d3-be06-fcbda676c5ef` | `__VisualizationStyle` (hidden, transient) |
+
+### P4 timing: GO
+
+200 objects, 10 visualizations (274 elements), 13 graphical bodies, 2 text lists: 9.1 s on the first run, 4.7 s on the
+second. Visualizations dominate (6.6 s / 1.8 s); all texts together take 0.4 s. Result 1.1 million characters of JSON.
+Tasks and libraries were not part of the measurement. Not measured on a real project.

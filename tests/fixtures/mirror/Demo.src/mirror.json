@@ -1,0 +1,235 @@
+{
+  "codesysVersion": "CODESYS V3.5 SP20 Patch 5",
+  "format": 1,
+  "objects": [
+    {
+      "files": [],
+      "guid": "00000001-0000-0000-0000-000000000000",
+      "kind": "device",
+      "path": "Device",
+      "typeGuid": "type-device"
+    },
+    {
+      "files": [],
+      "guid": "00000002-0000-0000-0000-000000000000",
+      "kind": "plcLogic",
+      "path": "Device/Plc Logic",
+      "typeGuid": "type-plcLogic"
+    },
+    {
+      "files": [],
+      "guid": "00000003-0000-0000-0000-000000000000",
+      "kind": "application",
+      "path": "Device/Plc Logic/Application",
+      "typeGuid": "type-application"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/Library Manager.libraries.json",
+          "sha256": "d06b84760040b1d1bfeea8b3a84533f0b14abcd239fb01adfc490eddf5aa4c30"
+        }
+      ],
+      "guid": "00000004-0000-0000-0000-000000000000",
+      "kind": "libraryManager",
+      "path": "Device/Plc Logic/Application/Library Manager",
+      "typeGuid": "type-libraryManager"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/Task Configuration.tasks.json",
+          "sha256": "1068179e2bb743ab07dba728143d13c4b2b26fff64f65700b30d95afe663ef5a"
+        }
+      ],
+      "guid": "00000005-0000-0000-0000-000000000000",
+      "kind": "taskConfiguration",
+      "path": "Device/Plc Logic/Application/Task Configuration",
+      "typeGuid": "type-taskConfiguration"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/PLC_PRG.st",
+          "sha256": "703698c8c8622714fe6b694ed58cbb29db7de6752da4cf4dc75df55c12f1ab3a"
+        }
+      ],
+      "guid": "00000006-0000-0000-0000-000000000000",
+      "kind": "program",
+      "language": "ST",
+      "path": "Device/Plc Logic/Application/PLC_PRG",
+      "typeGuid": "type-pou"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/GVL.st",
+          "sha256": "9ab162d9912b822e8369dc014038d7bedc3ddde3433dc0aa9de0ae35c446579d"
+        }
+      ],
+      "guid": "00000007-0000-0000-0000-000000000000",
+      "kind": "gvl",
+      "path": "Device/Plc Logic/Application/GVL",
+      "typeGuid": "type-gvl"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/ST_Recipe.st",
+          "sha256": "1ea99cb1dcd015d21af833f130ea695c04739e7dcea23b50741ff2969086f009"
+        }
+      ],
+      "guid": "00000008-0000-0000-0000-000000000000",
+      "kind": "struct",
+      "path": "Device/Plc Logic/Application/ST_Recipe",
+      "typeGuid": "type-dut"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/FB_Pump.st",
+          "sha256": "4ff821f1ab2c1e82f8148d4c91ebd7b0da7d3b663a6472fd3fc158553885198f"
+        }
+      ],
+      "guid": "00000009-0000-0000-0000-000000000000",
+      "kind": "functionBlock",
+      "language": "ST",
+      "path": "Device/Plc Logic/Application/FB_Pump",
+      "typeGuid": "type-pou"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/FB_Pump/M_Start.st",
+          "sha256": "af28d8acc29b870eab4a106e83187b016d574a7b53fc49352fa084fe375ac88a"
+        }
+      ],
+      "guid": "00000010-0000-0000-0000-000000000000",
+      "kind": "method",
+      "language": "ST",
+      "path": "Device/Plc Logic/Application/FB_Pump/M_Start",
+      "typeGuid": "type-method"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/FB_Pump/Speed.st",
+          "sha256": "2c7ca3e8f458f70a577ddd2c1f9fe03ac5a99f79bb21d8c139bfdc43cf1fbfda"
+        }
+      ],
+      "guid": "00000011-0000-0000-0000-000000000000",
+      "kind": "property",
+      "path": "Device/Plc Logic/Application/FB_Pump/Speed",
+      "typeGuid": "type-property"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/FB_Pump/Speed.get.st",
+          "sha256": "b21817c1b7e663018f3fe22efb7d4e90e79a8a9a0bd6b00669cb540056967666"
+        }
+      ],
+      "guid": "00000012-0000-0000-0000-000000000000",
+      "kind": "propertyAccessor",
+      "language": "ST",
+      "path": "Device/Plc Logic/Application/FB_Pump/Speed/Get",
+      "typeGuid": "type-propertyAccessor"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/FB_Pump/A_Reset.st",
+          "sha256": "a7ad325c9cba2d190a35b9ea063e301d5aca0337d274c7ff1e93721cb3e07386"
+        }
+      ],
+      "guid": "00000013-0000-0000-0000-000000000000",
+      "kind": "action",
+      "language": "ST",
+      "path": "Device/Plc Logic/Application/FB_Pump/A_Reset",
+      "typeGuid": "type-action"
+    },
+    {
+      "files": [],
+      "guid": "00000014-0000-0000-0000-000000000000",
+      "kind": "folder",
+      "path": "Device/Plc Logic/Application/Utils",
+      "typeGuid": "type-folder"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/Utils/F_Scale.st",
+          "sha256": "50aa03edb6d874fac4fd72b79475306da3d33887060fa438148b775f5cad73c3"
+        }
+      ],
+      "guid": "00000015-0000-0000-0000-000000000000",
+      "kind": "function",
+      "language": "ST",
+      "path": "Device/Plc Logic/Application/Utils/F_Scale",
+      "typeGuid": "type-pou"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/CFC_Mixer.st",
+          "sha256": "19fa5d2cfdd2ff3f45e8aaf847f5aa0a27af7d440fb0eaf376011ed60cfe449f"
+        },
+        {
+          "file": "Device/Plc Logic/Application/CFC_Mixer.plcopen.xml",
+          "sha256": "db7ffa667266586f6c9e0892ae27ea992744096acc2dda9923a20e07aecae437"
+        }
+      ],
+      "guid": "00000016-0000-0000-0000-000000000000",
+      "kind": "program",
+      "language": "CFC",
+      "path": "Device/Plc Logic/Application/CFC_Mixer",
+      "typeGuid": "type-pou"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/IL_Old.st",
+          "sha256": "fb0646168d42cc57c5086c66abaaac9dd3885599a644be40fd323442c048d30d"
+        }
+      ],
+      "guid": "00000017-0000-0000-0000-000000000000",
+      "kind": "program",
+      "language": "IL",
+      "path": "Device/Plc Logic/Application/IL_Old",
+      "typeGuid": "type-pou"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/TL_Status.textlist.json",
+          "sha256": "139e984bc59dbe0c687d40e78b91463366fe85bc58fd7364eff7f80af419a14d"
+        }
+      ],
+      "guid": "00000018-0000-0000-0000-000000000000",
+      "kind": "textList",
+      "path": "Device/Plc Logic/Application/TL_Status",
+      "typeGuid": "type-textList"
+    },
+    {
+      "files": [
+        {
+          "file": "Device/Plc Logic/Application/VIS_Main.visu.json",
+          "sha256": "b557d666c9bc4f366aac447f1c682f7cce57c84cb3a492e494c57962347fde53"
+        }
+      ],
+      "guid": "00000019-0000-0000-0000-000000000000",
+      "kind": "visualization",
+      "path": "Device/Plc Logic/Application/VIS_Main",
+      "typeGuid": "type-visualization"
+    },
+    {
+      "files": [],
+      "guid": "00000020-0000-0000-0000-000000000000",
+      "kind": "unsupported",
+      "path": "Device/Plc Logic/Application/Recipe Manager",
+      "typeGuid": "type-unsupported"
+    }
+  ],
+  "project": "Demo.project",
+  "tool": "codesys-mcp-hc test"
+}

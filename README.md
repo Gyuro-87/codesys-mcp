@@ -137,6 +137,15 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 | `find_references` | Word-boundary search for a symbol; wraps `search_code` |
 | `rename_symbol` | Textual rename across all POU bodies (prefer `rename_variable` / `rename_object` with `updateReferences`, which use the compiler's references). Two-phase plan + apply; `dryRun=true` by default |
 
+### Source mirror
+
+| Tool | Description |
+|---|---|
+| `export_source_mirror` | Write the open project as a git-friendly text folder (default `<projectDir>/<projectName>.src`): one `.st` file per POU / method / accessor / action / GVL / DUT, graphical bodies (FBD, LD, CFC, SFC) as `.plcopen.xml`, text lists, visualizations, tasks and libraries as JSON, and the manifest `mirror.json`. Same project state = same bytes (LF, no timestamps). `scope` (path or glob), `includeNonText`, `dryRun`. Read-only on the project; only files listed in `mirror.json` are overwritten or deleted, a non-empty folder without it is refused |
+| `diff_source_mirror` | Compare a mirror (`baseDir`) with the open project (`projectFilePath`) or a second mirror (`otherDir`): added / removed / changed / renamed objects, unified diffs for text, key-level diffs for JSON (`elements[btnStart].properties.Texts.Text: "Start" -> "Run"`). `scope`, `maxDiffLines` (80 per file, 5 times that in total) |
+
+Not mirrored, only listed in `mirror.json`: IL bodies (the CODESYS export drops them), device parameters and I/O mappings, Visualization Manager, symbol configuration, image pool, recipe manager, alarm configuration, trace. The tools never run git; commit the folder yourself.
+
 ### Text lists
 
 | Tool | Description |

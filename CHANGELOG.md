@@ -1,5 +1,19 @@
 # Changelog
 
+## unreleased
+
+Source mirror (step A of `dev/SPEC_SOURCE_MIRROR.md`): version control and change review without the CODESYS Git / SVN add-ons.
+
+### Added
+
+- `export_source_mirror`: writes the open project as a deterministic text folder, one file per object plus the manifest `mirror.json` (formats and limits: README). Read-only on the project. Prunes only files listed in the previous manifest; refuses a non-empty folder without one, a foreign file in the way and a manifest pointing outside the folder. `scope` (path or glob) leaves the rest of an existing mirror alone; `includeNonText`, `dryRun`.
+- `diff_source_mirror`: compares a mirror with the open project or with a second mirror. Renamed and moved objects are found by GUID; unchanged members of a renamed object are not listed. Line diffs (Myers, several hunks) for text, key-level diffs for JSON.
+- `codesys://guide/workflow`: mirror at the start of a session, diff at the end.
+
+### Changed
+
+- The library reference reader of `list_project_libraries` moved to `_libman_utils.py` (shared with the mirror collector); no change in the output.
+
 ## 0.14.0 — 2026-12-01
 
 Web Browser element, change shown visualization by expression, visualization fixes (interface read mode, point based elements, `Use gradient color`, `Radius setting`) and a watcher fix (0.3.2: unreadable command files no longer block the queue). All live-verified on SP20 P5; the gradient / radius writes also on a CODESYS Control for Raspberry Pi device.

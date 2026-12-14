@@ -32,6 +32,17 @@ Every write saves the project. Read before you write; `dryRun` shows the change 
    precompiler, without a build (2-8 s).
 2. `compile_project`: full build; the authoritative result before a download.
 
+## Review a session (source mirror)
+
+1. Before the first change: `export_source_mirror` (text folder `<project>.src`, one file per object; the
+   project is not changed). The user commits it with their own git; the tools never run git.
+2. After the last change: `diff_source_mirror(baseDir, projectFilePath)` lists every added, removed, renamed
+   and changed object with diffs, also text lists, visualizations, tasks and libraries. Check that only the
+   intended objects changed.
+3. `export_source_mirror` again, then the user commits. There is no automatic export after a write.
+
+IL bodies, device parameters, I/O mappings and the kinds listed as "Not mirrored" in the reply are not covered.
+
 ## Run
 
 `connect_to_device` (or simulation), `download_to_device`, `start_stop_application`, `read_variable` /

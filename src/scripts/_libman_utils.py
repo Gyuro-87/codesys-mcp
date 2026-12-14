@@ -1,8 +1,43 @@
-# Library Manager resolution shared by add_library / remove_library.
+# Library Manager resolution shared by add_library / remove_library; reference
+# reader shared by list_project_libraries / mirror_collect.
 # A project has one Library Manager per application plus one at the project
 # root. Target: '' = Library Manager of the active application; the Library
 # Manager itself ('Application/Library Manager'); its owner ('Application');
 # or '(project)' for the project-level one.
+
+import re as _lm_re
+
+_LM_RESOLUTION_RE = _lm_re.compile(r'^(.*), (\S+) \((.*)\)$')
+
+
+def _lm_attr(obj, name):
+    try:
+        return getattr(obj, name)
+    except Exception:
+        return None
+
+
+def lm_describe_reference(ref, owner):
+    resolution = _lm_attr(ref, 'effective_resolution')
+    resolution = _to_unicode(resolution) if resolution is not None else None
+    entry = {
+        u'library_manager': owner or u'(project)',
+        u'name': _to_unicode(_lm_attr(ref, 'name') or u'?'),
+        u'namespace': _to_unicode(_lm_attr(ref, 'namespace')) if _lm_attr(ref, 'namespace') is not None else None,
+        u'resolution': resolution,
+        u'placeholder': bool(_lm_attr(ref, 'is_placeholder')),
+        u'redirected': bool(_lm_attr(ref, 'is_redirected')),
+        u'optional': bool(_lm_attr(ref, 'optional')),
+    }
+    if entry[u'placeholder'] and _lm_attr(ref, 'placeholder_name'):
+        entry[u'placeholder_name'] = _to_unicode(ref.placeholder_name)
+    # "Title, 3.5.17.0 (Company)" - the resolved library behind a placeholder.
+    m = _LM_RESOLUTION_RE.match(resolution or u'')
+    if m:
+        entry[u'title'] = m.group(1)
+        entry[u'version'] = m.group(2)
+        entry[u'company'] = m.group(3)
+    return entry
 
 
 def _libman_of(owner):

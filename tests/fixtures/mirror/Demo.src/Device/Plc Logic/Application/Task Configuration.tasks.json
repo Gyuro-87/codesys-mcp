@@ -1,0 +1,14 @@
+{
+  "tasks": [
+    {
+      "event": null,
+      "interval": "t#20ms",
+      "kind": "Cyclic",
+      "name": "MainTask",
+      "pous": [
+        "PLC_PRG"
+      ],
+      "priority": "1"
+    }
+  ]
+}

@@ -69,11 +69,16 @@ export function formatTextListIndex(items: TextListSummary[]): string {
   return `${items.length} text list(s):\n${lines.join('\n')}`;
 }
 
+/** JSON body of get_textlist; also the content of a mirror's .textlist.json. */
+export function textListBody(tl: TextListContent): Pick<TextListContent, 'languages' | 'rows'> {
+  return { languages: tl.languages, rows: tl.rows };
+}
+
 export function formatTextList(tl: TextListContent): string {
   const header =
     `Text list ${tl.path}${tl.isGlobal ? ' [global, read-only]' : ''}: ` +
     `${tl.rows.length} row(s); languages: ${tl.languages.length ? tl.languages.join(', ') : 'none'}`;
-  return `${header}\n${JSON.stringify({ languages: tl.languages, rows: tl.rows }, null, 2)}`;
+  return `${header}\n${JSON.stringify(textListBody(tl), null, 2)}`;
 }
 
 export function formatSetTextListResult(r: SetTextListResult): string {

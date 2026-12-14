@@ -1,0 +1,10 @@
+        <body>
+          <ST>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml" />
+          </ST>
+          <CFC>
+            <inVariable localId="0">
+              <position x="10" y="20" />
+            </inVariable>
+          </CFC>
+        </body>

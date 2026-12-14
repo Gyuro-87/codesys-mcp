@@ -1,0 +1,9 @@
+(*@mirror DECLARATION*)
+FUNCTION_BLOCK FB_Pump
+VAR_INPUT
+	bStart : BOOL;
+END_VAR
+(*@mirror IMPLEMENTATION*)
+IF bStart THEN
+	A_Reset();
+END_IF

@@ -1,0 +1,14 @@
+{
+  "languages": [
+    "en"
+  ],
+  "rows": [
+    {
+      "id": "0",
+      "text": "Aus",
+      "translations": {
+        "en": "Off"
+      }
+    }
+  ]
+}
