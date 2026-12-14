@@ -1,8 +1,8 @@
 # Changelog
 
-## unreleased
+## 0.15.0 — 2026-12-14
 
-Source mirror (step A of `dev/SPEC_SOURCE_MIRROR.md`): version control and change review without the CODESYS Git / SVN add-ons.
+Source mirror (step A of `dev/SPEC_SOURCE_MIRROR.md`): version control and change review without the CODESYS Git / SVN add-ons. Live-verified on SP20 P5 (`dev/SMOKE_TEST.md` M1-M11): byte-identical export after a compile and a CODESYS restart; a 194-object project exports in 16 s.
 
 ### Added
 

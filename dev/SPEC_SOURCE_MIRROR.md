@@ -1,7 +1,7 @@
 # Spec: source mirror export, diff and import (0.15.0 - 0.16.0)
 
-Status: **reviewed 2026-12-14** (decisions and probe notes in the last sections). Step A is implemented and
-live-verified on SP20 P5 (2026-12-14, `dev/SMOKE_TEST.md`), not released yet. Step B is not started; probe P5 decides.
+Status: **reviewed 2026-12-14** (decisions and probe notes in the last sections). Step A is **released in
+0.15.0** (2026-12-14, live-verified on SP20 P5, `dev/SMOKE_TEST.md`). Step B is not started; probe P5 decides.
 
 Source: comparison with other CODESYS MCP servers (2026-12). `zbest1000/mcptoolkit-for-codesys` has
 `project.mirror_export` (one `.st` file per code object, git friendly), `project.diff` (compares two mirror
