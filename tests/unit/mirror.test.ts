@@ -13,7 +13,7 @@ import { cfcXml, find, rawProject } from '../fixtures/mirror/raw-project';
 
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'mirror', 'Demo.src');
 const APP = 'Device/Plc Logic/Application';
-const OPTS = { tool: 'codesys-mcp-hc test', codesysVersion: 'CODESYS V3.5 SP20 Patch 5', includeNonText: true };
+const OPTS = { tool: 'codesys-mcp test', codesysVersion: 'CODESYS V3.5 SP20 Patch 5', includeNonText: true };
 const snap = (raw: RawMirror = rawProject(), over: Partial<typeof OPTS> = {}): MirrorSnapshot => buildSnapshot(raw, { ...OPTS, ...over });
 const order = (raw: RawMirror = rawProject()): string[] => raw.objects.map((o) => o.segments.join('/'));
 

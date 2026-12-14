@@ -4,8 +4,8 @@
 
 ### Changed
 
-- The project is standalone: references to the project it started from are removed from the docs and the package metadata (the copyright notices in `LICENSE` stay).
-- The session directory is now `%TEMP%/codesys-mcp-hc/` (was `codesys-mcp-hc`) and the CLI help shows `codesys-mcp-hc`. A CODESYS instance started by an earlier version is not adopted: close it before the update.
+- The project, the npm package and the CLI command are now called `codesys-mcp` (was `codesys-mcp-hc`); the repository is `Gyuro-87/codesys-mcp`. If the MCP client configuration uses the `codesys-mcp-hc` command, run `npm link` again and change the command.
+- The session directory is now `%TEMP%/codesys-mcp/`. A CODESYS instance started by an earlier version is not adopted: close it before the update.
 
 ## 0.16.1 — 2026-12-14
 

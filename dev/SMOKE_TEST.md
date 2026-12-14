@@ -105,7 +105,7 @@ Test project only (the `Smoke.project` of step 1: `PLC_PRG`, `FB_Test` with `M1`
 
 | # | Tool call | Expected |
 |---|-----------|----------|
-| S1 | `get_codesys_status()` | First line `Server: codesys-mcp-hc 0.10.0` (the version is bumped at the release) |
+| S1 | `get_codesys_status()` | First line `Server: codesys-mcp 0.10.0` (the version is bumped at the release) |
 | S2 | `browse_project()`; `browse_project(includeMembers=true, glob="**/FB_*")`; `browse_project(glob="**/M1", includeMembers=true)` | Tree with kinds (`PROGRAM`, `FUNCTION_BLOCK`, `Task`, `Library Manager`; note any `Object` that should have a name); `FB_Test` found; `.../FB_Test/M1 (METHOD)` |
 | S3 | `create_or_replace_pou(parentPath="Application", name="FB_Motor", type="FunctionBlock", declaration="FUNCTION_BLOCK FB_Motor\nVAR_INPUT\n\txOn : BOOL;\nEND_VAR\nVAR\n\trSpeed : REAL;\nEND_VAR", implementation="", children=[{kind:"Method", name:"Start", declaration:"METHOD Start : BOOL", implementation:"Start := xOn;"}, {kind:"Property", name:"Speed", declaration:"PROPERTY Speed : REAL", get:{implementation:"Speed := rSpeed;"}, set:{implementation:"rSpeed := Speed;"}}, {kind:"Action", name:"Reset", implementation:"rSpeed := 0.0;"}], dryRun=true)` | Plan: created Start, Speed, Reset; nothing changed |
 | S4 | Same without `dryRun`; then `get_pou_code(pouPath="Application/FB_Motor", includeChildren=true)` | Created; check line `0 error(s)`; Start, Speed with Get and Set, Reset with the given texts (or an error naming `create_action` / members: record it) |

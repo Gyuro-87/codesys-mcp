@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * CLI entry point for codesys-mcp-hc.
+ * CLI entry point for codesys-mcp.
  */
 
 import { program } from 'commander';
@@ -18,7 +18,7 @@ try {
 }
 
 program
-  .name('codesys-mcp-hc')
+  .name('codesys-mcp')
   .description('MCP server for CODESYS with persistent UI instance')
   .version(version)
   .option(

@@ -23,7 +23,7 @@ try:
     # does not replace it with CODESYS_DEVICE_USER/PASSWORD from env.
     # Only the user name is stored, never the password.
     from System import AppDomain
-    AppDomain.CurrentDomain.SetData('codesys-mcp-hc.explicit-credentials-user', USERNAME)
+    AppDomain.CurrentDomain.SetData('codesys-mcp.explicit-credentials-user', USERNAME)
     print("Credentials set on default scope (applies to subsequent logins).")
     print("SCRIPT_SUCCESS")
     sys.exit(0)

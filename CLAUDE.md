@@ -1,10 +1,10 @@
-# CLAUDE.md - codesys-mcp-hc
+# CLAUDE.md - codesys-mcp
 
 Orientation for a future Claude / agent session working on this repo. Read first.
 
 ## What this is
 
-`codesys-mcp-hc` is an MCP server that wraps the **CODESYS V3.5 IDE scripting API** (IronPython 2.7) as MCP tools. It is a standalone project maintained by László Gyurkovics (`Gyuro-87`) in [Gyuro-87/codesys-mcp-hc](https://github.com/Gyuro-87/codesys-mcp-hc). The only git remote is `mine` (push here: `git push mine main`, `git push mine vX.Y.Z`). Parts of the code come from an earlier MIT-licensed project: the copyright notices in `LICENSE` must stay. Session files live in `%TEMP%/codesys-mcp-hc/`.
+`codesys-mcp` is an MCP server that wraps the **CODESYS V3.5 IDE scripting API** (IronPython 2.7) as MCP tools. It is a standalone project maintained by László Gyurkovics (`Gyuro-87`) in [Gyuro-87/codesys-mcp](https://github.com/Gyuro-87/codesys-mcp). The only git remote is `mine` (push here: `git push mine main`, `git push mine vX.Y.Z`). Parts of the code come from an earlier MIT-licensed project: the copyright notices in `LICENSE` must stay. Session files live in `%TEMP%/codesys-mcp/`.
 
 - **Target runtime:** Windows + **CODESYS V3.5 SP20 Patch 5** (the maintainer's production version; everything in 0.7.0 is live-verified there) + Node 18+. SP19 is reported to work but not verified here. Not portable. The tool is project-independent; never add names or data of a specific PLC project to code, tests or docs (use neutral examples such as `GVL.astRows[5]`, `TL_Status`).
 - **SP21+ persistent mode is currently broken.** The watcher's `se.system.execute_on_primary_thread()` call no longer exists in SP21 P5 / SP22 P1 (and possibly earlier patches — SP21 P3 release note `CDS-94322 "Scripting: Context object for Python calls needed"` is the closest paper trail but unconfirmed). Symptom: every persistent-mode tool call returns `Marshal error: The functionality 'system.execute_on_primary_thread(...)' is no longer supported`. Headless mode (`--noUI` per command) is unaffected. The fix is well-understood (single-thread watcher + `se.system.delay()` between polls — see [phobicdotno/Codesys-MCP-SP21-plus](https://github.com/phobicdotno/Codesys-MCP-SP21-plus) v0.4.2 for the reference implementation) but not yet adopted here. See known pitfall #12 and the deferred-work entry.

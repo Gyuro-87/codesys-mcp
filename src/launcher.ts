@@ -15,7 +15,7 @@ import { launcherLog } from './logger';
 import { checkPidIdentity, checkPidIdentityAsync } from './process-check';
 import { findBlockingDialog } from './dialog-probe';
 
-const SESSION_DIR_PREFIX = 'codesys-mcp-hc';
+const SESSION_DIR_PREFIX = 'codesys-mcp';
 // Cold first-launch of CODESYS V3.5 SP16 Patch 5 takes ~120s on a bench PC
 // before the watcher writes ready.signal. Default was 60s, which landed us
 // in 'error' state every time. Override via CODESYS_MCP_READY_TIMEOUT_MS.
@@ -44,7 +44,7 @@ export class CodesysLauncher implements ScriptExecutor {
   }
 
   /**
-   * Scan %TEMP%/codesys-mcp-hc/ for an existing live session and
+   * Scan %TEMP%/codesys-mcp/ for an existing live session and
    * adopt it. Used at first launch() after an MCP-server restart, where the
    * previous server left a perfectly good CODESYS+watcher running but the
    * fresh CodesysLauncher has no PID recorded. Returns true if a session

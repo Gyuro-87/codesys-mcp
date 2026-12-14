@@ -91,7 +91,7 @@ MyProject.src/
   name and type GUID, so the diff still reports when one is added or removed. Since 0.16.1 image files have the kind
   `imageFile` (counted in the reply), received network variable lists the kind `nvlReceiver` (declaration mirrored,
   never imported), and the reply names device parameters, I/O mappings and network settings as missing.
-- **`mirror.json`:** `{ format: 1, tool: "codesys-mcp-hc 0.15.0", codesysVersion, project,
+- **`mirror.json`:** `{ format: 1, tool: "codesys-mcp 0.15.0", codesysVersion, project,
   objects: [{ path, kind, language?, guid, typeGuid, files: [{ file, sha256 }], contentSkipped? }] }`, objects in tree
   order. `files` is a list because a graphical POU and an enum with text list have two. `contentSkipped`: not read
   (`includeNonText: false`, read error), so the old file stays and the diff ignores it. `scopes`: only these parts were

@@ -57,7 +57,7 @@ describe('online helper script', () => {
 
   it('set_credentials marks the explicit call with the user only', () => {
     const src = fs.readFileSync(path.join(__dirname, '../../src/scripts/set_credentials.py'), 'utf-8');
-    expect(src).toContain("SetData('codesys-mcp-hc.explicit-credentials-user', USERNAME)");
+    expect(src).toContain("SetData('codesys-mcp.explicit-credentials-user', USERNAME)");
     expect(src).not.toMatch(/SetData\([^)]*PASSWORD/);
   });
 });

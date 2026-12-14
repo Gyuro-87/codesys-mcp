@@ -317,7 +317,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         lastError: null,
       };
       const text = [
-        `Server: codesys-mcp-hc ${SERVER_VERSION}`,
+        `Server: codesys-mcp ${SERVER_VERSION}`,
         `State: ${status.state}`,
         `Mode: ${executionMode}`,
         executor.isLazyPending() ? 'Lazy launch: armed (CODESYS starts on the first tool call that needs it)' : null,
@@ -1609,7 +1609,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     const parsed = parseResultJson<RawMirror>(result.output);
     if (!parsed.ok) return `Could not parse the result: ${parsed.error}`;
     return fromCollected(parsed.data, scope, {
-      tool: `codesys-mcp-hc ${SERVER_VERSION}`, codesysVersion: config.profileName, includeNonText,
+      tool: `codesys-mcp ${SERVER_VERSION}`, codesysVersion: config.profileName, includeNonText,
     });
   };
   const mirrorReply = (text: string, isError = false) => ({ content: [{ type: 'text' as const, text }], isError });

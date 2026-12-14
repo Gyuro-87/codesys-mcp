@@ -1,4 +1,4 @@
-# codesys-mcp-hc
+# codesys-mcp
 
 > Maintained for CODESYS V3.5 SP20 Patch 5. Highlights, see [CHANGELOG](CHANGELOG.md):
 > - UTF-8 script transport: non-ASCII tool parameters (e.g. Hungarian comments in `set_pou_code`) reach CODESYS intact.
@@ -21,8 +21,8 @@ Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per comm
 ## Install
 
 ```bash
-git clone https://github.com/Gyuro-87/codesys-mcp-hc.git
-cd codesys-mcp-hc
+git clone https://github.com/Gyuro-87/codesys-mcp.git
+cd codesys-mcp
 npm install
 npm run build
 npm link
@@ -36,7 +36,7 @@ npm link
 {
   "mcpServers": {
     "codesys": {
-      "command": "codesys-mcp-hc",
+      "command": "codesys-mcp",
       "args": [
         "--codesys-path", "C:\\Program Files\\CODESYS 3.5.20.50\\CODESYS\\Common\\CODESYS.exe",
         "--codesys-profile", "CODESYS V3.5 SP20 Patch 5",
@@ -101,7 +101,7 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 |---|---|
 | `launch_codesys` | Manually launch CODESYS (use with `--no-auto-launch`). Adopts a live session if one exists |
 | `shutdown_codesys` | Shut down the persistent CODESYS instance |
-| `get_codesys_status` | Report the server version (`Server: codesys-mcp-hc x.y.z`), state, PID, execution mode, and an open modal CODESYS dialog (`Dialog: CODESYS dialog is open: <title> – <text> [buttons]`) |
+| `get_codesys_status` | Report the server version (`Server: codesys-mcp x.y.z`), state, PID, execution mode, and an open modal CODESYS dialog (`Dialog: CODESYS dialog is open: <title> – <text> [buttons]`) |
 | `eval_python` | **[DEV, only with `--enable-eval`]** Execute arbitrary IronPython 2.7 against the live `scriptengine`. Code must `print("SCRIPT_SUCCESS")` before exit |
 
 ### Project
@@ -256,14 +256,14 @@ codesys://project/C:/Users/me/Documents/MyPLC.project/pou/Application/MyFB/Metho
 
 ## Execution modes
 
-**Persistent (default).** On launch, the server scans `%TEMP%/codesys-mcp-hc/` for a live session left by a previous MCP server (matching profile, PID alive, `ready.signal` present) and adopts it. Otherwise it spawns `CODESYS.exe --runscript=watcher.py` (no `--noUI`). The watcher writes `ready.signal`, then runs a background thread that polls a `commands/` directory and marshals each script onto the CODESYS UI thread via `system.execute_on_primary_thread()`. Results land in `results/`; Node polls with exponential backoff (100ms → 1s). The UI stays interactive between commands and pauses briefly during synchronous API calls (compile, open).
+**Persistent (default).** On launch, the server scans `%TEMP%/codesys-mcp/` for a live session left by a previous MCP server (matching profile, PID alive, `ready.signal` present) and adopts it. Otherwise it spawns `CODESYS.exe --runscript=watcher.py` (no `--noUI`). The watcher writes `ready.signal`, then runs a background thread that polls a `commands/` directory and marshals each script onto the CODESYS UI thread via `system.execute_on_primary_thread()`. Results land in `results/`; Node polls with exponential backoff (100ms → 1s). The UI stays interactive between commands and pauses briefly during synchronous API calls (compile, open).
 
 **Headless.** Each tool call spawns a new `--noUI` CODESYS process, runs the script, and exits. No UI. Used when `--mode headless` is set. In persistent mode only with `--fallback-headless`: before `launch_codesys`, after a failed launch or after `shutdown_codesys`. Without that flag these calls fail and `get_codesys_status` reports `Mode: unavailable`. The UTF-8 handling of headless mode is not live-verified.
 
 ## Detect installations
 
 ```bash
-codesys-mcp-hc --detect
+codesys-mcp --detect
 ```
 
 Lists every CODESYS installation with its profiles and the matching `--codesys-path` / `--codesys-profile` args. Sources: the Windows uninstall registry entries (64- and 32-bit views; finds installs on any drive or in custom folders) and a scan of `X:\`, `X:\Program Files` and `X:\Program Files (x86)` on every drive for folders containing `codesys`. A profile is a `<install>\CODESYS\Profiles\<name>.profile.xml` file; `<name>` is what `--profile=` expects. The list is sorted newest profile first; the first entry is what the server uses when no path is given.

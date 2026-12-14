@@ -231,5 +231,5 @@
     }
   ],
   "project": "Demo.project",
-  "tool": "codesys-mcp-hc test"
+  "tool": "codesys-mcp test"
 }

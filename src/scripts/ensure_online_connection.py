@@ -237,7 +237,7 @@ def resolve_device_address(primary_project):
         return None
 
 
-_MCP_EXPLICIT_CRED_KEY = 'codesys-mcp-hc.explicit-credentials-user'
+_MCP_EXPLICIT_CRED_KEY = 'codesys-mcp.explicit-credentials-user'
 
 
 def apply_device_credentials():
