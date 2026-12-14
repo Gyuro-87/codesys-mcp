@@ -1,6 +1,6 @@
 # Spec: source mirror export, diff and import (0.15.0 - 0.16.0)
 
-Status: **draft 2026-12-14, not reviewed.** Nothing is implemented. Probes P1-P5 decide go / no-go per step.
+Status: **reviewed 2026-12-14** (decisions in the last section). Nothing is implemented. Probes P1-P5 decide go / no-go per step.
 
 Source: comparison with other CODESYS MCP servers (2026-12). `zbest1000/mcptoolkit-for-codesys` has
 `project.mirror_export` (one `.st` file per code object, git friendly), `project.diff` (compares two mirror
@@ -182,11 +182,16 @@ tools). Import with dryRun (list of objects in the file and conflicts) and confl
 - **P5 import_xml:** signature, conflict handler (`ImportReporter`) on SP20 P5, behaviour on an object
   that already exists, whether import keeps the object GUID (needed for rename detection).
 
-## Open questions for review
+## Decisions (review 2026-12-14)
 
-1. Default folder next to the project (`<projectName>.src`) or a required `outputDir`? Proposal: default
-   next to the project, it is the natural git root.
-2. Visualizations as `get_visualization` JSON (readable, diffable, not importable) or native `.export`
-   (importable, unreadable)? Proposal: JSON in v1; import of visualizations stays with the visu tools.
-3. Should `export_source_mirror` run automatically after mutators (opt-in flag `--auto-mirror`)?
-   Proposal: no, not in v1; the user or the agent calls it explicitly.
+1. **Default folder:** `<projectDir>/<projectName>.src`, overridable with `outputDir`. It is the natural git
+   root next to the project file; the manifest rule (no write into a non-empty folder without
+   `mirror.json`, prune only manifest-owned files) covers the risk. If the project already sits in a git
+   repository, the mirror is simply a subfolder of it; no extra setting.
+2. **Visualizations as `get_visualization` JSON** in v1 (readable, diffable, not importable). Writing
+   visualizations stays with the visu tools (dryRun, backup, rollback). A later `includeNativeVisu` flag may
+   add a native `.export` next to the JSON for full restore; not in v1 (doubles the size, native export
+   determinism would need its own probe).
+3. **No automatic mirror after mutators** in v1. A full tree walk after every write costs 10-60 s on larger
+   projects and would record half-finished states. Instead `codesys://guide/workflow` recommends: mirror at
+   the start of a session, `diff_source_mirror` against the live project at the end, then the user commits.
