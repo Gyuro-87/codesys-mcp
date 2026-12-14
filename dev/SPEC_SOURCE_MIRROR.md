@@ -138,7 +138,7 @@ diff for text files (`unifiedDiff` from `pou-edit.ts`, extended to multiple hunk
 for JSON files (e.g. `VIS_Main.visu.json: element btnStart: Texts.Text "Start" -> "Run"`).
 
 Implementation notes: pure TypeScript (`src/mirror/diff.ts`), unit tests with fixture folders in
-`test/fixtures/mirror/` (neutral names only: `PLC_PRG`, `FB_Pump`, `GVL`, `TL_Status`, `VIS_Main`).
+`tests/fixtures/mirror/` (neutral names only: `PLC_PRG`, `FB_Pump`, `GVL`, `TL_Status`, `VIS_Main`).
 `unifiedDiff` today emits one hunk between common prefix and suffix; for whole-file diffs it needs a real
 line diff (Myers). Decision: write a small Myers implementation in `src/mirror/line-diff.ts` (~80 lines)
 instead of adding a dependency; `replace_in_pou` keeps its current function.
