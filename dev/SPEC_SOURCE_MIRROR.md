@@ -1,7 +1,8 @@
 # Spec: source mirror export, diff and import (0.15.0 - 0.16.0)
 
 Status: **reviewed 2026-12-14** (decisions and probe notes in the last sections). Step A is **released in
-0.15.0** (2026-12-14, live-verified on SP20 P5, `dev/SMOKE_TEST.md`). Step B is not started; probe P5 decides.
+0.15.0** (2026-12-14, live-verified on SP20 P5, `dev/SMOKE_TEST.md`). Step B is not started; probe P5 is done: **GO** with the limits
+in its notes.
 
 Source: comparison with other CODESYS MCP servers (2026-12). `zbest1000/mcptoolkit-for-codesys` has
 `project.mirror_export` (one `.st` file per code object, git friendly), `project.diff` (compares two mirror
@@ -222,8 +223,8 @@ Run 2026-12-14 on a throwaway project (one object of every kind below, graphical
   (they are in the native export).
 - The export of a method, action or transition also contains the body of the owner POU, and every export contains the
   declaration.
-- CFC connections are exported (POU wired by hand in the IDE). `import_xml` does not create them (the compiler reports
-  unconnected inputs): matters for step B.2.
+- CFC connections are exported (POU wired by hand in the IDE). The hand-written probe file did not get its wires through
+  `import_xml`; a file exported by CODESYS does (P5).
 - A property accessor exports nothing alone; its body comes with the property and `recursive=True`.
 - Native export is no alternative: it differs after a project reopen (SFC: variable names and attributes of the steps;
   visualization: generated members). It also asks a modal overwrite question if the target file exists.
@@ -274,6 +275,53 @@ objects. Right for every probe object, including methods, actions, transitions a
 | `639b491f-5557-464c-af91-1471bac9f549` | application |
 | `8753fe6f-4a22-4320-8103-e553c4fc8e04` | project settings |
 | `8e687a04-7ca7-42d3-be06-fcbda676c5ef` | `__VisualizationStyle` (hidden, transient) |
+
+### P5 import: GO (B.1 and B.2, with limits)
+
+Run 2026-12-14 on a copy of the probe project; after the round trips of every object and after rebuilding the objects
+from text the project compiled with 0 errors, 0 warnings.
+
+**`import_xml` (B.2)**
+
+- Signatures: `import_xml(reporter, dataOrPath, import_folder_structure=False)`,
+  `import_xml(conflictResolve, dataOrPath, import_folder_structure)`, `import_xml(dataOrPath, import_folder_structure)`;
+  on the project and on every tree object (the import target). The XML text can be passed directly.
+- `class R(scriptengine.ImportReporter)` works: `resolve_conflict(obj)` returns `ConflictResolve.Replace / Copy / Skip`;
+  `added` / `replaced` / `skipped` report per object. `resolve_conflict` is asked for the top object only, not for its members.
+- **Without a conflict mode the default is Copy:** no dialog, no message, a second object `GVL_1`. Always pass a reporter.
+- `Copy` renames the object in its declaration too (`FB_Motor_1`).
+- `Replace` keeps the GUID of the object; **all members (methods, properties, accessors, actions) get new GUIDs**. After it
+  the mirror diff has to match them by path.
+- `Replace` **moves the object to the import target** (an object in folder `Utils` imported at the application leaves the
+  folder). Import at its current parent, or export with `export_folder_structure=True` and import with `True`. Folders
+  are resolved from the target: at the project root the same file creates a second `Utils/F_Clamp`.
+- **`declarations_as_plaintext=True` is required for a lossless round trip.** With it all 10 tested kinds came back with
+  the same text, type and path. Without it declarations are rebuilt: spacing, `// x` -> `/// x`, `20.0` -> `20`,
+  `{attribute 'a' := ''}`, and `PERSISTENT RETAIN` is dropped.
+- Graphical bodies: FBD, LD, SFC identical after the import. CFC keeps its wires and compiles; the local ids and the
+  element order change on the first import, then stay stable.
+- Not possible: enum with text list support ("No importable objects found"), IL bodies (lost in the export, P1).
+- Malformed XML raises an exception and changes nothing. `aborting = True` did not stop a one-object import.
+- There is no dry run in the API: parse the file in TypeScript to list its objects and conflicts.
+
+**Text import (B.1)**
+
+- `textual_declaration.replace(text)` / `textual_implementation.replace(text)` on an existing object keeps its GUID and
+  gives the text back unchanged.
+- Deleted objects can be rebuilt from the mirror text alone with the right type, text and path: program, function, function
+  block, method, property with accessors, action, transition, interface with members, GVL, persistent GVL, struct / enum /
+  union / alias (`create_dut` as Structure, then the text). A rebuilt object has a new GUID.
+- Rollback through native backup (`_backup_utils.py`): remove + `import_native` gives back every GUID, member and text.
+- Not rebuildable from text: enum with text list support (`create_dut` makes a plain DUT) and graphical / IL bodies
+  (members come back as empty ST). Existing ones can still get their declaration; a missing one must be refused and listed.
+
+**Proposed changes to step B**
+
+1. B.1 writes in place, creates what is missing, refuses what cannot be rebuilt (above); a language difference between
+   mirror and project (ST against graphical / IL) is refused, never converted.
+2. B.2 always exports with `declarations_as_plaintext=True`, always imports with a reporter, imports an existing object at
+   its current parent, and defaults to `skip` + `dryRun: true`.
+3. `rename` conflict mode = `Copy` of the API.
 
 ### P4 timing: GO
 
