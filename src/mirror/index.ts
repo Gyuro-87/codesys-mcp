@@ -7,7 +7,7 @@ import {
 import { WriteResult } from './writer';
 
 export const COLLECT_HELPERS = [
-  '_text_utils', 'require_project_open', 'find_object_by_path', '_textlist_utils', '_visu_utils', '_task_utils', '_libman_utils',
+  '_text_utils', 'require_project_open', 'find_object_by_path', '_textlist_utils', '_visu_utils', '_mirror_utils', '_task_utils', '_libman_utils',
 ];
 
 function cleanScope(scope?: string): string {

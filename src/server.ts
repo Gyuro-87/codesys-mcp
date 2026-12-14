@@ -43,7 +43,11 @@ import { validateInterfaceDeclaration } from './visu-interface';
 import { COLLECT_HELPERS, Collected, collectParams, formatExport, fromCollected } from './mirror';
 import { RawMirror } from './mirror/format';
 import { loadSnapshot, writeSnapshot } from './mirror/writer';
-import { diffSnapshots, formatDiff } from './mirror/diff';
+import { diffSnapshots, formatDiff, formatObjects } from './mirror/diff';
+import { ImportResult, formatImport, planImport } from './mirror/import';
+import {
+  ConflictMode, ExportXmlResult, ImportXmlResult, formatXmlExport, formatXmlImport, listXmlObjects,
+} from './mirror/plcopen';
 
 let SERVER_VERSION = '0.0.0';
 try {
@@ -1609,6 +1613,21 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     });
   };
   const mirrorReply = (text: string, isError = false) => ({ content: [{ type: 'text' as const, text }], isError });
+  const defaultMirrorDir = (projectFile: string): string =>
+    path.join(path.dirname(projectFile), `${path.basename(projectFile, path.extname(projectFile))}.src`);
+
+  /** Compile after an import; the import itself has already succeeded and been saved. */
+  const compileReport = async (projectFile: string): Promise<string> => {
+    const script = scriptManager.prepareScriptWithHelpers(
+      'compile_project', { PROJECT_FILE_PATH: projectFile }, ['_text_utils', 'ensure_project_open', '_message_store']
+    );
+    const result = await executor.executeScript(script, 120_000);
+    if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) {
+      return 'The import is saved, but the compile could not be run; call compile_project.';
+    }
+    const summary = await readMessagesSettled(projectFile, parseCompileOutput(result.output));
+    return formatCompileSummary(summary, 'Compile after the import:').text;
+  };
 
   s.tool(
     'export_source_mirror',
@@ -1624,7 +1643,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const projectFile = resolvePath(args.projectFilePath, workspaceDir);
       const dir = args.outputDir
         ? resolvePath(args.outputDir, workspaceDir)
-        : path.join(path.dirname(projectFile), `${path.basename(projectFile, path.extname(projectFile))}.src`);
+        : defaultMirrorDir(projectFile);
       const started = Date.now();
       try {
         const c = await collectMirror(projectFile, args.scope, args.includeNonText ?? true);
@@ -1674,6 +1693,143 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         }));
       } catch (err) {
         return mirrorReply(`diff_source_mirror: ${err instanceof Error ? err.message : String(err)}`, true);
+      }
+    }
+  );
+
+  s.tool(
+    'import_source_mirror',
+    'Writes the ST objects of a source mirror back into the open project (restore). dryRun defaults to true; backup and rollback on failure.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
+      mirrorDir: z.string().optional().describe("Mirror folder; default '<projectDir>/<projectName>.src'. The files as they are on disk now are imported."),
+      scope: z.string().optional().describe("Import only this subtree: path or glob over full tree paths, e.g. 'Application/Pumps' or '**/FB_*'."),
+      dryRun: z.boolean().optional().describe("Show what would change, write nothing (default TRUE). Pass false to apply."),
+      deleteMissing: z.boolean().optional().describe("Also delete POUs, GVLs, DUTs and members that are in the project but not in the mirror (default false: only listed)."),
+      force: z.boolean().optional().describe("Allow a mirror that was exported from a project with another name (default false)."),
+      compile: z.boolean().optional().describe("Compile afterwards and report the messages (default true)."),
+      maxDiffLines: z.number().int().min(1).max(5000).optional().describe("Diff lines per file (default 80); 5 times this in total."),
+    },
+    async (args: {
+      projectFilePath: string; mirrorDir?: string; scope?: string; dryRun?: boolean; deleteMissing?: boolean;
+      force?: boolean; compile?: boolean; maxDiffLines?: number;
+    }) => {
+      const projectFile = resolvePath(args.projectFilePath, workspaceDir);
+      const dir = args.mirrorDir ? resolvePath(args.mirrorDir, workspaceDir) : defaultMirrorDir(projectFile);
+      const dryRun = args.dryRun ?? true;
+      try {
+        const mirror = loadSnapshot(dir);
+        const project = path.basename(projectFile);
+        if (mirror.manifest.project.toLowerCase() !== project.toLowerCase() && !args.force) {
+          return mirrorReply(`import_source_mirror: the mirror was exported from ${mirror.manifest.project}, not from ${project}. Pass force=true to import it anyway.`, true);
+        }
+        const c = await collectMirror(projectFile, undefined, true);
+        if (typeof c === 'string') return mirrorReply(c, true);
+        const plan = planImport(mirror, c.snapshot, { scope: args.scope, deleteMissing: args.deleteMissing });
+        const perFile = args.maxDiffLines ?? 80;
+        const body = formatObjects(plan.diffs, perFile, perFile * 5);
+        const labels = { mirror: dir, project: projectFile };
+        if (dryRun || !plan.ops.length) return mirrorReply(formatImport(plan, labels, dryRun, body));
+
+        const script = scriptManager.prepareScriptWithHelpers(
+          'mirror_import',
+          { PROJECT_FILE_PATH: projectFile, PAYLOAD_B64: encodePayload({ ops: plan.ops }) },
+          ['_text_utils', 'require_project_open', '_pou_text_utils', '_visu_utils', '_mirror_utils', '_backup_utils']
+        );
+        const result = await executor.executeScript(script, 600_000);
+        if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+        const parsed = parseResultJson<ImportResult>(result.output);
+        if (!parsed.ok) return mirrorReply(`The import was applied, but its result could not be parsed: ${parsed.error}`, true);
+        let text = formatImport(plan, labels, false, body, parsed.data);
+        if (args.compile ?? true) text += `\n\n${await compileReport(projectFile)}`;
+        return mirrorReply(text);
+      } catch (err) {
+        return mirrorReply(`import_source_mirror: ${err instanceof Error ? err.message : String(err)}`, true);
+      }
+    }
+  );
+
+  s.tool(
+    'export_plcopen_xml',
+    'Exports POUs, interfaces, GVLs and DUTs to a PLCopenXML file for other tools or projects. Read-only on the project.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
+      objects: z.array(z.string().min(1)).min(1).max(200).describe("Object paths; a folder or application stands for everything below it, e.g. ['Application/Pumps', 'Application/GVL']."),
+      outputFile: z.string().min(1).describe("Target .xml file."),
+      overwrite: z.boolean().optional().describe("Replace an existing file (default false)."),
+      includeFolders: z.boolean().optional().describe("Store the folder structure in the file (default true)."),
+    },
+    async (args: { projectFilePath: string; objects: string[]; outputFile: string; overwrite?: boolean; includeFolders?: boolean }) => {
+      const file = resolvePath(args.outputFile, workspaceDir);
+      try {
+        if (path.extname(file).toLowerCase() !== '.xml') return mirrorReply('export_plcopen_xml: outputFile must end with .xml.', true);
+        if (fs.existsSync(file) && !args.overwrite) return mirrorReply(`export_plcopen_xml: ${file} exists; pass overwrite=true to replace it.`, true);
+        const script = scriptManager.prepareScriptWithHelpers(
+          'plcopen_export',
+          {
+            PROJECT_FILE_PATH: resolvePath(args.projectFilePath, workspaceDir),
+            PAYLOAD_B64: encodePayload({ paths: args.objects.map(sanitizePouPath), folders: args.includeFolders ?? true }),
+          },
+          ['_text_utils', 'require_project_open', 'find_object_by_path', '_pou_text_utils', '_visu_utils', '_mirror_utils']
+        );
+        const result = await executor.executeScript(script, 300_000);
+        if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+        const parsed = parseResultJson<ExportXmlResult>(result.output);
+        if (!parsed.ok) return mirrorReply(`Could not parse the result: ${parsed.error}`, true);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, parsed.data.xml, 'utf8');
+        return mirrorReply(formatXmlExport(file, parsed.data));
+      } catch (err) {
+        return mirrorReply(`export_plcopen_xml: ${err instanceof Error ? err.message : String(err)}`, true);
+      }
+    }
+  );
+
+  s.tool(
+    'import_plcopen_xml',
+    'Imports a PLCopenXML file into an application or folder. dryRun defaults to true; existing objects are skipped unless conflict says otherwise.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
+      inputFile: z.string().min(1).describe("PLCopenXML file."),
+      targetPath: z.string().min(1).describe("Application or folder for new objects, e.g. 'Application/Pumps'."),
+      conflict: z.enum(['skip', 'replace', 'rename']).optional().describe("Object name exists: skip (default), replace (backup first, stays in its folder), rename (import as <name>_1)."),
+      useFolders: z.boolean().optional().describe("Recreate the folder structure stored in the file, seen from targetPath (default false)."),
+      dryRun: z.boolean().optional().describe("List the objects and conflicts, write nothing (default TRUE). Pass false to apply."),
+      compile: z.boolean().optional().describe("Compile afterwards and report the messages (default true)."),
+    },
+    async (args: {
+      projectFilePath: string; inputFile: string; targetPath: string; conflict?: ConflictMode;
+      useFolders?: boolean; dryRun?: boolean; compile?: boolean;
+    }) => {
+      const projectFile = resolvePath(args.projectFilePath, workspaceDir);
+      const file = resolvePath(args.inputFile, workspaceDir);
+      const mode = args.conflict ?? 'skip';
+      const dryRun = args.dryRun ?? true;
+      try {
+        if (!fs.existsSync(file)) return mirrorReply(`import_plcopen_xml: ${file} does not exist.`, true);
+        const objects = listXmlObjects(fs.readFileSync(file, 'utf8'));
+        if (!objects.length) return mirrorReply(`import_plcopen_xml: ${file} holds no POU, DUT, GVL or interface.`, true);
+        const script = scriptManager.prepareScriptWithHelpers(
+          'plcopen_import',
+          {
+            PROJECT_FILE_PATH: projectFile,
+            PAYLOAD_B64: encodePayload({
+              file, target: sanitizePouPath(args.targetPath), names: objects.map((o) => o.name),
+              conflict: mode, folders: args.useFolders ?? false, dryRun,
+            }),
+          },
+          ['_text_utils', 'require_project_open', 'find_object_by_path', '_pou_text_utils', '_visu_utils', '_mirror_utils', '_backup_utils']
+        );
+        const result = await executor.executeScript(script, 600_000);
+        if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+        const parsed = parseResultJson<ImportXmlResult>(result.output);
+        if (!parsed.ok) return mirrorReply(`Could not parse the result: ${parsed.error}`, true);
+        const r = parsed.data;
+        let text = formatXmlImport(file, objects, mode, r);
+        if (!dryRun && (args.compile ?? true) && (r.added.length || r.replaced.length)) text += `\n\n${await compileReport(projectFile)}`;
+        return mirrorReply(text);
+      } catch (err) {
+        return mirrorReply(`import_plcopen_xml: ${err instanceof Error ? err.message : String(err)}`, true);
       }
     }
   );

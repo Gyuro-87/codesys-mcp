@@ -1,8 +1,8 @@
 # Spec: source mirror export, diff and import (0.15.0 - 0.16.0)
 
 Status: **reviewed 2026-12-14** (decisions and probe notes in the last sections). Step A is **released in
-0.15.0** (2026-12-14, live-verified on SP20 P5, `dev/SMOKE_TEST.md`). Step B is not started; probe P5 is done: **GO** with the limits
-in its notes.
+0.15.0** (2026-12-14, live-verified on SP20 P5, `dev/SMOKE_TEST.md`). Step B is implemented for
+0.16.0 as proposed in the P5 notes; live smoke test pending.
 
 Source: comparison with other CODESYS MCP servers (2026-12). `zbest1000/mcptoolkit-for-codesys` has
 `project.mirror_export` (one `.st` file per code object, git friendly), `project.diff` (compares two mirror
@@ -322,6 +322,11 @@ from text the project compiled with 0 errors, 0 warnings.
 2. B.2 always exports with `declarations_as_plaintext=True`, always imports with a reporter, imports an existing object at
    its current parent, and defaults to `skip` + `dryRun: true`.
 3. `rename` conflict mode = `Copy` of the API.
+
+Implemented that way (`src/mirror/import.ts`, `src/mirror/plcopen.ts`, `mirror_import.py`, `plcopen_export.py`,
+`plcopen_import.py`). Decided during the implementation: a renamed or moved object is refused instead of renamed back
+(references would need the refactoring); for a replace the import runs once and the replaced objects are moved back to
+their folder; a missing accessor of an existing property is refused (no script function creates one).
 
 ### P4 timing: GO
 

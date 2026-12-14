@@ -173,6 +173,28 @@ GVL with accented characters in a comment, DUTs, text list, visualization, folde
 | M10 | `diff_source_mirror(baseDir, otherDir, maxDiffLines=3)`; neither / both of `projectFilePath` and `otherDir`; a project that is not open | Works without CODESYS, truncation is reported; clear errors |
 | M11 | `compile_project`, export, restart CODESYS, reopen, export to a new folder | Byte-identical before and after the restart |
 
+## Source mirror import and PLCopenXML (0.16.0)
+
+Copy of the test project of the section above, with a fresh mirror `M` (`export_source_mirror`). `A` = `Application`.
+
+| # | Tool call | Expected |
+|---|-----------|----------|
+| I1 | `import_source_mirror()` right after the export | Dry run by default, "Nothing to import." |
+| I2 | Change a body (`replace_in_pou`), a GVL and a method; `import_source_mirror()`, then `dryRun=false` | Dry run shows exactly the three diffs (project -> mirror) and writes nothing; then written, backups listed, compile 0 errors; `diff_source_mirror` "No differences"; GUIDs unchanged |
+| I3 | Delete an FB with members, an interface, a DUT, the persistent GVL and the folder `Utils`; import with `dryRun=false` | All rebuilt with the same texts in the same places (graphical members refused and listed); compile |
+| I4 | Create a POU and a method that are not in the mirror; import without and with `deleteMissing=true` | Listed as kept; then deleted, backup exists |
+| I5 | `rename_object` of an FB, change a text list and a visualization, then import | Rename refused with the new path; text list / visualization under "never imported" |
+| I6 | Make one write fail (two objects: a valid change and a mirror file whose text CODESYS alters or a second persistent GVL) | Error, "everything rolled back", project unchanged, not saved |
+| I7 | Import a mirror of another project | Refused, works with `force=true` |
+| I8 | `scope="Application/Utils"` with changes inside and outside | Only the inside one is written |
+| X1 | `export_plcopen_xml(objects=["Application/Utils", "Application/FB_Pump"], outputFile)`; again; a method; an IL POU | Written; second call refused without `overwrite`; method refused; IL warning |
+| X2 | `import_plcopen_xml` of that file: default, then `dryRun=false` with `skip` | Dry run lists the conflicts; `skip` changes nothing |
+| X3 | Change the FB, then `conflict="replace"`, `dryRun=false`, target `Application` | Old text back, GUID of the FB kept, the function is still in `Utils`, backups listed, compile 0 errors |
+| X4 | `conflict="rename"` | Copies `<name>_1` |
+| X5 | Replace over an object with an IL body and over an enum with text list | Skipped with the reason |
+| X6 | Import into an empty application folder with `useFolders=true` | Folder structure recreated |
+| X7 | A broken XML file and a non-PLCopenXML file | Clear error, nothing changed |
+
 ## Notes
 
 - `connect_to_device` is known to fail with `Stack empty` after enabling

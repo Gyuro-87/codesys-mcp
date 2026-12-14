@@ -137,6 +137,7 @@ The `set_device_parameter.py` and `create_project_archive.py` scripts have multi
 
 26. **PLCopenXML export (`export_xml`) facts, SP20 P5.** The second positional argument is the reporter: use keywords (`objects=, path=, recursive=`); without `path` it returns the text. An IL body is dropped silently (empty `<ST>`). The export of a method / action / transition also holds the body of the owner POU; a property accessor exports nothing alone, only through its property with `recursive=True`. Bodies are stable across a project reopen, only the header timestamps change. `import_xml` keeps the wires of a CFC exported by CODESYS (a hand-written file did not get them). Always export with `declarations_as_plaintext=True` for a re-import (otherwise declarations are reformatted and `PERSISTENT RETAIN` is lost) and always pass a conflict mode / reporter (default: a silent copy `GVL_1`); `Replace` keeps the GUID of the object but not of its children and moves it to the import target. FBD, LD and IL share `NWLImplementationObject`; `DefaultViewMode` (`Fbd` / `Ld` / `Il`) tells them apart. Details: probe notes in `dev/SPEC_SOURCE_MIRROR.md`.
 27. **Native export is not a stable text format** (SFC step names / attributes and generated visualization members change after a project reopen) and asks a modal overwrite question if the target file exists: always export to a new file name.
+28. **A property accessor cannot be added by script.** `create_property` always creates Get and Set; a removed one does not come back (`create_method` does not exist on properties). Folders: `create_folder` returns `None`, look the child up. A folder is not exportable to PLCopenXML, only its contents. An IL body exports as empty ST, so a PLCopenXML replace would erase it: `plcopen_import.py` blocks it.
 
 ## Development workflow
 
@@ -147,7 +148,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (252 currently; codesys-detect registry parsing fails off Windows)
+# All tests (268 currently; codesys-detect registry parsing fails off Windows)
 npm test
 
 # Type check only
@@ -197,6 +198,6 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - `ARCHITECTURE.md` - IPC protocol, atomic-write strategy, watcher internals.
 - `CHANGELOG.md` - per-version detail; 0.6.0 substrate justification, 0.6.1 simplification cuts, 0.6.2 deep-test bug fixes.
 - `dev/SMOKE_TEST.md` - manual sequence after substantive changes.
-- `dev/SPEC_SOURCE_MIRROR.md` - spec and probe notes: source mirror export / diff (step A, `src/mirror/`), import and PLCopenXML (step B).
+- `dev/SPEC_SOURCE_MIRROR.md` - spec and probe notes: source mirror export / diff (step A) and import / PLCopenXML (step B), both in `src/mirror/`.
 - `dev/PLAN_SOURCE_MIRROR.md` - work plan with stop points for step A (0.15.0) of the source mirror.
 - `dev/check-scripts.ps1` - static checker (ASCII, template refs, orphans).

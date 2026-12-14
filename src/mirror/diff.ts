@@ -126,7 +126,7 @@ function fileType(file: string): string {
   return m ? m[1] : file;
 }
 
-function diffObjectFiles(a: MirrorObject, b: MirrorObject, base: MirrorSnapshot, other: MirrorSnapshot): FileDiff[] {
+export function diffObjectFiles(a: MirrorObject, b: MirrorObject, base: MirrorSnapshot, other: MirrorSnapshot): FileDiff[] {
   const fa = new Map(a.files.map((f) => [fileType(f.file), f.file]));
   const fb = new Map(b.files.map((f) => [fileType(f.file), f.file]));
   const out: FileDiff[] = [];
@@ -152,6 +152,25 @@ function diffObjectFiles(a: MirrorObject, b: MirrorObject, base: MirrorSnapshot,
 const parentOf = (p: string): string => p.slice(0, Math.max(0, p.lastIndexOf('/')));
 const nameOf = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
 
+/** Matches the objects of two mirrors: pair = b -> a, free = objects of a without a partner. */
+export function pairObjects(a: MirrorObject[], b: MirrorObject[]): { pair: Map<MirrorObject, MirrorObject>; free: Set<MirrorObject> } {
+  // Same GUID and path, then same GUID (renamed / moved), then same path (re-created).
+  const pair = new Map<MirrorObject, MirrorObject>();
+  const free = new Set(a);
+  const match = (key: (o: MirrorObject) => string): void => {
+    const index = new Map<string, MirrorObject>();
+    for (const o of free) if (!index.has(key(o))) index.set(key(o), o);
+    for (const o of b) {
+      const hit = pair.has(o) ? undefined : index.get(key(o));
+      if (hit && free.delete(hit)) pair.set(o, hit);
+    }
+  };
+  match((o) => `${o.guid}|${o.path}`);
+  match((o) => o.guid);
+  match((o) => o.path);
+  return { pair, free };
+}
+
 export function diffSnapshots(base: MirrorSnapshot, other: MirrorSnapshot, scope?: string): MirrorDiff {
   let a = base.manifest.objects;
   let b = other.manifest.objects;
@@ -169,20 +188,7 @@ export function diffSnapshots(base: MirrorSnapshot, other: MirrorSnapshot, scope
     b = b.filter((o) => match(o.path));
   }
 
-  // Same GUID and path, then same GUID (renamed / moved), then same path (re-created).
-  const pair = new Map<MirrorObject, MirrorObject>();
-  const free = new Set(a);
-  const match = (key: (o: MirrorObject) => string): void => {
-    const index = new Map<string, MirrorObject>();
-    for (const o of free) if (!index.has(key(o))) index.set(key(o), o);
-    for (const o of b) {
-      const hit = pair.has(o) ? undefined : index.get(key(o));
-      if (hit && free.delete(hit)) pair.set(o, hit);
-    }
-  };
-  match((o) => `${o.guid}|${o.path}`);
-  match((o) => o.guid);
-  match((o) => o.path);
+  const { pair, free } = pairObjects(a, b);
 
   const renames = new Map<string, string>(); // new path -> old path
   for (const [o, old] of pair) if (o.path !== old.path) renames.set(o.path, old.path);
@@ -235,21 +241,26 @@ export function formatDiff(d: MirrorDiff, opts: DiffFormatOptions): string {
   ];
   for (const w of opts.warnings ?? []) out.push(`WARNING: ${w}`);
   if (!d.objects.length) return [...out, 'No differences.'].join('\n');
+  return [...out, ...formatObjects(d.objects, opts.maxLinesPerFile, opts.maxLinesTotal)].join('\n');
+}
 
-  out.push('');
-  for (const o of d.objects.slice(0, MAX_OBJECTS)) {
+/** Object list followed by the diffs, within the line limits. */
+export function formatObjects(objects: ObjectDiff[], maxLinesPerFile: number, maxLinesTotal: number): string[] {
+  if (!objects.length) return [];
+  const out = [''];
+  for (const o of objects.slice(0, MAX_OBJECTS)) {
     const from = o.oldPath ? ` (was ${o.oldPath})` : '';
     const kind = o.oldKind ? `${o.oldKind} -> ${o.kind}` : o.kind;
     out.push(`${o.status.padEnd(8)} ${o.path}${from} [${kind}]`);
   }
-  if (d.objects.length > MAX_OBJECTS) out.push(`+${d.objects.length - MAX_OBJECTS} more object(s)`);
+  if (objects.length > MAX_OBJECTS) out.push(`+${objects.length - MAX_OBJECTS} more object(s)`);
 
-  let left = opts.maxLinesTotal;
+  let left = maxLinesTotal;
   const omitted: string[] = [];
-  for (const o of d.objects) {
+  for (const o of objects) {
     for (const f of o.diffs) {
       if (left <= 0) { omitted.push(f.file); continue; }
-      const lines = cutLines(f.lines, Math.min(opts.maxLinesPerFile, left));
+      const lines = cutLines(f.lines, Math.min(maxLinesPerFile, left));
       left -= lines.length;
       out.push('', `--- ${f.file}`, ...lines);
     }
@@ -258,5 +269,5 @@ export function formatDiff(d: MirrorDiff, opts: DiffFormatOptions): string {
     out.push('', `Total diff limit reached; not shown: ${omitted.slice(0, 20).join(', ')}${omitted.length > 20 ? `, +${omitted.length - 20} more` : ''}. ` +
       'Use scope or a higher maxDiffLines.');
   }
-  return out.join('\n');
+  return out;
 }

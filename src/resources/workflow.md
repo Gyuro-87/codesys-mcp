@@ -39,7 +39,9 @@ Every write saves the project. Read before you write; `dryRun` shows the change 
 2. After the last change: `diff_source_mirror(baseDir, projectFilePath)` lists every added, removed, renamed
    and changed object with diffs, also text lists, visualizations, tasks and libraries. Check that only the
    intended objects changed.
-3. `export_source_mirror` again, then the user commits. There is no automatic export after a write.
+3. To undo: `import_source_mirror` (dry run by default, then `dryRun: false`; `scope` limits it) restores the ST objects
+   from the mirror.
+4. `export_source_mirror` again, then the user commits. There is no automatic export after a write.
 
 IL bodies, device parameters, I/O mappings and the kinds listed as "Not mirrored" in the reply are not covered.
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## unreleased
+
+Step B of `dev/SPEC_SOURCE_MIRROR.md`: the way back from the source mirror, and PLCopenXML exchange. Not live-verified yet.
+
+### Added
+
+- `import_source_mirror`: restores the ST objects of a mirror in the open project. Dry run by default; writes in place (GUIDs kept), creates what is missing, deletes extra objects only with `deleteMissing`; native backups, full rollback, compile at the end. What cannot be restored is refused and listed.
+- `export_plcopen_xml` / `import_plcopen_xml`: PLCopenXML files with lossless declarations; import with dry run by default and `conflict` = `skip` / `replace` / `rename`. A replaced object stays in its folder; objects with an IL body are never replaced (the format loses it).
+
+### Changed
+
+- Native POU backups (`_backup_utils.py`) never reuse an existing file name, which would open a modal question.
+
 ## 0.15.1 — 2026-12-14
 
 ### Fixed

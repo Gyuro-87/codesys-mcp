@@ -18,6 +18,11 @@ def bk_backup(project, obj, suffix=u'.pou-backup'):
         os.makedirs(d)
     stamp = System.DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")
     path = os.path.join(d, u"%s-%s.export" % (_to_unicode(obj.get_name()), stamp))
+    # export_native asks a modal question when the file exists (pitfall 27).
+    n = 1
+    while os.path.exists(path):
+        n += 1
+        path = os.path.join(d, u"%s-%s-%d.export" % (_to_unicode(obj.get_name()), stamp, n))
     obj.export_native(path, True)
     return path
 
