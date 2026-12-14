@@ -1,6 +1,6 @@
 # Changelog
 
-## unreleased
+## 0.16.0 — 2026-12-14
 
 Step B of `dev/SPEC_SOURCE_MIRROR.md`: the way back from the source mirror, and PLCopenXML exchange. Live-verified on SP20 P5 (`dev/SMOKE_TEST.md` I1-I8, X1-X8), including forced failures: every object, member and GUID came back.
 
