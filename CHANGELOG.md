@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 — 2026-12-14
 
 ### Changed
 
-- The project, the npm package and the CLI command are now called `codesys-mcp` (was `codesys-mcp-hc`); the repository is `Gyuro-87/codesys-mcp`. If the MCP client configuration uses the `codesys-mcp-hc` command, run `npm link` again and change the command.
+- The project, the npm package and the CLI command are now all called `codesys-mcp`; the repository is `Gyuro-87/codesys-mcp`. If the MCP client configuration starts the server by its previous command name, run `npm link` again and change the command to `codesys-mcp`.
 - The session directory is now `%TEMP%/codesys-mcp/`. A CODESYS instance started by an earlier version is not adopted: close it before the update.
 
 ## 0.16.1 — 2026-12-14
@@ -129,7 +129,7 @@ Step 2 of `dev/SPEC_IDE_PARITY.md`. Live-verified on SP20 P5 against CODESYS Con
 - **`create_or_replace_pou`**: an ST Program / FunctionBlock / Function with its methods, properties and actions in one call (until now `create_pou` + one `create_method` / `create_property` + `set_pou_code` per object). The declaration headers are authoritative: the return type of functions and methods and the type of properties come from them, and the header must match `type` and the names (checked on the TS side, `src/pou-compose.ts`, before CODESYS is called). Property accessors: texts for `get` / `set`, `false` removes one (read-only property). `mode` create / replace / upsert; children not listed are kept unless `removeMissingChildren`; an omitted implementation keeps the existing one. An existing POU is exported recursively to `<project>.pou-backup/` first; if any write step fails, the backup is imported back (or a half-created POU removed) and nothing is saved. A **type change** (decided in review: allowed with warnings) deletes and re-creates the POU, carries over the unlisted children the new type can hold (a FUNCTION holds none) and warns about task calls of a former PROGRAM. `dryRun` shows the plan and the warnings. After a write the reply contains the precompile messages of the POU (no build).
 - **`browse_project`**: the project tree as a tool (until now only the resource), with readable kinds from the declaration keyword (`FUNCTION_BLOCK`, `VAR_GLOBAL`, ...) or the object type (`Folder`, `Task`, `Library Manager`, ...), `rootPath`, `maxDepth`, `includeMembers`, and `glob` (`*` within a level, `**` any depth, case-insensitive).
 - **Guide resources** `codesys://guide/st-dialect` (CODESYS ST specifics and frequent compiler errors, written for this server) and `codesys://guide/workflow` (which tool for which change); the server `instructions` point to them, because many clients do not list resources on their own.
-- **`get_codesys_status` shows the server version** (`Server: codesys-mcp-hc x.y.z`), so a test session can tell which build runs.
+- **`get_codesys_status` shows the server version** (`Server: codesys-mcp x.y.z`), so a test session can tell which build runs.
 
 ### Changed
 
@@ -252,7 +252,7 @@ The login with `CODESYS_DEVICE_USER` / `CODESYS_DEVICE_PASSWORD` (0.7.1, until n
 
 ## 0.7.0 — 2026-11-12
 
-First release of `codesys-mcp-hc` (target: CODESYS V3.5 SP20 Patch 5). Fixes unreadable compile results and corrupted non-ASCII tool parameters (found while running a smoke test against an SP20 P5 project with Hungarian comments), adds text list and visualization tools, and makes the launcher safer.
+First release of `codesys-mcp` (target: CODESYS V3.5 SP20 Patch 5). Fixes unreadable compile results and corrupted non-ASCII tool parameters (found while running a smoke test against an SP20 P5 project with Hungarian comments), adds text list and visualization tools, and makes the launcher safer.
 
 ### Changed (behaviour)
 
