@@ -1,5 +1,12 @@
 # Changelog
 
+## unreleased
+
+### Fixed
+
+- `create_pou` ignored `language` and always created an ST POU. The language is now passed to CODESYS; live-verified on SP20 P5 for every type / language pair. SFC for a Function is refused by CODESYS and gets a clear error.
+- `create_pou` with `type: "Function"` always failed (`Parameter name: return_type`). The function is now created with return type `INT`, to be changed with `set_pou_code`.
+
 ## 0.15.0 — 2026-12-14
 
 Source mirror (step A of `dev/SPEC_SOURCE_MIRROR.md`): version control and change review without the CODESYS Git / SVN add-ons. Live-verified on SP20 P5 (`dev/SMOKE_TEST.md` M1-M11): byte-identical export after a compile and a CODESYS restart; a 194-object project exports in 16 s.

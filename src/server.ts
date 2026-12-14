@@ -524,7 +524,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       projectFilePath: z.string().describe("Path to the project file."),
       name: z.string().min(1).describe("Name for the new POU (must be a valid IEC identifier)."),
       type: z.enum(['Program', 'FunctionBlock', 'Function']).describe("Type of POU."),
-      language: z.enum(['ST', 'LD', 'FBD', 'SFC', 'IL', 'CFC']).describe("Implementation language."),
+      language: z.enum(['ST', 'LD', 'FBD', 'SFC', 'IL', 'CFC']).describe("Implementation language. Only ST bodies can be written by the code tools; a Function cannot be SFC."),
       parentPath: z.string().min(1).describe("Relative path under project root or application (e.g., 'Application')."),
     },
     async (args: { projectFilePath: string; name: string; type: 'Program' | 'FunctionBlock' | 'Function'; language: 'ST' | 'LD' | 'FBD' | 'SFC' | 'IL' | 'CFC'; parentPath: string }) => {

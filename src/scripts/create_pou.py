@@ -10,8 +10,15 @@ pou_type_map = {
     "FunctionBlock": script_engine.PouType.FunctionBlock,
     "Function": script_engine.PouType.Function
 }
-# Map common language names to ImplementationLanguages attributes if needed (optional, None usually works)
-# lang_map = { "ST": script_engine.ImplementationLanguage.st, ... }
+# Tool language -> attribute of scriptengine.ImplementationLanguages (SP20 P5)
+lang_map = {
+    "ST": "st",
+    "LD": "ladder",
+    "FBD": "fbd",
+    "SFC": "sfc",
+    "IL": "instruction_list",
+    "CFC": "cfc"
+}
 
 try:
     print("DEBUG: create_pou script: Name='%s', Type='%s', Lang='%s', ParentPath='%s', Project='%s'" % (POU_NAME, POU_TYPE_STR, IMPL_LANGUAGE_STR, PARENT_PATH_REL, PROJECT_FILE_PATH))
@@ -79,19 +86,20 @@ try:
     if not hasattr(parent_object, 'create_pou'):
         raise TypeError("Parent object '%s' of type %s does not support create_pou." % (parent_name, type(parent_object).__name__))
 
-    # Set language GUID to None (let CODESYS default based on parent/settings)
-    lang_guid = None
-    print("DEBUG: Setting language to None (will use default).")
-    # Example if mapping language string: lang_guid = lang_map.get(IMPL_LANGUAGE_STR, None)
+    if IMPL_LANGUAGE_STR not in lang_map:
+        raise ValueError("Invalid language: %s. Use one of %s." % (IMPL_LANGUAGE_STR, ", ".join(sorted(lang_map))))
+    if POU_TYPE_STR == "Function" and IMPL_LANGUAGE_STR == "SFC":
+        raise ValueError("CODESYS does not allow SFC for a Function. Use ST, LD, FBD, IL or CFC, or a FunctionBlock.")
+    lang_guid = getattr(script_engine.ImplementationLanguages, lang_map[IMPL_LANGUAGE_STR])
 
     print("DEBUG: Calling parent_object.create_pou: Name='%s', Type=%s, Lang=%s" % (POU_NAME, pou_type_enum, lang_guid))
 
-    # Call create_pou using keyword arguments
-    new_pou = parent_object.create_pou(
-        name=POU_NAME,
-        type=pou_type_enum,
-        language=lang_guid # Pass None
-    )
+    create_args = {"name": POU_NAME, "type": pou_type_enum, "language": lang_guid}
+    if POU_TYPE_STR == "Function":
+        # A function cannot be created without a return type (SP20 P5); the
+        # declaration written later with set_pou_code replaces it.
+        create_args["return_type"] = "INT"
+    new_pou = parent_object.create_pou(**create_args)
 
     print("DEBUG: parent_object.create_pou returned: %s" % new_pou)
     if new_pou:
@@ -112,7 +120,7 @@ try:
 
         print("POU Created: %s" % new_pou_name)
         print("Type: %s" % POU_TYPE_STR)
-        print("Language: %s (Defaulted)" % IMPL_LANGUAGE_STR)
+        print("Language: %s" % IMPL_LANGUAGE_STR)
         print("Parent Path: %s" % PARENT_PATH_REL)
         print("SCRIPT_SUCCESS: POU created successfully.")
         sys.exit(0)

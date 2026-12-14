@@ -45,6 +45,15 @@ describe('E2E Script Preparation', () => {
     expect(script).toContain('POU_TYPE_STR = "Program"');
   });
 
+  it('create_pou passes the language and a return type for functions', () => {
+    const script = mgr.loadTemplate('create_pou');
+    for (const [tool, api] of [['ST', 'st'], ['LD', 'ladder'], ['FBD', 'fbd'], ['SFC', 'sfc'], ['IL', 'instruction_list'], ['CFC', 'cfc']]) {
+      expect(script).toContain(`"${tool}": "${api}"`);
+    }
+    expect(script).toContain('"language": lang_guid');
+    expect(script).toContain('create_args["return_type"]');
+  });
+
   it('set_pou_code script handles code content via central pyEscape', () => {
     // server.ts now relies on ScriptManager.interpolate to handle Python escape;
     // callers no longer need to pre-escape backslashes or triple-quotes.

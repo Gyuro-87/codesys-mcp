@@ -119,7 +119,7 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 
 | Tool | Description |
 |---|---|
-| `create_pou` | Create a Program, Function Block, or Function |
+| `create_pou` | Create a Program, Function Block, or Function in ST, LD, FBD, SFC, IL or CFC (no SFC for a Function). A Function gets return type `INT`; change it with `set_pou_code` |
 | `browse_project` | Project tree or a subtree (`rootPath`, `maxDepth`) with readable kinds (`FUNCTION_BLOCK`, `VAR_GLOBAL`, `Task`, ...); `includeMembers` adds methods / properties / actions; `glob` (`**/FB_*`) lists matching paths |
 | `get_pou_code` | Exact text of one POU / Method / Property / DUT / GVL: `section`, `startLine` / `endLine`, `includeChildren` (methods, property accessors, actions), `lineNumbers` (`N| ` prefix, not part of the code) |
 | `replace_in_pou` | Replace exact text in the declaration or implementation; `edits` in order, all-or-nothing, each `oldText` unique unless `replaceAll`; unified diff in the reply, `dryRun`. Refuses to write if the text changed since it was read (SHA-256). Saves the project |
