@@ -153,6 +153,26 @@ First add an instance in `PLC_PRG` (skip if it is already there): declaration `f
 | R8 | `rename_object(objectPath="Device/Plc Logic/Application", newName="App2", updateReferences=true)` | Refused (applications are never renamed) |
 | R9 | Rename back with `updateReferences=true` / `rename_variable` (`FB_Drive` -> `FB_Motor`, `xEnable` -> `xOn`, `rSpeedX` -> `rSpeed`), `compile_project` | 0 errors |
 
+## Source mirror (0.15.0)
+
+Test project only, with one object of every kind (ST / CFC / FBD / LD / SFC / IL POUs, FB with method, property and action,
+GVL with accented characters in a comment, DUTs, text list, visualization, folder `Utils` with one function).
+`M` = the mirror folder `<project>.src`.
+
+| # | Tool call | Expected |
+|---|-----------|----------|
+| M1 | `export_source_mirror(dryRun=true)`, then without `dryRun` | Dry run writes nothing; then one file per object, section markers in `.st`, JSON files, `mirror.json`; IL bodies and the Visualization Manager under "Not mirrored" |
+| M2 | Export again; export to a second folder | 0 added / changed / removed; both folders byte-identical |
+| M3 | `git init` + commit in `M`; `replace_in_pou` (one line), `rename_variable`, `update_visu_elements` (one text), `set_textlist` (one row); `diff_source_mirror(baseDir=M, projectFilePath)` | Exactly these changes: the variable in every object that uses it, `elements[btnStart].properties.Texts.Text: "Start" -> "Run"`, `rows[2]: added ...`; the new visualization text also appears in `GlobalTextList` (CODESYS adds it) |
+| M4 | Export again, `git diff` in `M` | The same changes plus the hashes in `mirror.json` |
+| M5 | `rename_object(FB_Pump -> FB_Motor, updateReferences=true)`, diff, export, diff | `renamed ... (was ...)` plus `PLC_PRG` changed, unchanged members not listed; after the export "No differences" |
+| M6 | Own files in `M` and in `M/.../Utils`, then export; export into a non-empty folder without `mirror.json` | Own files untouched; the foreign folder is refused |
+| M7 | `git clone` of `M` with `core.autocrlf=true` (CRLF files), export into the clone | All files unchanged |
+| M8 | Change one object inside and one outside `Utils`; `export_source_mirror(scope="Application/Utils")`, then a full diff | Only files below `Utils` written / removed; the diff still shows the change outside |
+| M9 | `export_source_mirror(scope="**/F_*", includeNonText=false, outputDir=<new>)`, diff against it; full export with `includeNonText=false` into `M` | Diff limited to the exported scope; JSON / XML files in `M` stay |
+| M10 | `diff_source_mirror(baseDir, otherDir, maxDiffLines=3)`; neither / both of `projectFilePath` and `otherDir`; a project that is not open | Works without CODESYS, truncation is reported; clear errors |
+| M11 | `compile_project`, export, restart CODESYS, reopen, export to a new folder | Byte-identical before and after the restart |
+
 ## Notes
 
 - `connect_to_device` is known to fail with `Stack empty` after enabling

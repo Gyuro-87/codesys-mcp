@@ -1,7 +1,7 @@
 # Spec: source mirror export, diff and import (0.15.0 - 0.16.0)
 
-Status: **reviewed 2026-12-14** (decisions and probe notes in the last sections). Step A is implemented, live smoke test
-pending. Step B is not started; probe P5 decides.
+Status: **reviewed 2026-12-14** (decisions and probe notes in the last sections). Step A is implemented and
+live-verified on SP20 P5 (2026-12-14, `dev/SMOKE_TEST.md`), not released yet. Step B is not started; probe P5 decides.
 
 Source: comparison with other CODESYS MCP servers (2026-12). `zbest1000/mcptoolkit-for-codesys` has
 `project.mirror_export` (one `.st` file per code object, git friendly), `project.diff` (compares two mirror
@@ -279,4 +279,6 @@ objects. Right for every probe object, including methods, actions, transitions a
 
 200 objects, 10 visualizations (274 elements), 13 graphical bodies, 2 text lists: 9.1 s on the first run, 4.7 s on the
 second. Visualizations dominate (6.6 s / 1.8 s); all texts together take 0.4 s. Result 1.1 million characters of JSON.
-Tasks and libraries were not part of the measurement. Not measured on a real project.
+Tasks, libraries and visualization interfaces were not part of that measurement; the finished
+`export_source_mirror` takes 15.7 s right after opening the project, a following `diff_source_mirror` 8.7 s. Not measured
+on a real project.
