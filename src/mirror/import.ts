@@ -168,7 +168,11 @@ export function planImport(mirror: MirrorSnapshot, live: MirrorSnapshot, opts: P
           refuse(o.path, `missing in the project; a ${o.kind} cannot be created from the mirror`);
         }
       } else if (diffObjectFiles(old, o, live, mirror).length) {
-        plan.notImported.push(o.path);
+        // By the live kind too: mirrors up to 0.16.0 list these objects as 'unsupported'.
+        const nvl = o.kind === 'nvlReceiver' || old.kind === 'nvlReceiver';
+        plan.notImported.push(nvl
+          ? `${o.path} (received network variable list: change the sender's .gvl file and import it in the IDE)`
+          : o.path);
       } else {
         plan.unchanged++;
       }

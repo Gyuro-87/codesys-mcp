@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.16.1 — 2026-12-14
+
+Source mirror fixes after a first run on a real project (363 objects, 194 files, 13-30 s). Live-verified on SP20 P5 on a copy of it.
+
+### Fixed
+
+- Received network variable lists were reported as "Not mirrored" although their declaration is in the mirror. They now have the kind `nvlReceiver`. `import_source_mirror` still never writes them (the text comes from the sender's `.gvl` file), but now says so.
+- `export_source_mirror`: image files are counted instead of listed one by one; they used to push the other skipped objects out of the reply.
+- `export_source_mirror` names what mirrored objects lose without notice: device parameters, I/O mappings and the network settings of variable lists.
+
+Mirrors written by 0.15.0 / 0.16.0 stay valid: an object whose kind was `unsupported` there is not reported as changed.
+
 ## 0.16.0 — 2026-12-14
 
 Step B of `dev/SPEC_SOURCE_MIRROR.md`: the way back from the source mirror, and PLCopenXML exchange. Live-verified on SP20 P5 (`dev/SMOKE_TEST.md` I1-I8, X1-X8), including forced failures: every object, member and GUID came back.

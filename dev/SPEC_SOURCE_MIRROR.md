@@ -88,7 +88,9 @@ MyProject.src/
   (probe P1): `(*@mirror IMPLEMENTATION unsupported=IL*)`.
 - **Not mirrored in v1:** device tree parameters and I/O mappings, symbol configuration, image pool,
   recipe manager, alarm configuration, trace. They are listed in the manifest as `kind: "unsupported"` with
-  name and type GUID, so the diff still reports when one is added or removed.
+  name and type GUID, so the diff still reports when one is added or removed. Since 0.16.1 image files have the kind
+  `imageFile` (counted in the reply), received network variable lists the kind `nvlReceiver` (declaration mirrored,
+  never imported), and the reply names device parameters, I/O mappings and network settings as missing.
 - **`mirror.json`:** `{ format: 1, tool: "codesys-mcp-hc 0.15.0", codesysVersion, project,
   objects: [{ path, kind, language?, guid, typeGuid, files: [{ file, sha256 }], contentSkipped? }] }`, objects in tree
   order. `files` is a list because a graphical POU and an enum with text list have two. `contentSkipped`: not read
@@ -260,6 +262,8 @@ objects. Right for every probe object, including methods, actions, transitions a
 | `28747452-a93d-4b34-8d05-d2c6018edd7d` | interface property accessor |
 | `ffbfa93a-b94d-45fc-a329-229860183b1d` | GVL |
 | `261bd6e6-249c-4232-bb6f-84c2fbeef430` | persistent GVL |
+| `722bc402-e00b-490a-8138-0a7d01b3426e` | received network variable list (found 2026-12-14 on a real project) |
+| `9001d745-b9c5-4d77-90b7-b29c3f77a23b` | image file |
 | `2db5746d-d284-4425-9f7f-2663a34b0ebc` | DUT: struct / enum / union / alias (by declaration) |
 | `40989022-e4d2-4dc7-89d2-9a412930b20e` | enum with text list support |
 | `2bef0454-1bd3-412a-ac2c-af0f31dbc40f` | text list |

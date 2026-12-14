@@ -147,9 +147,9 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 | `export_plcopen_xml` | Export POUs, interfaces, GVLs and DUTs (paths, folders or the application) to a PLCopenXML file with lossless plain-text declarations. IL bodies and enums with text list cannot be exported (reported) |
 | `import_plcopen_xml` | Import a PLCopenXML file into an application or folder. **`dryRun` defaults to `true`**. Existing names: `conflict` = `skip` (default), `replace` (backup, stays in its folder, its members get new GUIDs, and CODESYS renumbers the element ids of CFC / LD bodies once, which a mirror diff shows) or `rename` (`<name>_1`). Objects with an IL body are never replaced. `useFolders`, `compile` |
 
-`import_source_mirror` refuses and lists what it cannot restore: renamed or moved objects (rename them back first), a different implementation language or POU type, missing graphical / IL objects, a single missing property accessor, enums with text list. Text lists, visualizations, tasks, libraries and graphical bodies are never imported, differences in them are reported.
+`import_source_mirror` refuses and lists what it cannot restore: renamed or moved objects (rename them back first), a different implementation language or POU type, missing graphical / IL objects, a single missing property accessor, enums with text list. Text lists, visualizations, tasks, libraries, graphical bodies and received network variable lists (their text comes from the sender's `.gvl` file) are never imported, differences in them are reported.
 
-Not mirrored, only listed in `mirror.json`: IL bodies (the CODESYS export drops them), device parameters and I/O mappings, Visualization Manager, symbol configuration, image pool, recipe manager, alarm configuration, trace. The tools never run git; commit the folder yourself.
+Not mirrored, only listed in `mirror.json`: IL bodies (the CODESYS export drops them), device parameters and I/O mappings, network settings of variable lists (list ID, port), image files, Visualization Manager, symbol configuration, image pool, recipe manager, alarm configuration, trace. The tools never run git; commit the folder yourself.
 
 ### Text lists
 

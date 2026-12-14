@@ -208,7 +208,10 @@ export function diffSnapshots(base: MirrorSnapshot, other: MirrorSnapshot, scope
     const moved = o.path !== old.path;
     // A member that only moved along with its renamed owner is not a change of its own.
     const implied = moved && nameOf(o.path) === nameOf(old.path) && renames.get(parentOf(o.path)) === parentOf(old.path);
-    const kindChanged = o.kind !== old.kind || o.language !== old.language;
+    // A kind that an older tool version did not know yet is no change of the object.
+    const sameKind = o.kind === old.kind ||
+      (o.typeGuid === old.typeGuid && (o.kind === 'unsupported' || old.kind === 'unsupported'));
+    const kindChanged = !sameKind || o.language !== old.language;
     if ((!moved || implied) && !diffs.length && !kindChanged) { unchanged++; continue; }
     const d: ObjectDiff = { status: moved && !implied ? 'renamed' : 'changed', path: o.path, kind: o.kind, diffs };
     if (moved) d.oldPath = old.path;

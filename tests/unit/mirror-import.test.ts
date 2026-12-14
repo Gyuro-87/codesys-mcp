@@ -49,6 +49,19 @@ describe('planImport', () => {
     expect(plan.diffs[0].diffs[0].lines).toContain('-other();');
   });
 
+  it.each(['nvlReceiver', 'unsupported'])('never writes a received network variable list (%s in the mirror)', (kind) => {
+    const withNvl = (k: string, declaration: string): RawMirror => {
+      const raw = rawProject();
+      raw.objects.push({ ...find(raw, 'GVL'), segments: [...APP.split('/'), 'NVL_In'], guid: 'nvl-in', typeGuid: 't', kind: k, declaration });
+      return raw;
+    };
+    const plan = planImport(
+      snap(withNvl(kind, 'VAR_GLOBAL\n\ta : INT;\nEND_VAR\n')), snap(withNvl('nvlReceiver', 'VAR_GLOBAL\nEND_VAR\n')), { deleteMissing: true });
+    expect(plan.ops).toEqual([]);
+    expect(plan.notImported).toHaveLength(1);
+    expect(plan.notImported[0]).toMatch(/NVL_In \(.*\.gvl file/);
+  });
+
   it('creates missing objects with parents first', () => {
     const plan = planImport(snap(rawProject()), snap(without(rawProject(), 'FB_Pump', 'Utils')));
     expect(plan.refused).toEqual([]);

@@ -7,7 +7,7 @@ import {
 } from '../../src/mirror/format';
 import { loadSnapshot, readManifest, writeSnapshot } from '../../src/mirror/writer';
 import { diffSnapshots } from '../../src/mirror/diff';
-import { COLLECT_HELPERS, collectParams, fromCollected } from '../../src/mirror';
+import { COLLECT_HELPERS, collectParams, formatExport, fromCollected } from '../../src/mirror';
 import { ScriptManager } from '../../src/script-manager';
 import { cfcXml, find, rawProject } from '../fixtures/mirror/raw-project';
 
@@ -122,6 +122,42 @@ describe('mirror format', () => {
   it('sorts JSON keys', () => {
     expect(stableJson({ b: [{ d: 1, c: null }], a: 'x' }))
       .toBe('{\n  "a": "x",\n  "b": [\n    {\n      "c": null,\n      "d": 1\n    }\n  ]\n}\n');
+  });
+});
+
+describe('export report', () => {
+  const extra = (kind: string, n: number, name: string, declaration?: string): RawMirror['objects'][number] => ({
+    segments: [...APP.split('/'), name], guid: `${n}-x`, typeGuid: `type-${kind}`, kind, inScope: true, declaration,
+  });
+  const report = (raw: RawMirror): string => {
+    const c = fromCollected(raw, undefined, OPTS);
+    return formatExport(dir, writeSnapshot(dir, c.snapshot, c.treeOrder, { dryRun: true }), c, true, 1);
+  };
+
+  it('counts image files and does not list a mirrored network variable list as missing', () => {
+    const raw = rawProject();
+    for (let i = 0; i < 30; i++) raw.objects.unshift(extra('imageFile', 100 + i, `pic${i}.png`));
+    raw.objects.push(extra('nvlReceiver', 200, 'NVL_In', 'VAR_GLOBAL\nEND_VAR\n'));
+    const text = report(raw);
+    expect(text).toContain(`IL_Old (IL body), ${APP}/Recipe Manager, 30 image file(s)\n`);
+    expect(text).not.toContain('pic0.png');
+    expect(text).toContain(`added    ${APP}/NVL_In.st`);
+    expect(text.split('Not mirrored')[1]).not.toContain('NVL_In');
+  });
+
+  it('names the content that is never in the mirror', () => {
+    expect(report(rawProject())).toContain('Never in the mirror: parameters and I/O mappings of 1 device(s); network settings of variable lists');
+    const raw = rawProject();
+    raw.objects = [find(raw, 'PLC_PRG')];
+    expect(report(raw)).not.toMatch(/Never in the mirror|Not mirrored/);
+  });
+
+  it('does not report a kind that the older mirror did not know', () => {
+    const raw = rawProject();
+    raw.objects.push({ ...extra('nvlReceiver', 200, 'NVL_In', 'VAR_GLOBAL\nEND_VAR\n') });
+    const old = snap(raw);
+    old.manifest.objects[old.manifest.objects.length - 1].kind = 'unsupported';
+    expect(diffSnapshots(old, snap(raw)).objects).toEqual([]);
   });
 });
 
