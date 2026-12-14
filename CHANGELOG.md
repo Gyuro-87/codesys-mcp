@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The project is standalone: references to the project it started from are removed from the docs and the package metadata (the copyright notices in `LICENSE` stay).
+- The session directory is now `%TEMP%/codesys-mcp-hc/` (was `codesys-mcp-hc`) and the CLI help shows `codesys-mcp-hc`. A CODESYS instance started by an earlier version is not adopted: close it before the update.
+
 ## 0.16.1 — 2026-12-14
 
 Source mirror fixes after a first run on a real project (363 objects, 194 files, 13-30 s). Live-verified on SP20 P5 on a copy of it.

@@ -1,7 +1,7 @@
 # codesys-mcp-hc
 
 > Maintained for CODESYS V3.5 SP20 Patch 5. Highlights, see [CHANGELOG](CHANGELOG.md):
-> - UTF-8 script transport: non-ASCII tool parameters (e.g. Hungarian comments in `set_pou_code`) reach CODESYS intact; previously they arrived as mojibake.
+> - UTF-8 script transport: non-ASCII tool parameters (e.g. Hungarian comments in `set_pou_code`) reach CODESYS intact.
 > - Reliable compile results: the Build category is always read, syntax errors from the background precompiler (Precompile category) are reported, messages are not de-duplicated, and unreliable or truncated results are flagged.
 > - Text list tools: `list_textlists`, `get_textlist`, `set_textlist`.
 > - Visualization tools: `list_visualizations`, `get_visualization`, `create_visualization`, `set_visualization_interface`, `set_start_visualization`, `add_visu_elements`, `update_visu_elements`, `delete_visu_elements`, `list_visu_element_types` (SP20 P5).
@@ -329,4 +329,4 @@ tests/
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE)
