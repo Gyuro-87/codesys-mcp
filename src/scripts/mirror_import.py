@@ -101,8 +101,10 @@ try:
 
     made = {}      # lower-case path -> created object
     new_tops = []  # (parent object, name) to remove on failure
+    at = u''       # operation in progress, for the error text
     try:
         for op in ops:
+            at = u'%s %s: ' % (op[u'op'], op[u'path'])
             kind = op[u'op']
             if kind == u'delete':
                 _entry(op[u'guid'], op[u'path'])[u'obj'].remove()
@@ -135,6 +137,7 @@ try:
                 for acc in list(obj.get_children(False)):
                     if _to_unicode(acc.get_name()).lower() not in keep:
                         acc.remove()
+        at = u''
         primary_project.save()
     except Exception as e:
         print("DEBUG: write phase failed: %s" % traceback.format_exc())
@@ -152,7 +155,7 @@ try:
             except Exception as x:
                 failed.append(u"restore %s manually from %s (%s)" % (name, path, _to_unicode(str(x))))
         note = (u"ROLLBACK INCOMPLETE: " + u"; ".join(failed)) if failed else u"everything rolled back"
-        raise RuntimeError(u"%s (%s; nothing saved)" % (_to_unicode(str(e)), note))
+        raise RuntimeError(u"%s%s (%s; nothing saved)" % (at, _to_unicode(str(e)), note))
 
     emit_result({u'backups': [b[2] for b in backups]})
     print("SCRIPT_SUCCESS: %d operation(s) applied." % len(ops))

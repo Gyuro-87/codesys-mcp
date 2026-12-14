@@ -184,7 +184,7 @@ Copy of the test project of the section above, with a fresh mirror `M` (`export_
 | I3 | Delete an FB with members, an interface, a DUT, the persistent GVL and the folder `Utils`; import with `dryRun=false` | All rebuilt with the same texts in the same places (graphical members refused and listed); compile |
 | I4 | Create a POU and a method that are not in the mirror; import without and with `deleteMissing=true` | Listed as kept; then deleted, backup exists |
 | I5 | `rename_object` of an FB, change a text list and a visualization, then import | Rename refused with the new path; text list / visualization under "never imported" |
-| I6 | Make one write fail (two objects: a valid change and a mirror file whose text CODESYS alters or a second persistent GVL) | Error, "everything rolled back", project unchanged, not saved |
+| I6 | Copy `M`, change a body, add a new FB and (by hand, also in `mirror.json`) a method below the GVL, remove a DUT; import it with `deleteMissing=true, dryRun=false` | The error names the GVL method, "everything rolled back", `diff_source_mirror` and all GUIDs as before |
 | I7 | Import a mirror of another project | Refused, works with `force=true` |
 | I8 | `scope="Application/Utils"` with changes inside and outside | Only the inside one is written |
 | X1 | `export_plcopen_xml(objects=["Application/Utils", "Application/FB_Pump"], outputFile)`; again; a method; an IL POU | Written; second call refused without `overwrite`; method refused; IL warning |
@@ -194,6 +194,7 @@ Copy of the test project of the section above, with a fresh mirror `M` (`export_
 | X5 | Replace over an object with an IL body and over an enum with text list | Skipped with the reason |
 | X6 | Import into an empty application folder with `useFolders=true` | Folder structure recreated |
 | X7 | A broken XML file and a non-PLCopenXML file | Clear error, nothing changed |
+| X8 | Temporarily `raise` after `import_xml` in `dist/scripts/plcopen_import.py`; `replace` and `rename` | "everything rolled back", all GUIDs as before; restore the file (`npm run build`) |
 
 ## Notes
 

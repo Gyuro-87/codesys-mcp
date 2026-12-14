@@ -68,12 +68,21 @@ describe('planImport', () => {
     expect(plan.refused.map((r) => r.path.split('/').pop())).toEqual(['Get', 'CFC_Mixer', 'IL_Old', 'TL_Status']);
   });
 
+  it('says that a graphical accessor of a re-created property is empty', () => {
+    const mirror = rawProject();
+    Object.assign(find(mirror, 'Get'), { language: 'IL', implementation: undefined });
+    const plan = planImport(snap(mirror), snap(without(rawProject(), 'FB_Pump/Speed')));
+    expect(plan.ops).toMatchObject([{ op: 'create', name: 'Speed', accessors: ['Get'] }]);
+    expect(plan.refused[0].reason).toContain('EMPTY ST body');
+  });
+
   it('never converts a language or a POU type', () => {
     const live = rawProject();
     Object.assign(find(live, 'PLC_PRG'), { language: 'FBD', implementation: undefined });
     find(live, 'FB_Pump').declaration = 'PROGRAM FB_Pump\n';
     const plan = planImport(snap(rawProject()), snap(live));
     expect(plan.ops).toEqual([]);
+    expect(plan.notImported).toEqual([]);
     expect(plan.refused.map((r) => r.reason).join('|')).toMatch(/language differs: FBD.*ST.*\|.*is a program/);
   });
 

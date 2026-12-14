@@ -2,7 +2,7 @@
 
 Status: **reviewed 2026-12-14** (decisions and probe notes in the last sections). Step A is **released in
 0.15.0** (2026-12-14, live-verified on SP20 P5, `dev/SMOKE_TEST.md`). Step B is implemented for
-0.16.0 as proposed in the P5 notes; live smoke test pending.
+0.16.0 as proposed in the P5 notes and live-verified on SP20 P5 (2026-12-14), not released yet.
 
 Source: comparison with other CODESYS MCP servers (2026-12). `zbest1000/mcptoolkit-for-codesys` has
 `project.mirror_export` (one `.st` file per code object, git friendly), `project.diff` (compares two mirror
@@ -299,7 +299,7 @@ from text the project compiled with 0 errors, 0 warnings.
   the same text, type and path. Without it declarations are rebuilt: spacing, `// x` -> `/// x`, `20.0` -> `20`,
   `{attribute 'a' := ''}`, and `PERSISTENT RETAIN` is dropped.
 - Graphical bodies: FBD, LD, SFC identical after the import. CFC keeps its wires and compiles; the local ids and the
-  element order change on the first import, then stay stable.
+  element order change on the first import, then stay stable. The same goes for some LD ids (comment, right power rail).
 - Not possible: enum with text list support ("No importable objects found"), IL bodies (lost in the export, P1).
 - Malformed XML raises an exception and changes nothing. `aborting = True` did not stop a one-object import.
 - There is no dry run in the API: parse the file in TypeScript to list its objects and conflicts.

@@ -45,7 +45,7 @@ class _Reporter(script_engine.ImportReporter):
 def _blocked(entry, index):
     """Why an existing object must not be replaced, or None."""
     if entry[u'kind'] not in (u'pou', u'interface', u'gvl', u'persistentGvl', u'dut'):
-        return u"it is a %s, which PLCopenXML does not hold" % entry[u'kind']
+        return u"PLCopenXML cannot hold this kind of object (%s)" % entry[u'kind']
     for e in index:
         if e is entry or e[u'path'].startswith(entry[u'path'] + u'/'):
             if e[u'kind'] in (u'pou', u'method', u'action', u'transition', u'propertyAccessor') \
@@ -149,7 +149,7 @@ try:
 
     paths = dict([(e[u'guid'], e[u'path']) for e in mc_index(primary_project)])
     why = dict([(c[u'name'].lower(), c[u'blocked']) for c in conflicts if c[u'blocked']])
-    result[u'added'] = [e[u'path'] for e in tops]
+    result[u'added'] = [e[u'path'] + (u' (folder with its contents)' if e[u'kind'] == u'folder' else u'') for e in tops]
     result[u'replaced'] = [paths.get(g, g) for g in reporter.replacements]
     for n in reporter.skips:
         reason = why.get(n.lower()) if mode == u'replace' else u'already exists'

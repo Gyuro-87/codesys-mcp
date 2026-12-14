@@ -195,6 +195,8 @@ export function planImport(mirror: MirrorSnapshot, live: MirrorSnapshot, opts: P
         refuse(o.path, `its parent '${at}' is not available`);
       } else if (livePaths.has(o.path.toLowerCase())) {
         refuse(o.path, 'another object has this path in the project');
+      } else if (want.opaque && kind === 'propertyAccessor' && creating.has(key)) {
+        refuse(o.path, `created with its property, but with an EMPTY ST body; the ${o.language ?? 'graphical'} body cannot be rebuilt from the mirror`);
       } else if (want.opaque) {
         refuse(o.path, `missing in the project; a ${o.language ?? 'graphical'} body cannot be rebuilt from the mirror`);
       } else if (bad) {
@@ -226,8 +228,6 @@ export function planImport(mirror: MirrorSnapshot, live: MirrorSnapshot, opts: P
 
     const have = parseStFile(live.files.get(old.files.find(isSt)?.file ?? '') ?? '');
     if (!have) { refuse(o.path, 'the object could not be read in the project'); continue; }
-    if (diffObjectFiles(old, o, live, mirror).some((d) => !d.file.endsWith('.st'))) plan.notImported.push(`${o.path} (${o.language} body)`);
-
     if (o.typeGuid !== old.typeGuid || (POU_KINDS.has(o.kind) && kind !== old.kind)) {
       refuse(o.path, `is a ${old.kind} in the project and a ${kind} in the mirror`);
       continue;
@@ -241,6 +241,8 @@ export function planImport(mirror: MirrorSnapshot, live: MirrorSnapshot, opts: P
       refuse(o.path, 'the DECLARATION section exists on one side only');
       continue;
     }
+    if (diffObjectFiles(old, o, live, mirror).some((d) => !d.file.endsWith('.st'))) plan.notImported.push(`${o.path} (${o.language} body)`);
+
     const op: ImportOp = { op: 'write', path: old.path, name: nameOf(old.path), kind, guid: old.guid };
     if (!same(want.declaration, have.declaration)) op.declaration = want.declaration;
     if (!same(want.implementation, have.implementation)) op.implementation = want.implementation;
@@ -302,7 +304,7 @@ export function formatImport(
       `${plan.refused.length} refused, ${plan.unchanged} unchanged.`,
     ...plan.warnings.map((w) => `WARNING: ${w}`),
   ];
-  out.push(...listBlock('Refused (left as they are):', plan.refused.map((r) => `${r.path}: ${r.reason}`)));
+  out.push(...listBlock('Refused:', plan.refused.map((r) => `${r.path}: ${r.reason}`)));
   out.push(...listBlock('Differ from the mirror, but are never imported:', plan.notImported));
   out.push(...listBlock('In the project, not in the mirror (kept; deleteMissing=true deletes them):', plan.extra));
   out.push(...body);
