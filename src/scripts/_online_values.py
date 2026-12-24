@@ -221,8 +221,11 @@ def ov_commit(oa, fn_name, own):
     return ov_clear(oa, rest) if rest else []
 
 
-def ov_set(oa, items, action):
-    """Write (action 'write') or force (action 'force') the (path, value) items."""
+def ov_set(oa, items, action, preview=False):
+    """Write (action 'write') or force (action 'force') the (path, value) items.
+
+    preview: run every check and read the old values, change nothing.
+    """
     forced_before = ov_list(oa, 'get_forced_expressions')
     if action == 'write':
         hit = [u"%s (listed as '%s')" % (p, ov_find(forced_before, p)[0])
@@ -242,6 +245,8 @@ def ov_set(oa, items, action):
                 u"Cannot read '%s': %s. Check the path ('PLC_PRG.x', 'GVL.x', no 'Application.' "
                 u"prefix). Nothing was changed." % (p, old))
         rows.append({u'path': p, u'old': old, u'requested': v})
+    if preview:
+        return {u'action': action, u'items': rows, u'forcedBefore': forced_before}
     own = ov_prepare(oa, items)
     left = ov_commit(oa, 'write_prepared_values' if action == 'write' else 'force_prepared_values', own)
     time.sleep(0.3)
@@ -291,7 +296,7 @@ def ov_set(oa, items, action):
             u'forcedAfter': forced_after, u'notes': notes, u'warnings': warnings, u'errors': errors}
 
 
-def ov_release(oa, paths, release_all, restore):
+def ov_release(oa, paths, release_all, restore, preview=False):
     forced_before = ov_list(oa, 'get_forced_expressions')
     if release_all:
         targets = list(forced_before)
@@ -323,6 +328,9 @@ def ov_release(oa, paths, release_all, restore):
     for t in targets:
         ok, old = ov_read(oa, t)
         rows.append({u'path': t, u'old': old if ok else None})
+    if preview:
+        result[u'items'] = rows
+        return result
     left = []
     if release_all and not restore:
         with_executor(oa.unforce_all_values)

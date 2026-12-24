@@ -69,6 +69,12 @@ export interface ServerConfig extends LauncherConfig {
   fallbackHeadless: boolean;
   /** Register the eval_python tool (arbitrary IronPython in the IDE). */
   enableEval: boolean;
+  /** Online gate (dev/SPEC_ONLINE_SAFETY.md 3.3): 'read-only' or 'confirm'. */
+  onlinePolicy: 'read-only' | 'confirm';
+  /** Node addresses on which gated actions run in one call. */
+  trustedTargets: string[];
+  /** Mark gated tools with _meta anthropic/requiresUserInteraction (default true). */
+  clientPrompt: boolean;
   verbose: boolean;
   debug: boolean;
   mode: ExecutionMode;

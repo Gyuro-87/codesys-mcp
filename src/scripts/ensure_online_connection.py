@@ -16,13 +16,13 @@
 #       be invoked via with_executor - without it, calls can hit
 #       "Stack empty" the same way create_online_application does.
 #
-#   - resolve_device_address(primary_project)
-#       After the caller has set_gateway_and_address with a raw IP,
-#       scans the gateway and re-sets the device address to the
-#       Network/Block-Driver node form (e.g. "0301.B0F7") that the
-#       login layer routes by. Without this step a real PLC login
-#       raises "Network error: No route to host" even when IP-level
-#       routing is fine.
+#   - resolve_device_address(primary_project, node_address, ip_address)
+#       Scans the gateway and sets the device address to the chosen
+#       Network/Block-Driver node (e.g. "0301.B0F7") that the login
+#       layer routes by (a raw IP gives "Network error: No route to
+#       host"). The node is given by node_address, never guessed from
+#       the IP (0.21.0, P7 / G4), and must be of the project's device
+#       kind.
 #
 # Why all three live in one file: every online tool already includes
 # `ensure_online_connection` as a script helper. Bundling the others
@@ -135,44 +135,78 @@ def with_executor(fn, *args):
                 pass
 
 
-def choose_scan_node(nodes, type_hint, node_address):
+def _ident(text):
+    """(type, id) from 'DeviceID(type=4096, Id=..., Version=...)', else None."""
+    import re
+    m = re.search(r"type=(\d+),\s*Id='([^']*)'", text or u'')
+    return (int(m.group(1)), m.group(2).strip()) if m else None
+
+
+def same_device_kind(project_ident, scan_ident):
+    """True / False, or None when it cannot be told.
+
+    Project descriptor ids are hex strings ('0000 0010'), the scan reports
+    the id as a decimal number ('16'): probe G1, Control Win (4) and
+    Control for Raspberry Pi SL (16 = 0x10).
+    """
+    if not project_ident or not scan_ident:
+        return None
+    try:
+        pid = int(project_ident[1].replace(u' ', u''), 16)
+        sid = int(scan_ident[1], 10)
+    except ValueError:
+        return None
+    return project_ident[0] == scan_ident[0] and pid == sid
+
+
+def _last_byte_matches(address, ip):
+    """The low byte of a UDP node address equals the last IP byte (a hint only, G4)."""
+    try:
+        last = int(ip.strip().split(u'.')[-1])
+        if u'.' not in address or len(ip.split(u'.')) != 4:
+            return False
+        return int(address.split(u'.')[-1][-2:], 16) == last
+    except (ValueError, AttributeError):
+        return False
+
+
+def choose_scan_node(nodes, node_address, ip_address, project_ident):
     """Index of the scan node to use; plain Python (unit test under CPython).
 
-    nodes: (device_name, address) per node of the gateway scan. node_address
-    (connect_to_device nodeAddress) must be one of the addresses. Otherwise a
-    single node is taken; with several, exactly one node name contained in the
-    device identification text (type_hint) is a clear match. Anything else
-    raises ValueError with the node list (spec P3: never take the first one).
+    nodes: dicts {name, type, address, ident} from the gateway scan (ident =
+    (type, id) or None). The node address does not contain the IP (only its
+    host part, G4), so the node is never chosen from ipAddress alone (P7):
+    without node_address this raises with the node list, also for a single
+    node. The chosen node must be of the project's device kind.
     """
-    listing = u', '.join(u"'%s' (%s)" % (n or u'?', a or u'?') for n, a in nodes)
-    if node_address:
-        want = node_address.strip().lower()
-        for i, na in enumerate(nodes):
-            if (na[1] or u'').strip().lower() == want:
-                return i
+    def fmt(n):
+        mark = u' [last byte matches %s]' % ip_address if ip_address and _last_byte_matches(n[u'address'], ip_address) else u''
+        return u"'%s' %s (%s)%s" % (n[u'name'] or u'?', n[u'type'] or u'?', n[u'address'] or u'?', mark)
+    listing = u', '.join(fmt(n) for n in nodes)
+    if not node_address:
+        raise ValueError(
+            u"The node address does not contain the IP, so ipAddress alone cannot pick the PLC. The gateway scan "
+            u"found %d node(s): %s. Repeat with nodeAddress set to one of them." % (len(nodes), listing))
+    want = node_address.strip().lower()
+    hit = [i for i, n in enumerate(nodes) if (n[u'address'] or u'').strip().lower() == want]
+    if not hit:
         raise ValueError(u"Node address '%s' is not among the %d node(s) of the gateway scan: %s." % (
             node_address, len(nodes), listing))
-    if len(nodes) == 1:
-        return 0
-    hint = (type_hint or u'').lower()
-    matches = [i for i, na in enumerate(nodes) if na[0] and hint and na[0].lower() in hint]
-    if len(matches) == 1:
-        return matches[0]
-    raise ValueError(u"The gateway scan found %d nodes and none matches the project device clearly: %s. "
-                     u"Choose one with nodeAddress." % (len(nodes), listing))
+    n = nodes[hit[0]]
+    if same_device_kind(project_ident, n[u'ident']) is False:
+        raise ValueError(
+            u"Node '%s' (%s) is a '%s', not the device of the project (type %s, id %s). Not connected." % (
+                n[u'name'], n[u'address'], n[u'type'], project_ident[0], project_ident[1]))
+    return hit[0]
 
 
-def resolve_device_address(primary_project, node_address=u''):
-    """Re-set the project device's address from the raw IP form to
-    the gateway-scan node form. See module docstring for context.
+def resolve_device_address(primary_project, node_address=u'', ip_address=u'', gateway_name=u''):
+    """Set the project device to the node chosen from the gateway scan.
 
-    Returns the resolved node-form address on success, or None if
-    no resolution was possible (no device, no gateway, scan
-    failed/empty, or set_gateway_and_address rejected the resolved
-    value). When the return is None the device address is left as
-    the caller set it. Raises RuntimeError when the scan finds several
-    nodes and none matches clearly, or node_address is not among them
-    (choose_scan_node).
+    gateway_name: the gateway to scan (default: the device's). The device is
+    changed only after a node was chosen. Returns the node address; raises
+    RuntimeError when there is no device or gateway, the scan fails or is
+    empty, or choose_scan_node refuses.
     """
     import scriptengine as se
 
@@ -183,73 +217,39 @@ def resolve_device_address(primary_project, node_address=u''):
             device = child
             break
     if device is None:
-        return None
-
-    try:
-        gw_guid = device.get_gateway()
-    except Exception as e:
-        print("DEBUG: resolve_device_address: get_gateway raised: %s" % e)
-        return None
-    if gw_guid is None:
-        return None
-
-    if not hasattr(se, 'online'):
-        return None
+        raise RuntimeError("No device in the project supports set_gateway_and_address.")
+    gw_guid = None if gateway_name else device.get_gateway()
     target_gw = None
-    try:
-        for g in se.online.gateways:
-            try:
-                if g.guid == gw_guid:
-                    target_gw = g
-                    break
-            except Exception:
-                continue
-    except Exception as e:
-        print("DEBUG: resolve_device_address: gateway iteration raised: %s" % e)
-        return None
+    for g in se.online.gateways:
+        try:
+            if (gateway_name and g.name == gateway_name) or (not gateway_name and g.guid == gw_guid):
+                target_gw = g
+                break
+        except Exception:
+            continue
     if target_gw is None:
-        return None
-
+        raise RuntimeError("Gateway '%s' was not found." % (gateway_name or 'of the device'))
     try:
-        nodes = list(target_gw.perform_network_scan())
+        scan = list(target_gw.perform_network_scan())
     except Exception as e:
-        print("DEBUG: resolve_device_address: scan failed: %s" % e)
-        return None
-
-    if not nodes:
-        print("DEBUG: resolve_device_address: scan returned 0 nodes")
-        return None
-
-    type_hint = u''
-    if len(nodes) > 1 and not node_address:
-        for attr in ('get_device_identification', 'get_device_id'):
-            if hasattr(device, attr):
-                try:
-                    type_hint = unicode(getattr(device, attr)())
-                    break
-                except Exception:
-                    continue
-    info = [(unicode(getattr(n, 'device_name', u'') or u''), unicode(getattr(n, 'address', u'') or u''))
-            for n in nodes]
+        raise RuntimeError("Gateway scan failed: %s. Not connected." % e)
+    if not scan:
+        raise RuntimeError("The gateway scan found no node. Not connected.")
+    nodes = [{u'name': unicode(getattr(n, 'device_name', u'') or u''),
+              u'type': unicode(getattr(n, 'type_name', u'') or u''),
+              u'address': unicode(getattr(n, 'address', u'') or u''),
+              u'ident': _ident(unicode(getattr(n, 'device_id', u'')))} for n in scan]
     try:
-        target = nodes[choose_scan_node(info, type_hint, node_address)]
+        project_ident = _ident(unicode(device.get_device_identification()))
+    except Exception:
+        project_ident = None
+    try:
+        target = nodes[choose_scan_node(nodes, node_address, ip_address, project_ident)]
     except ValueError as e:
         raise RuntimeError(e.message)
-
-    addr = getattr(target, 'address', None)
-    if not addr:
-        return None
-
-    try:
-        device.set_gateway_and_address(target_gw.name, addr)
-        print("DEBUG: resolve_device_address: '%s' -> node '%s'" % (
-            getattr(target, 'device_name', '?'), addr
-        ))
-        return addr
-    except Exception as e:
-        print("DEBUG: resolve_device_address: "
-              "set_gateway_and_address failed: %s" % e)
-        return None
+    device.set_gateway_and_address(target_gw.name, target[u'address'])
+    print("DEBUG: resolve_device_address: '%s' -> node '%s'" % (target[u'name'], target[u'address']))
+    return target[u'address']
 
 
 _MCP_EXPLICIT_CRED_KEY = 'codesys-mcp.explicit-credentials-user'

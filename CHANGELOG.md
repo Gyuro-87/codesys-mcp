@@ -1,5 +1,33 @@
 # Changelog
 
+## unreleased
+
+Step 2 of `dev/SPEC_ONLINE_SAFETY.md`: confirmation gate and audit log. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes G1-G5, acceptance S1-S11).
+
+> **Behaviour change: the gated tools now need two calls.** `write_variable`, `force_variable`, `release_force`, `download_to_device` and `start_stop_application` answer a call without `confirm` with a preview (target, action, forces) and a one-time code, and change nothing. The same call repeated with `confirm: "<code>"` runs it. Scripts and prompts that called these tools once must add the second call; for a local test runtime `--trusted-target <node>` keeps one call. Claude Code asks before every call of these tools (`_meta["anthropic/requiresUserInteraction"]`; `--no-client-prompt` turns that off).
+
+> **Behaviour change: `connect_to_device` with `ipAddress` alone no longer connects.** The node address does not contain the IP (G4), so a single scan node was accepted even if it was another PLC (P7, seen live: with the local runtime down, the only node was a Raspberry Pi on the network). Now `ipAddress` without `nodeAddress` always fails with the node list; pass `nodeAddress`.
+
+### Added
+
+- Confirmation gate (`src/online/gate.ts`): a 4-character code, one use, 5 minutes, bound to the tool and its parameters (canonical JSON, project path resolved). A wrong, used, expired or foreign code is refused with a new preview.
+- The script checks the target (project, device, device type, node, gateway, application and its GUID, simulation) and the application state again right before the action (`_online_target.py`); a change since the preview refuses the action with a new preview.
+- Audit log `<project>.online-audit.jsonl` next to the project file (`src/online/audit.ts`): a `start` line before every gated action (if it cannot be written, the action is refused), then `done`, `failed` or `refused`; target, parameters, before / after values, `trusted`, server version, time with offset. Never the password; written values are logged, so it is in `.gitignore`.
+- `get_codesys_status` shows the online policy, trusted targets, the client prompt setting and actions with unknown outcome (a `start` without an end, e.g. CODESYS died during a download); `get_application_state` shows those of its project.
+- CLI: `--online-policy confirm|read-only` (env `CODESYS_ONLINE_POLICY`; `read-only` refuses the gated tools and cannot be combined with `--enable-eval`), `--trusted-target <node>` (repeatable; one call, still logged), `--no-client-prompt`.
+- `download_to_device.createBootApplication` (default `true`). The preview shows mode, whether the application stops, boot application and the forces the download will remove; without a login those are `unknown` (the preview never logs in). The reply shows the boot application result.
+- Tool annotations: gated tools `destructiveHint: true`, reading online tools `readOnlyHint: true`.
+
+### Changed
+
+- `connect_to_device`: the chosen node must be in the gateway scan and of the project's device kind (scan id decimal vs. descriptor id hex, G1); otherwise it fails and the device address is not changed. With `nodeAddress` alone the gateway is scanned too. The node list marks nodes whose last address byte matches the IP (a hint only).
+- `start_stop_application` needs a login and reports the state afterwards.
+- `release_force` with nothing forced answers without a code.
+
+### Fixed
+
+- `set_simulation_mode` read the state back with the non-existent `is_simulation_mode` and always reported `None`; it uses `get_simulation_mode()` now (G2).
+
 ## 0.20.0 — 2026-12-24
 
 Step 1 of `dev/SPEC_ONLINE_SAFETY.md`: write and force. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes F1-F6, acceptance W1-W9 incl. IDE prepared values / forces and WebVisu).

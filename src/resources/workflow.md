@@ -55,7 +55,15 @@ IL bodies, device parameters, I/O mappings and the kinds listed as "Not mirrored
   forced, also from the IDE). Forces stay on the PLC after a logout or a CODESYS exit; a download removes them.
 - A write or force is refused while values are prepared in the IDE but not written: ask the user to write or
   clear them. A write to a forced variable is refused: release it first or force the new value.
-- Several nodes found by the gateway scan: repeat `connect_to_device` with the `nodeAddress` from the error.
+- Connect with `nodeAddress` (and `ipAddress`). `ipAddress` alone always fails with the node list of the
+  gateway scan: pick the node with the user, never guess it from the IP.
+- Gated tools (`write_variable`, `force_variable`, `release_force`, `download_to_device`,
+  `start_stop_application`) need two calls. The first returns a preview and a code and changes nothing: show
+  the preview to the user, and only after their go-ahead repeat the same call with `confirm: "<code>"`. Never
+  confirm a code on your own initiative. On `REFUSED` (target or state changed, code expired) show the new
+  preview again. A `Trusted target` reply ran in one call (`--trusted-target`).
+- An action with unknown outcome in `get_codesys_status` / `get_application_state` (e.g. CODESYS died during a
+  download): check the PLC state before doing anything else.
 
 ## When something blocks
 

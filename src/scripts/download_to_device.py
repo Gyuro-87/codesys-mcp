@@ -13,6 +13,16 @@ MODE = "{MODE}"
 # RESTORE_STATE: 'true' = if the application was running before the
 # download, start it again afterwards (a full download leaves it in STOP).
 RESTORE_STATE = "{RESTORE_STATE}"
+# CREATE_BOOT: 'true' = create the boot application after the download.
+CREATE_BOOT = "{CREATE_BOOT}"
+# Gate: {"mode": "preview"|"run", "expected": {"target": {...}, "state": "..."}}
+GATE_B64 = "{GATE_B64}"
+
+_STOPS = {
+    'full': u'yes (full download)',
+    'auto': u'only if an online change is not possible (then full download)',
+    'online_change': u'no (online change only; refused if not possible)',
+}
 
 
 def _login(online_app, mode):
@@ -127,6 +137,24 @@ try:
     app_name = getattr(target_app, 'get_name', lambda: "Unknown")()
 
     restore = RESTORE_STATE.lower() == 'true'
+    create_boot = CREATE_BOOT.lower() == 'true'
+    gate = ot_decode(GATE_B64)
+    if not gate:
+        raise ValueError("Gated action without gate data.")
+    if gate.get(u'mode') == u'preview':
+        # Never logs in (G5): without a login state and forces are unknown.
+        info = ot_gate_info(primary_project, target_app, online_app)
+        emit_result({u'gate': info, u'preview': {
+            u'mode': _to_unicode(MODE),
+            u'stops': _STOPS.get(MODE, u'unknown'),
+            u'bootApplication': create_boot,
+            u'restoreState': restore,
+            u'forcesRemoved': info[u'forced'],
+        }})
+        print("SCRIPT_SUCCESS: preview.")
+        sys.exit(0)
+    # Right before the action: same target and state as in the preview.
+    ot_check(primary_project, target_app, online_app, gate.get(u'expected'))
     state_before = _state_before_download(online_app) if restore else None
     print("DEBUG: state before download: %s" % state_before)
     # An online change or a full download removes every force (probe F6).
@@ -139,15 +167,20 @@ try:
     # application so the change survives a power cycle. Not all
     # IScriptOnlineApplication implementations expose this - skip
     # silently if unavailable.
-    if hasattr(online_app, 'create_boot_application'):
+    boot_status = 'not created (createBootApplication=false)' if not create_boot else 'not created (no create_boot_application in this CODESYS)'
+    if not create_boot:
+        print("DEBUG: Boot application not created (createBootApplication=false).")
+    elif hasattr(online_app, 'create_boot_application'):
         try:
             with_executor(online_app.create_boot_application)
             print("DEBUG: Boot application created.")
+            boot_status = 'created'
         except Exception as boot_err:
             # Boot creation failure is non-fatal for the download
             # itself - the runtime has the new code, it just won't
             # survive power-cycle. Log and move on.
             print("WARN: create_boot_application failed: %s" % boot_err)
+            boot_status = 'FAILED (%s)' % boot_err
 
     state_after = _app_state(online_app)
     restarted = False
@@ -164,6 +197,7 @@ try:
     print("State before: %s" % (state_before or 'unknown'))
     print("State after: %s" % (state_after or 'unknown'))
     print("Restarted: %s" % ('yes' if restarted else 'no'))
+    print("Boot application: %s" % boot_status)
     forced_after = ov_forced_if_logged_in(online_app)
     if forced_before:
         after_keys = set(ov_key(x) for x in (forced_after or []))

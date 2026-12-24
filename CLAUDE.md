@@ -117,7 +117,7 @@ The `set_device_parameter.py` and `create_project_archive.py` scripts have multi
 8. **`set_default_credentials` rejects empty username** with `ValueError`. The Zod schema enforces `username.min(1)`. For no-auth runtimes, **do not call set_credentials at all**.
 9. **DUT names with `.`** are rejected by CODESYS. Don't use dots in identifier names (they're parsed as namespace separators).
 10. **`set_pou_code` content not formatted for diff inspection.** Every successful call hits disk and the project file's XML changes. There's no staging. Always read before overwriting; keep prior content in conversation context.
-11. **`is_simulation_mode` getter returns `None`** on the ifm AE3100 device descriptor (and probably others). The setter works; verification has to come from compile + Online -> Login working.
+11. **The simulation getter is `get_simulation_mode()`**, not `is_simulation_mode` (that attribute does not exist; reading it made `set_simulation_mode` report `None` until 0.21.0). Readable offline on Control Win and Control for Raspberry Pi SL (probe G2). In simulation `get_device_identification()` reports another device (type 4097) and the node address is `0000`.
 12. **`se.system.execute_on_primary_thread()` is gone in SP21+.** The current watcher's marshalling call (watcher.py:230) raises on SP21 P5 and SP22 P1; the SP21 P5 stub `ScriptLib/Stubs/scriptengine/ScriptSystem.pyi` has zero matches for `primary_thread|invoke|marshal|dispatch|defer|async`. Persistent mode boots cleanly (ready.signal fires before the first marshal) and then every tool call fails with `Marshal error: The functionality 'system.execute_on_primary_thread(...)' is no longer supported`. **There is no per-command auto-fallback** — `--fallback-headless` is launch-time only. Workarounds: (a) restart with `--mode headless` (CODESYS spawns per-command, no marshalling, works on SP21+), or (b) apply the watcher rewrite documented in the deferred-work section. SP21 has NOT been verified by this project (production is SP20 P5); the breakpoint between P0 and P5 is unknown. If you're on SP21 and getting "Marshal error", that's this issue.
 
 13. **Visualization scripting API has no stub.** `ScriptDriverVisualization.plugin` (SP20 P5: 4.7.0.0) adds `create_visualobject`, `visual_element_list`, `input_action_factory`, `create_frame_reference` and `get_property`/`set_property` on elements; `dir()` on the proxies shows nothing, the surface was found by .NET reflection (`GetType().GetMethods()` on the plugin assembly). Property paths are the localized display names of the property editor (`LocalizedProperties.Singleton.GetName(typeNode)`), not the internal `m_...` paths. See `dev/VISU_NATIVE_FORMAT.md` and `_visu_utils.py` header.
@@ -144,6 +144,8 @@ The `set_device_parameter.py` and `create_project_archive.py` scripts have multi
 
 32. **Writing and forcing go through the prepared values of the IDE session** (`_online_values.py`, probes F1-F6 and W1-W9 in `dev/SPEC_ONLINE_SAFETY.md`). `set_prepared_value(expr, value)` + `write_prepared_values()` writes once; `force_prepared_values()` forces. Both commit **every** prepared value, also those the user prepared in the IDE, so the tools refuse while foreign prepared values exist; `set_prepared_value(expr, '')` clears one. A single release is `set_unforce_value(expr, restore)` + `force_prepared_values()` (`write_prepared_values()` raises "Error in the application." on such an entry). The forced / prepared lists name a variable as it was first referred to in the session: a local forced in a POU editor comes back as `iD`, not `PLC_PRG.iD`, cannot be read by that name, and later script references to it are listed as `iD` too (`ov_match`); the full path releases it. Committed values (force, restore) can arrive a moment after the call returns: read back with a short wait. Forces survive logout, application stop and CODESYS exit; an online change or a full download removes all of them without a question. A script logout with active forces asks nothing (SP20 P5). Never call `force_prepared_values` to "write": that was the 0.19.0 behaviour of `write_variable`.
 
+33. **Gated online tools need a preview and a code** (`src/online/gate.ts`, `src/online/audit.ts`, `_online_target.py`; spec step 2). `write_variable`, `force_variable`, `release_force`, `download_to_device`, `start_stop_application` run their script twice: `GATE_B64` `{mode:'preview'}` (changes nothing, emits `{gate:{target,state,loggedIn,forced}, preview}`) and, after `confirm`, `{mode:'run', expected}`; the script calls `ot_check` right before the action and prints `GATE_REFUSED: ...` on a change. A new mutating online tool must go through `runGated` in `server.ts` and write the audit `start` line before the action; `gate.ts` / `audit.ts` stay free of CODESYS. Scan facts (G1, G4): the scan `device_id` Id is decimal, the descriptor id hex (`'4'` = `'0000 0004'`); the node address holds only the host part of the IP (`192.168.100.50/24` -> `0301.3032`), so the node is never chosen from the IP. Without a login the forced / prepared lists are empty, not an error (G5): use `ot_forced` (None when not logged in). A killed CODESYS leaves a `start` line without an end; the pending call still waits for its timeout.
+
 ## Development workflow
 
 ```powershell
@@ -153,7 +155,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (321 currently; codesys-detect registry parsing fails off Windows)
+# All tests (337 currently; codesys-detect registry parsing fails off Windows)
 npm test
 
 # Type check only
@@ -196,6 +198,8 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - **Value-change subscription** - polling at 10ms floor misses fast events.
 - **Debugger primitives** - breakpoints, single-cycle step, force values, call-stack readback. Significant scripting-API surface, non-trivial to wire across the file-IPC channel.
 - **`formatToolResponse(result, '')` silent-success** on `parseResultJson` failure in ~7 tools. The `parsed.error` diagnostic is dropped. Tighten to surface the parse error.
+- **A pending call does not fail when CODESYS dies.** The launcher notices the exit (`Last Error: CODESYS process died unexpectedly`), but the in-flight command waits for its full timeout (120 s for a download, S9 of 0.21.0). Reject pending commands on process exit.
+- **Unfinished audit actions are never closed.** A `start` line without an end stays in `get_application_state` until someone edits the audit file; a way to acknowledge it (after checking the PLC) is open.
 - **Result-file accumulation on timeout** - the watcher leaves orphan `.result.json` files when the TS side has already given up. Add a janitor.
 
 ## Pointer files in this repo
@@ -205,7 +209,7 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - `CHANGELOG.md` - per-version detail; 0.6.0 substrate justification, 0.6.1 simplification cuts, 0.6.2 deep-test bug fixes.
 - `dev/SMOKE_TEST.md` - manual sequence after substantive changes.
 - `dev/SPEC_VISU_ELEMENTS.md` - spec and probe notes: meter / bar / slider / spin box elements (step 1, 0.18.0) and removing input actions (step 2).
-- `dev/SPEC_ONLINE_SAFETY.md` - spec and probe notes: write / force separation (step 1, 0.20.0; probes F1-F6, acceptance W1-W9) and the confirmation gate / audit log (step 2, not started).
+- `dev/SPEC_ONLINE_SAFETY.md` - spec and probe notes: write / force separation (step 1, 0.20.0; probes F1-F6, acceptance W1-W9) and the confirmation gate / audit log (step 2, 0.21.0; probes G1-G5, acceptance S1-S11).
 - `dev/SPEC_SOURCE_MIRROR.md` - spec and probe notes: source mirror export / diff (step A) and import / PLCopenXML (step B), both in `src/mirror/`.
 - `dev/PLAN_SOURCE_MIRROR.md` - work plan with stop points for step A (0.15.0) of the source mirror.
 - `dev/check-scripts.ps1` - static checker (ASCII, template refs, orphans).

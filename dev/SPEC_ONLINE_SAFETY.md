@@ -284,6 +284,26 @@ network, which was not connected to):**
 
 Unit tests: code binding, expiry and single use, policy, audit format and write failure.
 
+#### Results (0.21.0, SP20 P5, CODESYS Control Win V3 x64, node 0001)
+
+All passed with the real MCP tools on a test project; at the end nothing was forced.
+
+| # | Result |
+|---|---|
+| S1 | Five previews, `iHeld` unchanged (INT#11), no audit file. `release_force` with nothing forced still gave a code: changed to a reply without a code |
+| S2 | Write 11 -> 22, force `iA` 7, release with restore (7 -> 0), stop, start, download: `start` + `done` each |
+| S3 | Used code: "unknown or was used before"; other value: "parameters differ"; write code to `force_variable`: "belongs to write_variable"; after 5 min 15 s: "expired". Each with a new preview |
+| S4 | Download preview in simulation (no login: node `0000`, gateway unreadable, state / forces `unknown`), simulation off, confirm: refused, first difference `deviceType` (simulation reports type 4097, id `0000 000a`) |
+| S5 | Application stopped in the IDE between preview and confirm: "application state changed since the preview: run -> stop". The same refusal came earlier for a download code issued before a confirmed stop |
+| S6 | All five gated tools refused at once; reading works; `eval_python` absent; `--enable-eval` + `read-only` and an unknown policy stop the start with FATAL |
+| S7 | One call, `Trusted target (node 0001)` line, `trusted: true` in `start` and `done` |
+| S8 | Read-only audit file: `EPERM`, refused, `iHeld` unchanged |
+| S9 | CODESYS killed 0.16 s after the download `start` line: status and, after the relaunch, `get_application_state` list it. The call itself waited for its 120 s timeout (pending commands are not failed on process exit; backlog). The application was still running; a new download ran clean |
+| S10 | The device password is not in the 20-line file, neither plain nor base64; no `password` key |
+| S11 | With the local runtime down the scan held only a Raspberry Pi: `ipAddress="127.0.0.1"` alone was refused with the list (0.20.0 would have taken that single node: P7 live). `nodeAddress="0001"` not in the scan: refused. With both nodes up: refused with the list; `0001` connected |
+
+The device-kind check against the Raspberry Pi node was not run live (a failure would log in to it); the unit test covers it.
+
 ## Decisions for review
 
 | # | Question | Proposal |

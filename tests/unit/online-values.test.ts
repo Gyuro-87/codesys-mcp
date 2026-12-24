@@ -139,39 +139,42 @@ function runPy(code: string, input: unknown): unknown {
   return JSON.parse(r.stdout);
 }
 
-describe.skipIf(!python)('choose_scan_node (connect_to_device node choice)', () => {
-  const src = pyFunctions('ensure_online_connection.py', ['choose_scan_node']);
-  const choose = (nodes: Array<[string, string]>, hint: string, node: string) => runPy(`${src}
+describe.skipIf(!python)('choose_scan_node (connect_to_device node choice, P7 / G4)', () => {
+  const src = pyFunctions('ensure_online_connection.py', ['same_device_kind', '_last_byte_matches', 'choose_scan_node']);
+  type N = { name: string; type: string; address: string; ident: [number, string] | null };
+  const choose = (nodes: N[], node: string, ip: string, proj: [number, string] | null) => runPy(`${src}
 import json, sys
 a = json.loads(sys.stdin.read())
+nodes = [dict(n, ident=tuple(n["ident"]) if n["ident"] else None) for n in a["n"]]
 try:
-    print(json.dumps(choose_scan_node([tuple(n) for n in a["n"]], a["h"], a["a"])))
+    print(json.dumps(choose_scan_node(nodes, a["a"], a["ip"], tuple(a["p"]) if a["p"] else None)))
 except ValueError as e:
     print(json.dumps(str(e)))
-`, { n: nodes, h: hint, a: node });
+`, { n: nodes, a: node, ip, p: proj });
 
-  const two: Array<[string, string]> = [['PLC_A', '0301.B0F7'], ['PLC_B', '0301.C001']];
+  const win: N = { name: 'HOST-1', type: 'CODESYS Control Win V3 x64', address: '0001', ident: [4096, '4'] };
+  const pi: N = { name: 'raspberrypi', type: 'CODESYS Control for Raspberry Pi SL', address: '0301.3032', ident: [4102, '16'] };
+  const winProject: [number, string] = [4096, '0000 0004'];
+  const piProject: [number, string] = [4102, '0000 0010'];
 
-  it('takes a single node', () => {
-    expect(choose([['X', '0301.B0F7']], '', '')).toBe(0);
+  it('never picks a node from ipAddress alone, also not a single one', () => {
+    expect(choose([win], '', '127.0.0.1', winProject)).toMatch(/does not contain the IP[\s\S]*found 1 node\(s\)[\s\S]*nodeAddress/);
+    const msg = choose([win, pi], '', '192.168.100.50', winProject) as string;
+    expect(msg).toContain("'raspberrypi' CODESYS Control for Raspberry Pi SL (0301.3032) [last byte matches 192.168.100.50]");
+    expect(msg).toContain("'HOST-1' CODESYS Control Win V3 x64 (0001),");
   });
 
-  it('several nodes without a clear match are refused with the list', () => {
-    const msg = choose(two, 'something else', '') as string;
-    expect(msg).toMatch(/found 2 nodes/);
-    expect(msg).toContain("'PLC_A' (0301.B0F7), 'PLC_B' (0301.C001)");
-    expect(msg).toContain('nodeAddress');
-    expect(choose([['PLC', 'a'], ['PLC', 'b']], 'plc type', '')).toMatch(/found 2 nodes/);
+  it('nodeAddress picks its node, case-insensitive; an unknown one is refused with the list (S11)', () => {
+    expect(choose([win, pi], '0001', '127.0.0.1', winProject)).toBe(0);
+    expect(choose([win, pi], '0301.3032', '', piProject)).toBe(1);
+    expect(choose([win, pi], '0301.FFFF', '10.0.0.9', winProject)).toMatch(/'0301.FFFF' is not among the 2 node\(s\)/);
   });
 
-  it('a single name match is clear', () => {
-    expect(choose(two, 'device plc_b v3', '')).toBe(1);
-  });
-
-  it('nodeAddress picks its node (case-insensitive) or is refused with the list', () => {
-    expect(choose(two, '', '0301.c001')).toBe(1);
-    expect(choose([['X', '0301.B0F7']], '', '0301.B0F7')).toBe(0);
-    expect(choose(two, '', '0301.FFFF')).toMatch(/'0301.FFFF' is not among the 2 node\(s\)/);
+  it('the node must be of the project device kind (scan id decimal, descriptor id hex)', () => {
+    expect(choose([win, pi], '0301.3032', '', winProject)).toMatch(/is a 'CODESYS Control for Raspberry Pi SL', not the device of the project[\s\S]*Not connected/);
+    expect(choose([win, pi], '0001', '', piProject)).toMatch(/not the device of the project/);
+    expect(choose([{ ...win, ident: null }], '0001', '', winProject)).toBe(0);
+    expect(choose([win], '0001', '', null)).toBe(0);
   });
 });
 

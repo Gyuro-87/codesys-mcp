@@ -9,44 +9,15 @@ try:
         PROJECT_FILE_PATH, IP_ADDRESS, GATEWAY_NAME))
     primary_project = ensure_project_open(PROJECT_FILE_PATH)
 
-    # If the caller passed an IP, set the device's gateway/address and
-    # then resolve to the Network/Block-Driver node form via gateway
-    # scan. set_gateway_and_address stores the raw IP encoded as
-    # "0xxx.0xxx.0xxx.0xxx", but CODESYS V3 login routes by node form
-    # (e.g. "0301.B0F7"). Without the scan/resolve step the login layer
-    # raises "Network error: No route to host" even when IP routing is
-    # fine. See resolve_device_address.py for the full explanation.
+    # With ipAddress or nodeAddress the node is chosen from the gateway scan
+    # (V3 login routes by node form, e.g. "0301.B0F7", not by IP). The node
+    # address does not contain the IP (G4), so nodeAddress is required; the
+    # node must be of the project's device kind. The device address is only
+    # changed after a node was chosen.
+    node_addr = None
     if IP_ADDRESS or NODE_ADDRESS:
-        gw = GATEWAY_NAME or "Gateway-1"
-        device = None
-        for child in primary_project.get_children(True):
-            if hasattr(child, 'set_gateway_and_address'):
-                device = child
-                break
-        if device is None:
-            raise RuntimeError(
-                "No device in the project supports set_gateway_and_address."
-            )
-        dev_name = getattr(device, 'get_name', lambda: '?')()
-        # nodeAddress alone is the node form already: set it, no scan.
-        first = IP_ADDRESS or NODE_ADDRESS
-        print("DEBUG: Setting gateway='%s' address='%s' on device '%s'" % (
-            gw, first, dev_name))
-        device.set_gateway_and_address(gw, first)
-
-        node_addr = resolve_device_address(primary_project, NODE_ADDRESS) if IP_ADDRESS else NODE_ADDRESS
-        if IP_ADDRESS and NODE_ADDRESS and not node_addr:
-            raise RuntimeError(
-                "nodeAddress '%s' could not be checked: the gateway scan gave no result. "
-                "Pass nodeAddress without ipAddress to set it directly." % NODE_ADDRESS)
-        if node_addr:
-            print("DEBUG: device address resolved to node form '%s'" % node_addr)
-        else:
-            # Scan didn't help - log and continue. Login may still
-            # succeed if a stale cached resolution survives, or if this
-            # CODESYS version routes by IP directly.
-            print("DEBUG: address resolution returned no node; "
-                  "leaving IP-encoded form as-is")
+        node_addr = resolve_device_address(primary_project, NODE_ADDRESS, IP_ADDRESS, GATEWAY_NAME or "Gateway-1")
+        print("DEBUG: device address set to node '%s'" % node_addr)
 
     online_app, target_app = ensure_online_connection(primary_project)
     app_name = getattr(target_app, 'get_name', lambda: "Unknown")()
@@ -88,7 +59,7 @@ try:
     print("Connected to device for application: %s" % app_name)
     print("Application State: %s" % state)
     if IP_ADDRESS or NODE_ADDRESS:
-        print("Node address: %s" % (node_addr or IP_ADDRESS))
+        print("Node address: %s" % node_addr)
     print("SCRIPT_SUCCESS: Connected to device successfully.")
     sys.exit(0)
 except Exception as e:

@@ -44,6 +44,9 @@ import {
   MAX_ONLINE_ITEMS, OnlinePayload, OnlineResult, encodeOnlinePayload, forcedFromOutput, formatOnlineResult,
   releasePayload, scriptErrorReason, valueItems,
 } from './online-values';
+import { Gate } from './online/gate';
+import { AuditLog, auditPathFor, unfinishedActions } from './online/audit';
+import { GateInfo, PreviewData, formatPreview, formatTarget } from './gate-preview';
 import { COLLECT_HELPERS, Collected, collectParams, formatExport, fromCollected } from './mirror';
 import { RawMirror } from './mirror/format';
 import { loadSnapshot, writeSnapshot } from './mirror/writer';
@@ -220,6 +223,22 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   // TS2589 deep type instantiation with MCP SDK generics + Zod.
   const s = server as any;
 
+  // Online gate and audit log (dev/SPEC_ONLINE_SAFETY.md step 2). Policy and
+  // trusted targets come from the command line only; no tool changes them.
+  const gate = new Gate({ policy: config.onlinePolicy, trustedTargets: config.trustedTargets });
+  /** Audit files written by this server session (status: actions with unknown outcome). */
+  const auditFiles = new Set<string>();
+  const gateB64 = (o: unknown) => Buffer.from(JSON.stringify(o), 'utf8').toString('base64');
+  function unfinishedNote(files: Iterable<string>): string | null {
+    const lines: string[] = [];
+    for (const f of files) {
+      for (const e of unfinishedActions(f)) lines.push(`  ${e.time} ${e.tool} (id ${e.id}) in ${f}`);
+    }
+    return lines.length
+      ? `Online actions with unknown outcome (audit 'start' without 'done' / 'failed'; check the PLC):\n${lines.join('\n')}`
+      : null;
+  }
+
   // ─── Management Tools ────────────────────────────────────────────────
 
   s.tool(
@@ -323,7 +342,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'get_codesys_status',
-    'Get the current status of the CODESYS instance (state, PID, mode, open modal dialog).',
+    'Get the current status of the CODESYS instance (state, PID, mode, open modal dialog, online policy).',
+    { readOnlyHint: true },
     async () => {
       const status = launcher ? launcher.getStatus() : {
         state: 'stopped',
@@ -342,6 +362,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         `Session: ${status.sessionId ?? 'N/A'}`,
         `Started: ${status.startedAt ? new Date(status.startedAt).toISOString() : 'N/A'}`,
         deviceCredentialStatus(),
+        `Online policy: ${gate.policy}; trusted targets: ${gate.trustedTargets.join(', ') || 'none'}; client prompt for gated tools: ${config.clientPrompt ? 'on' : 'off'}`,
+        unfinishedNote(auditFiles),
         status.lastError ? `Last Error: ${status.lastError}` : null,
         launcher && status.pid !== null ? `Dialog: ${(await launcher.findDialog()) ?? 'none'}` : null,
       ].filter(Boolean).join('\n');
@@ -1923,12 +1945,12 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'connect_to_device',
-    'Connects (logs in) to the PLC runtime for the active application without changing the PLC code (OnlineChangeOption.Keep: no online change, no download, even if the project differs; use download_to_device for that). If ipAddress is provided, set_gateway_and_address is called on the device first; otherwise the device must already have a configured gateway/address (or be in simulation mode via set_simulation_mode).',
+    'Log in to the PLC (Keep: never changes the PLC code). Choose the PLC with nodeAddress (+ ipAddress); ipAddress alone lists the scan nodes.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      ipAddress: z.string().optional().describe("Optional PLC IP address. Sets the device gateway/address before login. Leave unset to use whatever is configured on the device, or to use simulation mode."),
+      ipAddress: z.string().optional().describe("Optional PLC IP address, only together with nodeAddress (the node address does not contain the IP; alone the call fails with the node list of the gateway scan). Leave both unset to use the address configured on the device, or simulation mode."),
       gatewayName: z.string().optional().describe("Optional gateway name (defaults to 'Gateway-1', the CODESYS install default). Only used with ipAddress or nodeAddress."),
-      nodeAddress: z.string().optional().describe("Node address of the device, e.g. '0301.B0F7'. With ipAddress: picks this node of the gateway scan (needed when the scan finds several nodes; the error lists them). Alone: set as the device address directly."),
+      nodeAddress: z.string().optional().describe("Node address of the PLC from the gateway scan, e.g. '0301.B0F7' (a call with ipAddress alone lists them). The node must be of the project's device kind."),
     },
     async (args: { projectFilePath: string; ipAddress?: string; gatewayName?: string; nodeAddress?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
@@ -2027,6 +2049,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     {
       projectFilePath: z.string().describe("Path to the project file."),
     },
+    { readOnlyHint: true },
     async (args: { projectFilePath: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
@@ -2052,6 +2075,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       ];
       const forced = forcedFromOutput(result.output, 'Forced variables');
       if (forced) lines.push(`Forced variables: ${forced.length}${forced.length ? ` (${forced.join(', ')})` : ''}`);
+      const open = unfinishedNote([auditPathFor(escaped)]);
+      if (open) lines.push(open);
       const text = lines.join('\n');
 
       return {
@@ -2068,6 +2093,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       projectFilePath: z.string().describe("Path to the project file."),
       variablePath: z.string().describe("Variable path. Examples: 'GVL_TestControl.iScenario', 'PLC_PRG.bMotor', 'GVL_Cameras.stCam.aRoi[3].iValueMm'. No 'Application.' prefix."),
     },
+    { readOnlyHint: true },
     async (args: { projectFilePath: string; variablePath: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
@@ -2100,36 +2126,151 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     }
   );
 
-  const ONLINE_VALUE_HELPERS = ['_text_utils', 'ensure_project_open', 'require_project_open', 'ensure_online_connection', '_online_values'];
+  // ─── Gated online tools (dev/SPEC_ONLINE_SAFETY.md step 2) ─────────────
+  //
+  // A call without `confirm` runs the script in preview mode (changes
+  // nothing) and answers with a one-time code; the same call with the code
+  // writes the audit `start` line and runs the script, which compares target
+  // and state right before the action (GATE_REFUSED). Trusted targets run in
+  // one call (preview run first, to know the target).
 
-  async function runOnlineValues(projectFilePath: string, payload: OnlinePayload) {
-    const escaped = resolvePath(projectFilePath, workspaceDir);
-    const script = scriptManager.prepareScriptWithHelpers(
-      'online_values',
-      { PROJECT_FILE_PATH: escaped, PAYLOAD_B64: encodeOnlinePayload(payload) },
-      ONLINE_VALUE_HELPERS
-    );
-    const result = await executor.executeScript(script, 120_000);
-    const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-    if (!success) {
-      const reason = scriptErrorReason(result.output);
-      if (!reason) return formatToolResponse(result, '');
-      return {
-        content: [{ type: 'text' as const, text: `${reason}${credentialHint(result.output)}` }],
-        isError: true,
-      };
+  const ONLINE_VALUE_HELPERS = ['_text_utils', 'ensure_project_open', 'require_project_open', 'ensure_online_connection', '_online_values', '_online_target'];
+  const GATED_HELPERS = ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_online_values', '_online_target'];
+
+  type ToolResponse = { content: Array<{ type: 'text'; text: string }>; isError: boolean };
+  const textResponse = (text: string, isError: boolean): ToolResponse => ({ content: [{ type: 'text' as const, text }], isError });
+
+  /** Lower-case paths forced by force_variable in this server session (release preview mark). */
+  const sessionForced = new Set<string>();
+
+  interface GatedSpec {
+    tool: string;
+    projectFilePath: string;
+    /** Parameters the code is bound to (also logged). */
+    params: unknown;
+    confirm?: string;
+    run: (gateB64: string) => Promise<IpcResult>;
+    /** Text when the preview shows there is nothing to do (no code is issued). */
+    nothingToDo?: (preview: PreviewData) => string | null;
+    /** Reply of a run that was not refused by the gate. */
+    finish: (result: IpcResult) => { text: string; isError: boolean; after?: unknown };
+  }
+
+  function failureText(result: IpcResult): string {
+    const reason = scriptErrorReason(result.output);
+    return reason ? `${reason}${credentialHint(result.output)}` : formatToolResponse(result, '').content[0].text;
+  }
+
+  async function gatePreview(spec: GatedSpec): Promise<{ info: GateInfo; preview: PreviewData } | { error: ToolResponse }> {
+    const r = await spec.run(gateB64({ mode: 'preview' }));
+    if (!(r.success && r.output.includes('SCRIPT_SUCCESS'))) return { error: textResponse(failureText(r), true) };
+    const parsed = parseResultJson<{ gate: GateInfo; preview: PreviewData }>(r.output);
+    if (!parsed.ok || !parsed.data.gate) return { error: formatToolResponse(r, '') };
+    return { info: parsed.data.gate, preview: parsed.data.preview };
+  }
+
+  async function previewWithCode(spec: GatedSpec, prefix = ''): Promise<ToolResponse> {
+    const p = await gatePreview(spec);
+    if ('error' in p) {
+      if (!prefix) return p.error;
+      return textResponse(`${prefix}\nNo new preview: ${p.error.content[0].text}`, true);
     }
-    const parsed = parseResultJson<OnlineResult>(result.output);
-    if (!parsed.ok) return formatToolResponse(result, '');
-    const { text, isError } = formatOnlineResult(parsed.data);
-    return { content: [{ type: 'text' as const, text }], isError };
+    const code = gate.issue(spec.tool, spec.params, p.info.target, p.info.state, p.preview);
+    const text = formatPreview(spec.tool, p.info, p.preview, code, gate.ttlMinutes, sessionForced);
+    return textResponse(prefix ? `${prefix}\n${text}` : text, !!prefix);
+  }
+
+  async function runGated(spec: GatedSpec): Promise<ToolResponse> {
+    if (gate.policy === 'read-only') {
+      return textResponse(`Refused: the online policy of this server is read-only; ${spec.tool} is not allowed. Nothing was changed.`, true);
+    }
+    let info: GateInfo;
+    let preview: PreviewData;
+    let trusted = false;
+    if (spec.confirm === undefined || spec.confirm === '') {
+      const p = await gatePreview(spec);
+      if ('error' in p) return p.error;
+      const idle = spec.nothingToDo?.(p.preview);
+      if (idle) return textResponse(`${formatTarget(p.info)}\n${idle} Nothing was changed.`, false);
+      if (!gate.isTrusted(String(p.info.target.node ?? ''))) {
+        const code = gate.issue(spec.tool, spec.params, p.info.target, p.info.state, p.preview);
+        return textResponse(formatPreview(spec.tool, p.info, p.preview, code, gate.ttlMinutes, sessionForced), false);
+      }
+      ({ info, preview } = p);
+      trusted = true;
+    } else {
+      const c = gate.consume(spec.confirm, spec.tool, spec.params);
+      if (!c.ok) return previewWithCode(spec, `REFUSED: ${c.reason}. Nothing was changed.`);
+      info = { target: c.target, state: c.state, loggedIn: true, forced: null };
+      preview = c.preview as PreviewData;
+    }
+
+    const audit = new AuditLog(auditPathFor(resolvePath(spec.projectFilePath, workspaceDir)), SERVER_VERSION);
+    auditFiles.add(audit.file);
+    const action = { tool: spec.tool, target: info.target, parameters: spec.params, before: preview, trusted };
+    let id: string;
+    try {
+      id = audit.start(action);
+    } catch (err) {
+      return textResponse(`Refused: the audit log ${audit.file} cannot be written (${err instanceof Error ? err.message : String(err)}). Nothing was changed.`, true);
+    }
+    const result = await spec.run(gateB64({ mode: 'run', expected: { target: info.target, state: info.state } }));
+    const refused = result.output.match(/GATE_REFUSED: (.+?)\.?$/m)?.[1];
+    if (refused) {
+      audit.finish(id, action, 'refused', undefined, refused);
+      return previewWithCode(spec, `REFUSED: ${refused}. Nothing was changed.`);
+    }
+    const f = spec.finish(result);
+    const auditError = audit.finish(id, action, f.isError ? 'failed' : 'done', f.after, f.isError ? f.text.slice(0, 2000) : undefined);
+    const head = [
+      formatTarget(info),
+      trusted ? `Trusted target (node ${String(info.target.node)}): ran in one call (--trusted-target).` : null,
+    ].filter(Boolean).join('\n');
+    const tail = auditError ? `\nWARNING: the audit log could not be completed: ${auditError}` : '';
+    return textResponse(`${head}\n${f.text}${tail}`, f.isError);
+  }
+
+  const gatedAnnotations = { destructiveHint: true, readOnlyHint: false, idempotentHint: false, openWorldHint: true };
+  const gatedMeta = config.clientPrompt ? { 'anthropic/requiresUserInteraction': true } : undefined;
+  const zConfirm = z.string().optional().describe(
+    'Code from the preview. Call first without it: the reply is a preview (nothing changed) with the code.'
+  );
+
+  /** Gated tool: annotations + optional client prompt marker (G3). */
+  function gatedTool(name: string, description: string, shape: Record<string, unknown>, handler: (args: never) => Promise<ToolResponse>) {
+    s.registerTool(name, {
+      description,
+      inputSchema: { ...shape, confirm: zConfirm },
+      annotations: gatedAnnotations,
+      ...(gatedMeta ? { _meta: gatedMeta } : {}),
+    }, handler);
+  }
+
+  function onlineValuesSpec(tool: string, projectFilePath: string, payload: OnlinePayload, confirm?: string): GatedSpec {
+    const escaped = resolvePath(projectFilePath, workspaceDir);
+    return {
+      tool, projectFilePath, confirm,
+      params: { projectFilePath: escaped, ...payload },
+      run: (gateB64) => executor.executeScript(scriptManager.prepareScriptWithHelpers(
+        'online_values',
+        { PROJECT_FILE_PATH: escaped, PAYLOAD_B64: encodeOnlinePayload(payload), GATE_B64: gateB64 },
+        ONLINE_VALUE_HELPERS
+      ), 120_000),
+      finish: (result) => {
+        if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return { text: failureText(result), isError: true };
+        const parsed = parseResultJson<OnlineResult>(result.output);
+        if (!parsed.ok) return { text: formatToolResponse(result, '').content[0].text, isError: true };
+        const r = parsed.data;
+        if (r.action === 'force') for (const i of r.items ?? []) sessionForced.add(i.path.toLowerCase());
+        if (r.action === 'release') for (const i of r.items ?? []) sessionForced.delete(i.path.toLowerCase());
+        const { text, isError } = formatOnlineResult(r);
+        return { text, isError, after: { items: r.items, forcedAfter: r.forcedAfter, errors: r.errors } };
+      },
+    };
   }
 
   function argError(err: unknown) {
-    return {
-      content: [{ type: 'text' as const, text: err instanceof Error ? err.message : String(err) }],
-      isError: true,
-    };
+    return textResponse(err instanceof Error ? err.message : String(err), true);
   }
 
   const zValueSpec = z.object({
@@ -2137,9 +2278,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     value: z.string().min(1).describe("IEC literal, e.g. 'TRUE', '42', 'INT#-3', '3.14', \"'text'\"."),
   });
 
-  s.tool(
+  gatedTool(
     'write_variable',
-    'Write PLC variable(s) once (no force; the program may overwrite them). Refused if a variable is forced or foreign prepared values exist. Connect first.',
+    'Write PLC variable(s) once (no force). Gated: first call = preview + code, repeat with confirm. Refused if forced or foreign prepared values exist.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
       variablePath: z.string().optional().describe("Single variable path (with value). No 'Application.' prefix."),
@@ -2148,42 +2289,45 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         `Several variables written in one commit (1..${MAX_ONLINE_ITEMS}); instead of variablePath + value. All paths are read first: one bad path writes nothing.`
       ),
     },
-    async (args: { projectFilePath: string; variablePath?: string; value?: string; values?: Array<{ variablePath: string; value: string }> }) => {
+    async (args: { projectFilePath: string; variablePath?: string; value?: string; values?: Array<{ variablePath: string; value: string }>; confirm?: string }) => {
       let items;
       try { items = valueItems(args); } catch (err) { return argError(err); }
-      return runOnlineValues(args.projectFilePath, { action: 'write', items });
+      return runGated(onlineValuesSpec('write_variable', args.projectFilePath, { action: 'write', items }, args.confirm));
     }
   );
 
-  s.tool(
+  gatedTool(
     'force_variable',
-    'Force PLC variable(s): held at the value until release_force (survives logout, stop and IDE exit; a download removes it). Connect first.',
+    'Force PLC variable(s) until release_force (survives logout and IDE exit; a download removes it). Gated: preview + code, then confirm.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
       values: z.array(zValueSpec).min(1).max(MAX_ONLINE_ITEMS).describe(
         `Variables and forced values (1..${MAX_ONLINE_ITEMS}). Forcing a forced variable again changes its value.`
       ),
     },
-    async (args: { projectFilePath: string; values: Array<{ variablePath: string; value: string }> }) => {
+    async (args: { projectFilePath: string; values: Array<{ variablePath: string; value: string }>; confirm?: string }) => {
       let items;
       try { items = valueItems({ values: args.values }); } catch (err) { return argError(err); }
-      return runOnlineValues(args.projectFilePath, { action: 'force', items });
+      return runGated(onlineValuesSpec('force_variable', args.projectFilePath, { action: 'force', items }, args.confirm));
     }
   );
 
-  s.tool(
+  gatedTool(
     'release_force',
-    'Release forced PLC variables (also IDE forces): variablePaths or all. The program takes them over at once. restore: back to the value before the force.',
+    'Release forced PLC variables (also IDE forces): variablePaths or all; restore = value before the force. Gated: preview + code, then confirm.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      variablePaths: z.array(z.string().min(1)).min(1).max(MAX_ONLINE_ITEMS).optional().describe("Forced variables to release (as list_forced_variables shows them)."),
+      variablePaths: z.array(z.string().min(1)).min(1).max(MAX_ONLINE_ITEMS).optional().describe("Forced variables to release (as list_forced_variables shows them; full path for entries listed without scope)."),
       all: z.boolean().optional().describe("true: release every forced variable of the application, also those forced in the IDE."),
       restore: z.boolean().optional().describe("Default false: the variable keeps the forced value until the program writes it. true: the value from before the force is written back."),
     },
-    async (args: { projectFilePath: string; variablePaths?: string[]; all?: boolean; restore?: boolean }) => {
+    async (args: { projectFilePath: string; variablePaths?: string[]; all?: boolean; restore?: boolean; confirm?: string }) => {
       let payload;
       try { payload = releasePayload(args); } catch (err) { return argError(err); }
-      return runOnlineValues(args.projectFilePath, payload);
+      return runGated({
+        ...onlineValuesSpec('release_force', args.projectFilePath, payload, args.confirm),
+        nothingToDo: (p) => ((p.items ?? []).length ? null : 'Nothing is forced, so there is nothing to release.'),
+      });
     }
   );
 
@@ -2193,12 +2337,25 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     {
       projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
     },
-    async (args: { projectFilePath: string }) => runOnlineValues(args.projectFilePath, { action: 'list' })
+    { readOnlyHint: true },
+    async (args: { projectFilePath: string }) => {
+      const escaped = resolvePath(args.projectFilePath, workspaceDir);
+      const result = await executor.executeScript(scriptManager.prepareScriptWithHelpers(
+        'online_values',
+        { PROJECT_FILE_PATH: escaped, PAYLOAD_B64: encodeOnlinePayload({ action: 'list' }), GATE_B64: '' },
+        ONLINE_VALUE_HELPERS
+      ), 60_000);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return textResponse(failureText(result), true);
+      const parsed = parseResultJson<OnlineResult>(result.output);
+      if (!parsed.ok) return formatToolResponse(result, '');
+      const { text, isError } = formatOnlineResult(parsed.data);
+      return textResponse(text, isError);
+    }
   );
 
-  s.tool(
+  gatedTool(
     'download_to_device',
-    "Download the application to the PLC. mode: 'auto' (default) online change, else full; 'online_change' only; 'full' always. Restarts a running app (restoreState).",
+    "Download the application (mode auto / online_change / full; boot application). Gated: preview + code, then confirm. Removes all forces.",
     {
       projectFilePath: z.string().describe("Path to the project file."),
       mode: z.enum(['auto', 'online_change', 'full']).optional().describe(
@@ -2209,59 +2366,72 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         "Default true: if the application was running before the download, start it again afterwards (a full download leaves it in STOP). " +
         "Reading the previous state needs a login; when not logged in, a Keep login (no download) is done first."
       ),
+      createBootApplication: z.boolean().optional().describe(
+        "Default true: create the boot application after the download, so the change survives a power cycle of the PLC."
+      ),
     },
-    async (args: { projectFilePath: string; mode?: 'auto' | 'online_change' | 'full'; restoreState?: boolean }) => {
+    async (args: { projectFilePath: string; mode?: 'auto' | 'online_change' | 'full'; restoreState?: boolean; createBootApplication?: boolean; confirm?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const mode = args.mode || 'auto';
       const restoreState = args.restoreState !== false;
-      const script = scriptManager.prepareScriptWithHelpers(
-        'download_to_device',
-        { PROJECT_FILE_PATH: escaped, MODE: mode, RESTORE_STATE: restoreState ? 'true' : 'false' },
-        ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_online_values']
-      );
-      const result = await executor.executeScript(script, 120_000);
-      const line = (label: string) => result.output.match(new RegExp(`^${label}: (.+)$`, 'm'))?.[1]?.trim();
-      const option = line('Login option');
-      const before = line('State before') ?? 'unknown';
-      const after = line('State after') ?? 'unknown';
-      const restarted = line('Restarted') === 'yes';
-      const stateText = restoreState
-        ? ` Application state: ${before} -> ${after}${restarted ? ' (restarted after the download)' : ''}.`
-        : ` Application state: ${after} (restoreState=false).`;
-      const removed = forcedFromOutput(result.output, 'Forces removed by the download');
-      const still = forcedFromOutput(result.output, 'Forced variables');
-      const forceText =
-        (removed && removed.length ? ` Forces removed by the download: ${removed.join(', ')}.` : '') +
-        (still && still.length ? ` Still forced: ${still.join(', ')}.` : '');
-      return formatToolResponse(
-        result,
-        `Application downloaded to device for ${args.projectFilePath} (mode=${mode}${option ? `, OnlineChangeOption.${option}` : ''}).${stateText}${forceText}`
-      );
+      const createBoot = args.createBootApplication !== false;
+      return runGated({
+        tool: 'download_to_device', projectFilePath: args.projectFilePath, confirm: args.confirm,
+        params: { projectFilePath: escaped, mode, restoreState, createBootApplication: createBoot },
+        run: (gateB64) => executor.executeScript(scriptManager.prepareScriptWithHelpers(
+          'download_to_device',
+          { PROJECT_FILE_PATH: escaped, MODE: mode, RESTORE_STATE: restoreState ? 'true' : 'false', CREATE_BOOT: createBoot ? 'true' : 'false', GATE_B64: gateB64 },
+          GATED_HELPERS
+        ), 120_000),
+        finish: (result) => {
+          if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return { text: failureText(result), isError: true };
+          const line = (label: string) => result.output.match(new RegExp(`^${label}: (.+)$`, 'm'))?.[1]?.trim();
+          const option = line('Login option');
+          const before = line('State before') ?? 'unknown';
+          const after = line('State after') ?? 'unknown';
+          const restarted = line('Restarted') === 'yes';
+          const boot = line('Boot application') ?? 'unknown';
+          const stateText = restoreState
+            ? ` Application state: ${before} -> ${after}${restarted ? ' (restarted after the download)' : ''}.`
+            : ` Application state: ${after} (restoreState=false).`;
+          const removed = forcedFromOutput(result.output, 'Forces removed by the download');
+          const still = forcedFromOutput(result.output, 'Forced variables');
+          const forceText =
+            (removed && removed.length ? ` Forces removed by the download: ${removed.join(', ')}.` : '') +
+            (still && still.length ? ` Still forced: ${still.join(', ')}.` : '');
+          return {
+            text: `Application downloaded to device for ${args.projectFilePath} (mode=${mode}${option ? `, OnlineChangeOption.${option}` : ''}).${stateText} Boot application: ${boot}.${forceText}`,
+            isError: boot.startsWith('FAILED'),
+            after: { loginOption: option, stateBefore: before, stateAfter: after, restarted, bootApplication: boot, forcesRemoved: removed, stillForced: still },
+          };
+        },
+      });
     }
   );
 
-  s.tool(
+  gatedTool(
     'start_stop_application',
-    'Starts or stops the PLC application on the connected device.',
+    'Start or stop the PLC application. Gated: first call = preview + code, repeat with confirm.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
       action: z.enum(['start', 'stop']).describe("Action to perform."),
     },
-    async (args: { projectFilePath: string; action: 'start' | 'stop' }) => {
+    async (args: { projectFilePath: string; action: 'start' | 'stop'; confirm?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
-      const script = scriptManager.prepareScriptWithHelpers(
-        'start_stop_application',
-        {
-          PROJECT_FILE_PATH: escaped,
-          APP_ACTION: args.action,
+      return runGated({
+        tool: 'start_stop_application', projectFilePath: args.projectFilePath, confirm: args.confirm,
+        params: { projectFilePath: escaped, action: args.action },
+        run: (gateB64) => executor.executeScript(scriptManager.prepareScriptWithHelpers(
+          'start_stop_application',
+          { PROJECT_FILE_PATH: escaped, APP_ACTION: args.action, GATE_B64: gateB64 },
+          GATED_HELPERS
+        )),
+        finish: (result) => {
+          if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return { text: failureText(result), isError: true };
+          const after = result.output.match(/^State After: (.+)$/m)?.[1]?.trim() ?? 'unknown';
+          return { text: `Application ${args.action} executed for ${args.projectFilePath}. State: ${after}.`, isError: false, after: { state: after } };
         },
-        ['ensure_project_open', 'ensure_online_connection']
-      );
-      const result = await executor.executeScript(script);
-      return formatToolResponse(
-        result,
-        `Application ${args.action} executed for ${args.projectFilePath}.`
-      );
+      });
     }
   );
 
@@ -2629,6 +2799,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       durationMs: z.number().int().positive().describe("Total sampling duration in ms. Capped at 60000."),
       intervalMs: z.number().int().positive().describe("Sample interval in ms. Floor 10ms."),
     },
+    { readOnlyHint: true },
     async (args: {
       projectFilePath: string;
       variablePaths: string[];

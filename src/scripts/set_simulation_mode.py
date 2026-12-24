@@ -15,16 +15,18 @@ try:
         if hasattr(child, 'set_simulation_mode'):
             name = getattr(child, 'get_name', lambda: '?')()
             sim_before = None
-            if hasattr(child, 'is_simulation_mode'):
+            # The getter is get_simulation_mode() (probe G2, SP20 P5); there
+            # is no is_simulation_mode, which made the read-back None.
+            if hasattr(child, 'get_simulation_mode'):
                 try:
-                    sim_before = child.is_simulation_mode
+                    sim_before = child.get_simulation_mode()
                 except Exception as read_err:
                     sim_before = "ERR:" + str(read_err)
             candidates.append({'obj': child, 'name': name, 'class': type(child).__name__, 'before': sim_before})
 
     print("DEBUG: Found %d object(s) with set_simulation_mode:" % len(candidates))
     for c in candidates:
-        print("  - name='%s' class='%s' is_simulation_mode=%s" % (c['name'], c['class'], c['before']))
+        print("  - name='%s' class='%s' simulation=%s" % (c['name'], c['class'], c['before']))
 
     # Prefer an object literally named "Device" (the PLC Device descriptor) -
     # that's the canonical place set_simulation_mode is honoured. Fall back to
@@ -72,11 +74,11 @@ try:
 
     # Read back via primary getter
     after = None
-    if hasattr(device, 'is_simulation_mode'):
+    if hasattr(device, 'get_simulation_mode'):
         try:
-            after = device.is_simulation_mode
+            after = device.get_simulation_mode()
         except Exception as e:
-            print("WARN: Could not read is_simulation_mode after: %s" % e)
+            print("WARN: Could not read get_simulation_mode after: %s" % e)
 
     # Some descriptors expose a different property name; probe a few
     other_states = {}
