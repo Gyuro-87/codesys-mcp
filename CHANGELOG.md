@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0 — 2026-12-24
 
 Step 1 of `dev/SPEC_ONLINE_SAFETY.md`: write and force. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes F1-F6, acceptance W1-W9 incl. IDE prepared values / forces and WebVisu).
 
