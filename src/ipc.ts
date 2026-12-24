@@ -68,12 +68,17 @@ export const DIALOG_PROBE_EVERY_MS = 5_000;
 export const DIALOG_PENDING_NOTE =
   ' The command is still pending in CODESYS and runs to completion once the dialog is answered in the IDE (no automatic answer).';
 
+/** Start of the error thrown when CODESYS ends while a command waits for its result. */
+export const CODESYS_GONE_PREFIX = 'CODESYS stopped while the command was running: ';
+
 export class IpcClient {
   private config: IpcConfig;
   /** Returns a 'CODESYS dialog is open: ...' message, or null. Set by the launcher. */
   private dialogProbe: (() => Promise<string | null>) | null = null;
   private dialogProbeAfterMs = DIALOG_PROBE_AFTER_MS;
   private dialogProbeEveryMs = DIALOG_PROBE_EVERY_MS;
+  /** Returns why CODESYS is gone (process exited / died), or null while it runs. Set by the launcher. */
+  private deathProbe: (() => string | null) | null = null;
   private mutex = new AsyncMutex();
   private commandsDir: string;
   private resultsDir: string;
@@ -86,6 +91,10 @@ export class IpcClient {
     this.dialogProbe = probe;
     this.dialogProbeAfterMs = afterMs;
     this.dialogProbeEveryMs = everyMs;
+  }
+
+  setDeathProbe(probe: (() => string | null) | null): void {
+    this.deathProbe = probe;
   }
 
   constructor(config: IpcConfig) {
@@ -181,6 +190,15 @@ export class IpcClient {
           );
           return result;
         }
+      }
+
+      // CODESYS is gone: no result will come. Fail now instead of waiting
+      // for the timeout; the outcome of the script is unknown.
+      const death = this.deathProbe?.();
+      if (death && !fs.existsSync(resultPath)) {
+        this._cleanupCommandFiles(requestId);
+        ipcLog.warn(`Command ${requestId}: ${death}`);
+        throw new Error(`${CODESYS_GONE_PREFIX}${death}. The command was running; its outcome is unknown.`);
       }
 
       // A script waiting on a modal CODESYS dialog never returns: report the

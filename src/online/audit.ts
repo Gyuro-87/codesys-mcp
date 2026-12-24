@@ -3,13 +3,15 @@
  *
  * One JSON object per line. `start` is written before the action; if that
  * fails, the action must not run. A `start` without `done` / `failed` /
- * `refused` means the outcome is unknown. Nothing in here knows CODESYS.
+ * `refused` means the outcome is unknown, until the same tool succeeds later
+ * on the same target: then a `superseded` line with the old id closes it.
+ * Lines are only ever appended. Nothing in here knows CODESYS.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
 
-export type AuditPhase = 'start' | 'done' | 'failed' | 'refused';
+export type AuditPhase = 'start' | 'done' | 'failed' | 'refused' | 'superseded';
 
 export interface AuditEntry {
   time: string;
@@ -23,6 +25,46 @@ export interface AuditEntry {
   trusted: boolean;
   serverVersion: string;
   error?: string;
+  /** superseded: id of the later successful action. */
+  supersededBy?: string;
+}
+
+/** Target keys that decide "the same target" for superseding (gatewayAddress is newer than some lines). */
+const TARGET_KEYS = ['project', 'device', 'deviceType', 'gateway', 'node', 'application', 'applicationGuid'];
+
+export function sameAuditTarget(a: unknown, b: unknown): boolean {
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  return TARGET_KEYS.every((k) => String(x[k] ?? '') === String(y[k] ?? ''));
+}
+
+/** Variables of a write / force / release (parameters.items[].path, .paths, .all); null for other tools. */
+function auditVariables(parameters: unknown): { all: boolean; paths: Set<string> } | null {
+  if (!parameters || typeof parameters !== 'object') return null;
+  const p = parameters as { items?: Array<{ path?: unknown }>; paths?: unknown[]; all?: unknown };
+  if (!Array.isArray(p.items) && !Array.isArray(p.paths) && p.all === undefined) return null;
+  const paths = new Set<string>();
+  for (const i of p.items ?? []) if (typeof i?.path === 'string') paths.add(i.path.trim().toLowerCase());
+  for (const x of p.paths ?? []) if (typeof x === 'string') paths.add(x.trim().toLowerCase());
+  return { all: p.all === true, paths };
+}
+
+/**
+ * Does a later successful action make an unfinished one obsolete? Write,
+ * force and release only when the new one touches every variable of the old
+ * one (a release with all: true covers every earlier release); download and
+ * start / stop always (same tool and target are checked by the caller).
+ */
+export function supersedes(tool: string, oldParameters: unknown, newParameters: unknown): boolean {
+  if (!['write_variable', 'force_variable', 'release_force'].includes(tool)) return true;
+  const o = auditVariables(oldParameters);
+  const n = auditVariables(newParameters);
+  if (!o || !n) return false;
+  if (tool === 'release_force' && n.all) return true;
+  if (o.all || o.paths.size === 0) return false;
+  for (const x of o.paths) if (!n.paths.has(x)) return false;
+  return true;
 }
 
 /** ISO 8601 local time with offset, e.g. 2026-12-24T17:05:03.120+01:00. */
@@ -72,10 +114,33 @@ export class AuditLog {
   }
 
   /**
+   * After a successful action: closes every unfinished action of the same
+   * tool on the same target that it makes obsolete (`supersedes`) with a
+   * `superseded` line (the old lines stay as they are). Returns the closed ids; errors are swallowed (best effort).
+   */
+  supersede(doneId: string, a: AuditAction): string[] {
+    const closed: string[] = [];
+    for (const e of unfinishedActions(this.file)) {
+      if (e.id === doneId || e.tool !== a.tool || !sameAuditTarget(e.target, a.target)) continue;
+      if (!supersedes(a.tool, e.parameters, a.parameters)) continue;
+      try {
+        this.append({
+          time: isoWithOffset(this.now()), phase: 'superseded', id: e.id, tool: e.tool, target: e.target,
+          parameters: e.parameters, trusted: e.trusted, serverVersion: this.serverVersion, supersededBy: doneId,
+        });
+        closed.push(e.id);
+      } catch {
+        break;
+      }
+    }
+    return closed;
+  }
+
+  /**
    * Writes the closing line. Returns an error text instead of throwing: the
    * action has run already, the caller reports the failure.
    */
-  finish(id: string, a: AuditAction, phase: Exclude<AuditPhase, 'start'>, after?: unknown, error?: string): string | null {
+  finish(id: string, a: AuditAction, phase: Exclude<AuditPhase, 'start' | 'superseded'>, after?: unknown, error?: string): string | null {
     try {
       this.append({
         time: isoWithOffset(this.now()), phase, id, tool: a.tool, target: a.target, parameters: a.parameters,
@@ -88,7 +153,7 @@ export class AuditLog {
   }
 }
 
-/** `start` lines without a closing line (outcome unknown), oldest first. */
+/** `start` lines without a closing line (done / failed / refused / superseded): outcome unknown, oldest first. */
 export function unfinishedActions(file: string): AuditEntry[] {
   let text: string;
   try {

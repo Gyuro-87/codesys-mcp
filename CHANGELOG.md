@@ -1,5 +1,26 @@
 # Changelog
 
+## unreleased
+
+Follow-up of the online gate. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (acceptance S1-S14).
+
+> **Behaviour change: the `confirm` parameter is gone.** The five gated tools (`write_variable`, `force_variable`, `release_force`, `download_to_device`, `start_stop_application`) answer with a preview, a code and a one-line summary written by the server; the new tool `confirm_online_action(code, summary)` runs the action with the parameters stored at the preview. The summary (gateway, node, device, action, every value old -> new) must be repeated character for character. Only `confirm_online_action` carries `_meta["anthropic/requiresUserInteraction"]`, so Claude Code asks once per action, with the summary in the prompt (0.21.0 asked for the preview call too). A call with `confirm` is rejected by the schema.
+
+> **Behaviour change: `--trusted-target` takes `<gateway>/<node>`.** A node address alone (`--trusted-target 0001`) stops the start with an explanation: node `0001` is the local runtime of whichever gateway is used. `Gateway-1/0001` is trusted only while that gateway points at this computer (loopback host and port 1217); any other gateway address or port (a remote gateway, an SSH tunnel) needs the full form `Gateway-1@192.0.2.10:1217/0301.1032`. The gateway name is free text and the GUID of the default gateway is the same in every installation, so the address decides (probe on SP20 P5: `config_params` `{0: 'localhost', 1: 1217}`).
+
+### Added
+
+- `confirm_online_action(code, summary)`. Refused under the `read-only` policy. `--no-client-prompt` now applies to this tool only.
+- The target record (preview, audit log) contains the gateway address (`gatewayAddress`, `host:port`).
+- Audit `superseded` line: when the same tool later succeeds on the same target, every unfinished `start` it makes obsolete is closed with a new line (`supersededBy`); status and `get_application_state` no longer list it. For write / force / release only if the new action touches every variable of the old one (`release_force` with `all: true` covers every earlier release); download and start / stop always. Existing lines are never changed.
+
+### Changed
+
+- `connect_to_device` without `ipAddress` / `nodeAddress` checks the device kind of the node saved in the project too (not in simulation): another device kind is an error before the login; a kind that cannot be compared or a node missing from the gateway scan gives a `WARNING` in the reply. With `nodeAddress`, an uncomparable kind gives the same warning.
+- A call waiting for CODESYS fails at once when the CODESYS process ends (exit event, else the 5 s health check), instead of waiting for its timeout (120 s for a download). A gated action interrupted that way stays open in the audit log (outcome unknown).
+- A refused confirmation gets a new preview from the stored parameters, not from anything given with the confirmation. An expired code is reported as expired (not as unknown) for another 5 minutes.
+- Real network data in the docs and tests replaced by neutral examples (192.0.2.x, `0301.1032`, `0301.10F7`).
+
 ## 0.21.0 — 2026-12-24
 
 Step 2 of `dev/SPEC_ONLINE_SAFETY.md`: confirmation gate and audit log. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes G1-G5, acceptance S1-S11).
@@ -171,7 +192,7 @@ Web Browser element, change shown visualization by expression, visualization fix
 - `add_visu_elements` adds the toolbox "Web Browser" (`VisuFbWebBrowser`, no `VisualElementType` value) from the bundled template export like the text field; shortcuts `url` (`Control variables.URL`) and `show` (`Control variables.Show`, `true`/`false` -> `TRUE`/`FALSE`). An added WebBrowser gets `Show = TRUE` unless given (empty Show = compiler warning "Missing element configuration"). `Control variables.Back` / `.Forward` are settable through `props`.
 - The URL is a STRING expression: a `"..."` literal is refused (it compiles, but WebVisu gets a broken relative URL, seen on SP20 P5), a bare `http://...` is refused (compile error C9); use `'http://...'` or a variable.
 - `get_visualization` reads the four control variables. Their group nodes in the description tree have no display text, so the tree walk could not name them (all collapsed to `Control variables.Variable`, which `get_property` rejects); `VU_TYPE_EXTRA_PATHS` lists them per type name.
-- The template element was copied from a hand-made one into `VIS_Templates` (`C:\Temp\VisuProbe2`) and the catalog entry appended. The catalog was **not** regenerated as a whole: on a project with an uninstalled device the generator returns fewer paths for other types (no `Center.*`, TextField 45 -> 5), see `CLAUDE.md` pitfall 17.
+- The template element was copied from a hand-made one into `VIS_Templates` (a probe project) and the catalog entry appended. The catalog was **not** regenerated as a whole: on a project with an uninstalled device the generator returns fewer paths for other types (no `Center.*`, TextField 45 -> 5), see `CLAUDE.md` pitfall 17.
 - Live-verified on SP20 P5 / Control Win V3 x64 (2026-12-01, copy of McpDemo): bad URLs (`"..."`, bare) refused with nothing changed; two WebBrowsers added (default `Show = TRUE`, `show: false`, `Back` via props), updated (URL, Show, Back cleared, Forward, Rotation, Invisible), read back with `get_visualization`; compile 0 errors, 0 warnings.
 
 ### Added: change shown visualization by expression
@@ -387,7 +408,7 @@ Bug-fix release. Unblocks every online tool against a real PLC. Three independen
 
 - **`oa.login` was being called with a non-existent enum value and the wrong arity.** `script_engine.OnlineChangeOption.TryOnlineChange` does not exist on V3 SP14+ — the actual enum values are `Force`, `Keep`, `Never`, `Try`. The legacy code's `AttributeError` then fell through to a no-arg `online_app.login()`, which raises `login() takes exactly 2 arguments (0 given)` because the V3 signature is `login(OnlineChangeOption, bDeleteForeignApps)`. Both fixed across `connect_to_device.py` and `download_to_device.py`: `online_app.login(scriptengine.OnlineChangeOption.Try, False)` for the default online-change path, `.Force` for explicit full downloads, `.Never` when `mode='online_change'`.
 
-- **`set_gateway_and_address(gw, ip)` with a raw IP stores the IP-encoded form but V3 login routes by node form.** The IP `'192.168.83.247'` is stored as `'0192.0168.0083.0247'` (block-driver encoded decimal). V3 login then raises `Network error: No route to host` because the Network/Block-Driver layer routes by the node address assigned by the gateway scan (e.g. `'0301.B0F7'`) — not by the IP-encoded form. Fix: new `resolve_device_address` helper in `ensure_online_connection.py`. `connect_to_device.py` calls it immediately after `set_gateway_and_address(gw, IP)` — it runs `gateway.perform_network_scan()`, finds the device (matches by `device_name` against the project device's identification when there's more than one scan result), and re-sets the device address to `node.address`. Generic V3 logic, not vendor-specific.
+- **`set_gateway_and_address(gw, ip)` with a raw IP stores the IP-encoded form but V3 login routes by node form.** The IP `'192.0.2.247'` is stored as `'0192.0000.0002.0247'` (block-driver encoded decimal). V3 login then raises `Network error: No route to host` because the Network/Block-Driver layer routes by the node address assigned by the gateway scan (e.g. `'0301.10F7'`) — not by the IP-encoded form. Fix: new `resolve_device_address` helper in `ensure_online_connection.py`. `connect_to_device.py` calls it immediately after `set_gateway_and_address(gw, IP)` — it runs `gateway.perform_network_scan()`, finds the device (matches by `device_name` against the project device's identification when there's more than one scan result), and re-sets the device address to `node.address`. Generic V3 logic, not vendor-specific.
 
 - **`write_variable` was calling `online_app.write_value(path, value)`, which doesn't exist on V3 SP14+ `IScriptOnlineApplication`.** The actual V3 write API is two-step: `set_prepared_value(path, value_str)` stages a value and `force_prepared_values()` commits it. Rewritten to use the staged + force pattern. The variable is FORCED at the new value until explicitly unforced (call from `eval_python` or restart the runtime) — documented in the tool description so callers know what to expect. A `write_value` / `write` fallback path is preserved for theoretical older SPs that expose the direct API.
 

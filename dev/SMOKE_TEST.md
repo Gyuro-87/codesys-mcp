@@ -78,7 +78,8 @@ Throwaway project on the local `CODESYS Control Win V3 - x64` (127.0.0.1, simula
 `iA, iB, iC, iD : INT;` and a visualization with a slider on `PLC_PRG.iSlider : INT` as the WebVisu start visualization.
 `connect_to_device(ipAddress="127.0.0.1", nodeAddress="0001")`, full download, start.
 About 25 minutes; W4, W5 and W9 need someone at the IDE / browser. Since 0.21.0 every write, force, release,
-download and start / stop is gated: confirm each preview with its code, or run with `--trusted-target 0001`.
+download and start / stop is gated: confirm each preview with `confirm_online_action`, or run with
+`--trusted-target Gateway-1/0001`.
 
 | # | Tool call | Expected |
 |---|-----------|----------|
@@ -95,28 +96,34 @@ download and start / stop is gated: confirm each preview with its code, or run w
 End: `release_force(all=true)`, `list_forced_variables` shows 0. `get_application_state` shows the forced count;
 `download_to_device` names the forces it removed.
 
-## Online gate and audit log (0.21.0)
+## Online gate and audit log (0.21.0, 0.22.0)
 
-Same project and runtime as above, logged in with `nodeAddress="0001"`, application running, nothing forced.
-The audit file is `<project>.online-audit.jsonl` next to the project. About 35 minutes; S5 needs someone at the
-IDE, S6 / S7 a changed server registration and an MCP reconnect each, S9 kills CODESYS (warn first). Never
-connect to another PLC on the network.
+Same project and runtime as above, logged in with `nodeAddress="0001"`, application running, nothing forced, and
+a throwaway project with a Control for Raspberry Pi SL device (offline only) for S13. The audit file is
+`<project>.online-audit.jsonl` next to the project. About 50 minutes; S5 needs someone at the IDE, S12 someone
+watching the permission prompts, S6 / S7 a changed server registration and an MCP reconnect each, S9 / S14 kill
+CODESYS (warn first; kill by the PID of `get_codesys_status`, never by name; the runtime keeps running). Never
+connect to another PLC on the network. "Confirm" below means `confirm_online_action(code, summary)` with the
+preview's code and `Summary:` line.
 
 | # | Check | Expected |
 |---|-------|----------|
-| S1 | Each gated tool without `confirm`: `write_variable(iHeld 22)`, `force_variable(iA 7)`, `release_force(all)`, `start_stop_application(stop)`, `download_to_device(auto)` | Preview with target (node 0001, state run, simulation: no), old -> new values, forces and a code; `release_force` with nothing forced answers without a code. PLC unchanged (`read_variable`), no audit file |
-| S2 | Repeat each with its code (write, force, release with restore, stop, download, start) | Runs; `start` + `done` per action in the audit file, `trusted: false` |
-| S3 | A used code; a code with another value; a `write_variable` code given to `force_variable`; a code after 5 minutes | `REFUSED` (used / parameters differ / belongs to write_variable / expired) with a new preview, PLC unchanged |
-| S4 | `disconnect`, `set_simulation_mode(true)` (reply `Current state: True`), `download_to_device` preview (no login: state, forces `unknown`), `set_simulation_mode(false)`, confirm | `REFUSED: target changed since the preview` (in simulation the device identification differs: type 4097); audit `refused` |
+| S1 | Each gated tool: `write_variable(iHeld 22)`, `force_variable(iA 7)`, `release_force(all)`, `start_stop_application(stop)`, `download_to_device(auto)` | Preview with target (gateway with address, node 0001, state run, simulation: no), old -> new values, forces, code and `Summary:`; `release_force` with nothing forced answers without a code. PLC unchanged, no new audit line |
+| S2 | Confirm each (write, force, release with restore, stop, download, start) | Runs; `start` + `done` per action, `trusted: false` |
+| S3 | A used code; a summary with one character changed; another action's summary; a code after 5 minutes (issue another code meanwhile) | `REFUSED` (used / summary differs / summary differs / expired); a known code gets a new preview built from the stored parameters, PLC unchanged |
+| S4 | `disconnect`, `set_simulation_mode(true)` (reply `Current state: True`), `download_to_device` preview (no login: state, forces `unknown`), `set_simulation_mode(false)`, confirm | `REFUSED: target changed since the preview` (simulation reports type 4097); audit `refused` |
 | S5 | Preview `write_variable` while running; stop the application in the IDE; confirm | `REFUSED: application state changed since the preview: run -> stop` |
-| S6 | Server with `--online-policy read-only` (without `--enable-eval`; together they stop the start with FATAL) | Every gated tool refused, `read_variable` / `get_application_state` / `list_forced_variables` work, `eval_python` not registered |
-| S7 | Server with `--trusted-target 0001`; `write_variable` once | Runs in one call, `Trusted target` line; audit `trusted: true` |
+| S6 | Server with `--online-policy read-only` (without `--enable-eval`; together they stop the start with FATAL) | Every gated tool and `confirm_online_action` refused; reading works; `eval_python` not registered |
+| S7 | Server with `--trusted-target Gateway-1/0001`; `write_variable` once | Runs at once, `Trusted target (Gateway-1/0001)` line; audit `trusted: true`, target with `gatewayAddress` `localhost:1217`. `--trusted-target 0001` stops the start with an explanation |
 | S8 | Audit file read-only (`attrib +r`); confirm a code | `Refused: the audit log ... cannot be written`, PLC unchanged. `attrib -r` afterwards |
-| S9 | With S7's server: a watcher kills `CODESYS.exe` as soon as a `download_to_device` `start` line appears; then `get_codesys_status` | Status lists the action with unknown outcome; `get_application_state` after the relaunch too |
+| S9 | With S7's server: a watcher waits for a `download_to_device` `start` line, waits 2 s, kills CODESYS by PID; then `get_codesys_status` | Status lists the action with unknown outcome; no `done` / `failed` for it; after the relaunch a clean download writes `superseded` for it and the status no longer lists it |
 | S10 | Search the audit file for the device password (plain and base64) | Not found |
 | S11 | `connect_to_device(ipAddress="127.0.0.1")` without `nodeAddress`; with a `nodeAddress` not in the scan | Error with the node list, not connected; error naming the missing node |
+| S12 | Untrusted server: one `write_variable` and its confirmation; trusted server: one `write_variable` | Exactly one permission prompt, showing the summary; none on the trusted target |
+| S13 | Raspberry Pi project: `connect_to_device(nodeAddress="0001")`; device address set to `0001` and `connect_to_device()` | Both: `... is a 'CODESYS Control Win V3 x64', not the device of the project`, `Logged In: False` |
+| S14 | Same run as S9: time from the kill to the error of the download call | A few seconds (exit event or health check), not the 120 s timeout |
 
-End: restore the server registration, `list_forced_variables` shows 0.
+End: restore the server registration (trusted targets `none`), `list_forced_variables` shows 0.
 
 ## Meter, bar, slider, spin box (0.18.0)
 

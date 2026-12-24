@@ -18,7 +18,7 @@
 #
 #   - resolve_device_address(primary_project, node_address, ip_address)
 #       Scans the gateway and sets the device address to the chosen
-#       Network/Block-Driver node (e.g. "0301.B0F7") that the login
+#       Network/Block-Driver node (e.g. "0301.10F7") that the login
 #       layer routes by (a raw IP gives "Network error: No route to
 #       host"). The node is given by node_address, never guessed from
 #       the IP (0.21.0, P7 / G4), and must be of the project's device
@@ -200,13 +200,12 @@ def choose_scan_node(nodes, node_address, ip_address, project_ident):
     return hit[0]
 
 
-def resolve_device_address(primary_project, node_address=u'', ip_address=u'', gateway_name=u''):
-    """Set the project device to the node chosen from the gateway scan.
+def _scan_project_device(primary_project, gateway_name=u''):
+    """(device, gateway, nodes, project_ident) for the project device.
 
-    gateway_name: the gateway to scan (default: the device's). The device is
-    changed only after a node was chosen. Returns the node address; raises
-    RuntimeError when there is no device or gateway, the scan fails or is
-    empty, or choose_scan_node refuses.
+    gateway_name: the gateway to scan (default: the device's). nodes are dicts
+    {name, type, address, ident}. Raises RuntimeError when there is no device
+    or gateway, or the scan fails or is empty.
     """
     import scriptengine as se
 
@@ -243,13 +242,69 @@ def resolve_device_address(primary_project, node_address=u'', ip_address=u'', ga
         project_ident = _ident(unicode(device.get_device_identification()))
     except Exception:
         project_ident = None
+    return device, target_gw, nodes, project_ident
+
+
+def _kind_warning(project_ident, node):
+    """Warning text when the device kind of node cannot be checked, else None."""
+    if same_device_kind(project_ident, node[u'ident']) is None:
+        return (u"the device kind of node '%s' (%s) could not be compared with the project device; "
+                u"check that it is the intended PLC" % (node[u'name'] or u'?', node[u'address']))
+    return None
+
+
+def resolve_device_address(primary_project, node_address=u'', ip_address=u'', gateway_name=u''):
+    """Set the project device to the node chosen from the gateway scan.
+
+    The device is changed only after a node was chosen. Returns (address,
+    warning or None); raises RuntimeError when the scan fails or
+    choose_scan_node refuses (wrong device kind included).
+    """
+    device, target_gw, nodes, project_ident = _scan_project_device(primary_project, gateway_name)
     try:
         target = nodes[choose_scan_node(nodes, node_address, ip_address, project_ident)]
     except ValueError as e:
         raise RuntimeError(e.message)
     device.set_gateway_and_address(target_gw.name, target[u'address'])
     print("DEBUG: resolve_device_address: '%s' -> node '%s'" % (target[u'name'], target[u'address']))
-    return target[u'address']
+    return target[u'address'], _kind_warning(project_ident, target)
+
+
+def check_saved_address(primary_project):
+    """Device kind check for a login with the address saved in the project.
+
+    Not in simulation (no node). Returns a warning or None; raises
+    RuntimeError when the node is of another device kind (no login then).
+    """
+    device = None
+    for child in primary_project.get_children(True):
+        if hasattr(child, 'get_address') and hasattr(child, 'get_gateway'):
+            device = child
+            break
+    if device is None:
+        return None
+    try:
+        if device.get_simulation_mode():
+            return None
+    except Exception:
+        pass
+    saved = unicode(device.get_address() or u'').strip()
+    if not saved:
+        return u"the project device has no saved address; the device kind was not checked"
+    try:
+        device, target_gw, nodes, project_ident = _scan_project_device(primary_project)
+    except RuntimeError as e:
+        return u"the device kind was not checked (%s)" % unicode(e).rstrip(u'.')
+    hit = [n for n in nodes if n[u'address'].strip().lower() == saved.lower()]
+    if not hit:
+        return (u"the saved node '%s' is not in the gateway scan (%s); the device kind was not checked"
+                % (saved, u', '.join(u"'%s' (%s)" % (n[u'name'], n[u'address']) for n in nodes)))
+    n = hit[0]
+    if same_device_kind(project_ident, n[u'ident']) is False:
+        raise RuntimeError(
+            u"Node '%s' (%s) saved in the project is a '%s', not the device of the project (type %s, id %s). Not connected."
+            % (n[u'name'], n[u'address'], n[u'type'], project_ident[0], project_ident[1]))
+    return _kind_warning(project_ident, n)
 
 
 _MCP_EXPLICIT_CRED_KEY = 'codesys-mcp.explicit-credentials-user'

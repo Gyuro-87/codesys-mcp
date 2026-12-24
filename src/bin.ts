@@ -7,7 +7,7 @@ import { program } from 'commander';
 import { startMcpServer } from './server';
 import { ServerConfig, ExecutionMode } from './types';
 import { detectInstallations, formatDetectReport, resolveCodesys } from './codesys-detect';
-import { OnlinePolicy, parsePolicy } from './online/gate';
+import { OnlinePolicy, parsePolicy, parseTrustedTarget } from './online/gate';
 
 let version = '0.1.0';
 try {
@@ -45,9 +45,9 @@ program
   .option('--fallback-headless', 'Persistent mode: run tool calls headless (--noUI) when no persistent instance is available (off by default)', false)
   .option('--enable-eval', 'Register the eval_python tool (arbitrary IronPython in the IDE; development only)', false)
   .option('--online-policy <policy>', 'Gated online tools: confirm (preview + code, default) or read-only (refused); env CODESYS_ONLINE_POLICY')
-  .option('--trusted-target <node>', 'Node address on which gated online actions run in one call (repeatable; for a local test runtime)',
+  .option('--trusted-target <gateway/node>', 'Gateway and node on which gated online actions run without confirmation, e.g. Gateway-1/0001 (gateway on this computer) or Gateway-1@host:port/node; repeatable',
     (v: string, prev: string[]) => [...prev, v], [] as string[])
-  .option('--no-client-prompt', 'Do not mark gated tools with _meta anthropic/requiresUserInteraction (rely on your own MCP client ask rules)')
+  .option('--no-client-prompt', 'Do not mark confirm_online_action with _meta anthropic/requiresUserInteraction (rely on your own MCP client ask rules)')
   .option('--keep-alive', 'Keep CODESYS running after server stops', false)
   .option('--kill-existing-codesys', 'Kill any running CODESYS.exe before launching (dev convenience; off by default)', false)
   .option('--timeout <ms>', 'Default command timeout in ms', '60000')
@@ -77,6 +77,12 @@ if (opts.detect) {
   let onlinePolicy: OnlinePolicy;
   try {
     onlinePolicy = parsePolicy(opts.onlinePolicy ?? process.env.CODESYS_ONLINE_POLICY);
+  } catch (err) {
+    process.stderr.write(`FATAL: ${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  }
+  try {
+    for (const t of (opts.trustedTarget as string[]) ?? []) parseTrustedTarget(t);
   } catch (err) {
     process.stderr.write(`FATAL: ${err instanceof Error ? err.message : String(err)}\n`);
     process.exit(1);

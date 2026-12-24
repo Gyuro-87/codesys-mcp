@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { parseDialogProbe, blockingDialog, formatDialog, probeScript } from '../../src/dialog-probe';
-import { IpcClient, DEFAULT_IPC_CONFIG, DIALOG_PENDING_NOTE } from '../../src/ipc';
+import { IpcClient, DEFAULT_IPC_CONFIG, DIALOG_PENDING_NOTE, CODESYS_GONE_PREFIX } from '../../src/ipc';
 
 const downloadError = JSON.stringify({
   mainDisabled: true,
@@ -54,6 +54,20 @@ describe('IpcClient dialog detection', () => {
     await expect(client.sendCommand('print 1', 30_000)).rejects.toThrow('CODESYS dialog is open: T – X [OK]' + DIALOG_PENDING_NOTE);
     expect(Date.now() - t0).toBeLessThan(5_000);
     expect(probes).toBe(2);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('fails at once when CODESYS is gone (death probe), without waiting for the timeout', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codesys-mcp-dlg-'));
+    const client = new IpcClient({ ...DEFAULT_IPC_CONFIG, baseDir: dir });
+    await client.ensureDirectories();
+    let dead = false;
+    client.setDeathProbe(() => (dead ? 'CODESYS process died unexpectedly' : null));
+    setTimeout(() => { dead = true; }, 300);
+    const t0 = Date.now();
+    await expect(client.sendCommand('print 1', 60_000)).rejects.toThrow(`${CODESYS_GONE_PREFIX}CODESYS process died unexpectedly`);
+    expect(Date.now() - t0).toBeLessThan(3_000);
+    expect(fs.readdirSync(path.join(dir, 'commands')).filter((f) => f.endsWith('.command.json'))).toEqual([]);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 

@@ -152,7 +152,7 @@ End state: `release_force` of every force, `list_forced_variables` 0, applicatio
 
 ```
 PREVIEW - nothing was changed.
-Target:  Device "PLC_1", node 0301.B0F7, application "Application", state run, simulation: no
+Target:  Device "PLC_1", node 0301.10F7, application "Application", state run, simulation: no
 Action:  write_variable
          GVL.rSetpoint   20.0 -> 45.0
 Forced variables on the target: 1 (GVL.xPump)
@@ -254,8 +254,8 @@ network, which was not connected to):**
   `bypassPermissions` mode, without a "don't ask again" option. The annotations are still set (other clients use them).
 - **G4: the IP cannot be derived from the node address.** The local runtime behind the `localhost` gateway has node
   `0001` (no IP in it). A UDP node holds only the host part of the IP under the subnet mask plus driver bits: the
-  Raspberry Pi at 192.168.100.50/24 is `0301.3032` (low byte `0x32` = 50, `0x30` is not 100), the example in
-  CLAUDE.md 192.168.83.247 is `0301.B0F7` (`0xF7` = 247, `0xB0` is not 83). The mask is known only to the gateway,
+  Raspberry Pi at 192.0.2.50/24 is `0301.1032` (low byte `0x32` = 50, `0x10` is not the third byte), the example in
+  CLAUDE.md 192.0.2.247 is `0301.10F7` (`0xF7` = 247, `0x10` is not the third byte). The mask is known only to the gateway,
   so a match of the last byte is a hint, not a proof. Consequence (P7): `connect_to_device` with `ipAddress` and without
   `nodeAddress` fails with the node list (name, type, address, and a mark where the last byte matches the IP), also when
   the scan finds a single node (it is not necessarily the requested IP). In addition the chosen node's scan `device_id` (type, id) must match the project
@@ -303,6 +303,54 @@ All passed with the real MCP tools on a test project; at the end nothing was for
 | S11 | With the local runtime down the scan held only a Raspberry Pi: `ipAddress="127.0.0.1"` alone was refused with the list (0.20.0 would have taken that single node: P7 live). `nodeAddress="0001"` not in the scan: refused. With both nodes up: refused with the list; `0001` connected |
 
 The device-kind check against the Raspberry Pi node was not run live (a failure would log in to it); the unit test covers it.
+
+### 3.9 Follow-up (0.22.0)
+
+Changes after the 0.21.0 release:
+
+1. **`confirm_online_action(code, summary)`** replaces the `confirm` parameter. A gated tool answers on an untrusted
+   target with a preview, a code and a one-line summary written by the server (`<gateway>/<node> "<device>": <action>
+   <path> <old> -> <new>, ...`). The gate stores the whole call with the code; the confirmation runs that, after a
+   character-exact summary match. Only `confirm_online_action` carries `requiresUserInteraction`, so the user sees one
+   prompt per action with the summary in it. Refused under `read-only`.
+2. **`--trusted-target <gateway>/<node>`.** Probe (SP20 P5): a gateway has `name`, `guid` and `config_params`
+   `{0: 'localhost', 1: 1217}`; the GUID of the default `Gateway-1` (`52fb7373-...`) is the stock one and survives an
+   address change, the name is free text. Neither tells where the gateway is; node `0001` is the local runtime of
+   whatever host the gateway points at. So the target record carries `gatewayAddress`; a name-only entry is trusted
+   only with a loopback host on port 1217 (another port may be a tunnel), anything else needs
+   `<gateway>@<host>:<port>/<node>`. A node alone is a start-up error.
+3. **Device kind with the saved address** (no `ipAddress` / `nodeAddress`, not in simulation): the saved node is
+   looked up in the scan; another kind is an error before the login, an unknown kind or a missing node a warning.
+4. **`superseded`**: a later success of the same tool on the same target closes unfinished `start` lines with an
+   appended line; write / force / release only if every old variable is touched (`release_force all` covers all
+   releases).
+5. **CODESYS death** fails the pending call at once (exit event or 5 s health check); the gated action stays open.
+6. Real network data replaced by 192.0.2.x examples (history not rewritten).
+
+#### Results (0.22.0, SP20 P5, CODESYS Control Win V3 x64, Gateway-1/0001)
+
+All passed on test projects with the real MCP tools; at the end nothing was forced and the trusted targets were
+`none`.
+
+| # | Result |
+|---|---|
+| S1 | Four previews with code and summary, no audit line, `iHeld` unchanged; `release_force(all)` with nothing forced: no code |
+| S2 | Write, force, release with restore, stop, download, start confirmed: `start` + `done` each. A download code issued before the confirmed stop was refused for the state and replaced |
+| S3 | Used code: unknown; one character changed in the summary: refused, new preview with the stored value (33, not the typed 34); another action's summary: refused; a code tried 5 min 10 s after its preview, with another code issued meanwhile: `expired` (after the prune fix below), new preview |
+| S4 | Download preview in simulation (`?/0000`), simulation off, confirm: refused, `deviceType` changed |
+| S5 | Stopped in the IDE between preview and confirmation: refused, `run -> stop` |
+| S6 | All five gated tools and `confirm_online_action` refused; reading works; `eval_python` absent |
+| S7 | `Gateway-1/0001`: one call, `trusted: true`, `gatewayAddress` `localhost:1217`; `--trusted-target 0001`: FATAL with explanation |
+| S8 | Read-only audit file: `EPERM`, refused, `iHeld` unchanged |
+| S9 | Kill 2.2 s after the download `start` line (by PID; the application was left in STOP, so the download was running): status listed it, no `done` / `failed`; no recovery dialog after the relaunch; the clean download wrote `superseded` for this and the earlier killed download (0.21.0 S9 line too), status clean |
+| S10 | Password neither plain nor base64 in the 48-line file |
+| S11 | `ipAddress` alone: error with both nodes; `nodeAddress` not in the scan: error |
+| S12 | Untrusted: exactly one prompt, on `confirm_online_action`, with the summary. Trusted: no prompt |
+| S13 | Raspberry Pi project with `nodeAddress="0001"` and with the saved address `0001`: both errors naming the Control Win node, `Logged In: False` |
+| S14 | Kill -> error 1.5 s (exit event; an earlier run without the 2 s wait: 2.8 s via the health check) instead of 120 s |
+
+Found during the tests: an expired code was reported as unknown once another code had been issued (prune removed
+it); expired codes are now kept one more TTL.
 
 ## Decisions for review
 

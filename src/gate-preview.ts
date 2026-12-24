@@ -42,7 +42,8 @@ function sim(v: GateTarget[string]): string {
 
 export function formatTarget(info: GateInfo): string {
   const t = info.target;
-  return `Target:  Device "${t.device ?? '?'}", node ${t.node || '?'}, gateway ${t.gateway || '?'}, ` +
+  const gw = `${t.gateway || '?'}${t.gatewayAddress ? ` (${t.gatewayAddress})` : ''}`;
+  return `Target:  Device "${t.device ?? '?'}", node ${t.node || '?'}, gateway ${gw}, ` +
     `application "${t.application ?? '?'}", state ${info.state}, simulation: ${sim(t.simulation)}`;
 }
 
@@ -84,13 +85,49 @@ export function actionLines(tool: string, p: PreviewData, sessionForced: Set<str
   return lines;
 }
 
-export function formatPreview(tool: string, info: GateInfo, p: PreviewData, code: string, ttlMinutes: number,
+/**
+ * One line the user approves in the confirm_online_action prompt: gateway,
+ * node, device, action and every value old -> new. Written by the server; the
+ * confirmation must repeat it exactly.
+ */
+export function summaryLine(tool: string, info: GateInfo, p: PreviewData): string {
+  const t = info.target;
+  const where = `${t.gateway || '?'}/${t.node || '?'} "${t.device ?? '?'}"`;
+  const items = p.items ?? [];
+  let what: string;
+  switch (tool) {
+    case 'write_variable':
+      what = `write ${items.map((i) => `${i.path} ${i.old ?? '?'} -> ${i.requested ?? '?'}`).join(', ')}`;
+      break;
+    case 'force_variable':
+      what = `force ${items.map((i) => `${i.path} ${i.old ?? '?'} -> ${i.requested ?? '?'}`).join(', ')}`;
+      break;
+    case 'release_force':
+      what = `release ${items.map((i) => `${i.path} ${i.old ?? '?'} -> ${p.restore ? 'restored' : 'kept'}`).join(', ')}`;
+      break;
+    case 'start_stop_application':
+      what = `${p.action ?? '?'} application "${t.application ?? '?'}" ${p.stateNow ?? '?'} -> ${p.stateAfter ?? '?'}`;
+      break;
+    case 'download_to_device': {
+      const fr = p.forcesRemoved;
+      what = `download application "${t.application ?? '?'}" mode ${p.mode ?? '?'}, boot application ` +
+        `${p.bootApplication ? 'yes' : 'no'}, forces removed: ${fr === null || fr === undefined ? 'unknown' : fr.length ? fr.join(', ') : 'none'}`;
+      break;
+    }
+    default:
+      what = tool;
+  }
+  return `${where}: ${what}`;
+}
+
+export function formatPreview(tool: string, info: GateInfo, p: PreviewData, code: string, summary: string, ttlMinutes: number,
   sessionForced?: Set<string>): string {
   return [
     'PREVIEW - nothing was changed.',
     formatTarget(info),
     ...actionLines(tool, p, sessionForced),
     forcedLine(info),
-    `To run it, repeat the call with the same parameters and confirm: "${code}".  Valid for ${ttlMinutes} minutes, one use.`,
+    `To run it, call confirm_online_action with code "${code}" and exactly this summary (valid for ${ttlMinutes} minutes, one use):`,
+    `Summary: ${summary}`,
   ].join('\n');
 }

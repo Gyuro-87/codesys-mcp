@@ -153,25 +153,25 @@ except ValueError as e:
 `, { n: nodes, a: node, ip, p: proj });
 
   const win: N = { name: 'HOST-1', type: 'CODESYS Control Win V3 x64', address: '0001', ident: [4096, '4'] };
-  const pi: N = { name: 'raspberrypi', type: 'CODESYS Control for Raspberry Pi SL', address: '0301.3032', ident: [4102, '16'] };
+  const pi: N = { name: 'raspberrypi', type: 'CODESYS Control for Raspberry Pi SL', address: '0301.1032', ident: [4102, '16'] };
   const winProject: [number, string] = [4096, '0000 0004'];
   const piProject: [number, string] = [4102, '0000 0010'];
 
   it('never picks a node from ipAddress alone, also not a single one', () => {
     expect(choose([win], '', '127.0.0.1', winProject)).toMatch(/does not contain the IP[\s\S]*found 1 node\(s\)[\s\S]*nodeAddress/);
-    const msg = choose([win, pi], '', '192.168.100.50', winProject) as string;
-    expect(msg).toContain("'raspberrypi' CODESYS Control for Raspberry Pi SL (0301.3032) [last byte matches 192.168.100.50]");
+    const msg = choose([win, pi], '', '192.0.2.50', winProject) as string;
+    expect(msg).toContain("'raspberrypi' CODESYS Control for Raspberry Pi SL (0301.1032) [last byte matches 192.0.2.50]");
     expect(msg).toContain("'HOST-1' CODESYS Control Win V3 x64 (0001),");
   });
 
   it('nodeAddress picks its node, case-insensitive; an unknown one is refused with the list (S11)', () => {
     expect(choose([win, pi], '0001', '127.0.0.1', winProject)).toBe(0);
-    expect(choose([win, pi], '0301.3032', '', piProject)).toBe(1);
+    expect(choose([win, pi], '0301.1032', '', piProject)).toBe(1);
     expect(choose([win, pi], '0301.FFFF', '10.0.0.9', winProject)).toMatch(/'0301.FFFF' is not among the 2 node\(s\)/);
   });
 
   it('the node must be of the project device kind (scan id decimal, descriptor id hex)', () => {
-    expect(choose([win, pi], '0301.3032', '', winProject)).toMatch(/is a 'CODESYS Control for Raspberry Pi SL', not the device of the project[\s\S]*Not connected/);
+    expect(choose([win, pi], '0301.1032', '', winProject)).toMatch(/is a 'CODESYS Control for Raspberry Pi SL', not the device of the project[\s\S]*Not connected/);
     expect(choose([win, pi], '0001', '', piProject)).toMatch(/not the device of the project/);
     expect(choose([{ ...win, ident: null }], '0001', '', winProject)).toBe(0);
     expect(choose([win], '0001', '', null)).toBe(0);

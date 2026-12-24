@@ -2,70 +2,130 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect } from 'vitest';
-import { Gate, canonicalJson, parsePolicy } from '../../src/online/gate';
-import { AuditLog, auditPathFor, isoWithOffset, unfinishedActions } from '../../src/online/audit';
-import { formatPreview, formatTarget, actionLines } from '../../src/gate-preview';
+import { Gate, canonicalJson, formatTrustedTarget, isLocalDefaultGateway, isLoopbackAddress, parsePolicy, parseTrustedTarget, splitHostPort } from '../../src/online/gate';
+import { AuditLog, auditPathFor, isoWithOffset, supersedes, unfinishedActions } from '../../src/online/audit';
+import { formatPreview, formatTarget, actionLines, summaryLine } from '../../src/gate-preview';
 
-const target = { device: 'Device', node: '0001', application: 'Application', simulation: false };
+const target = { device: 'Device', node: '0001', gateway: 'Gateway-1', gatewayAddress: 'localhost:1217', application: 'Application', simulation: false };
 
 function gateAt(start = 1_000_000) {
   let t = start;
   let n = 0;
-  const gate = new Gate({
-    policy: 'confirm', trustedTargets: [' 0001 '], now: () => t, newCode: () => ['K7Q4', 'M2X9', 'P3R5'][n++ % 3],
+  const gate = new Gate<{ run: string }>({
+    policy: 'confirm', trustedTargets: [' Gateway-1/0001 '], now: () => t, newCode: () => ['K7Q4', 'M2X9', 'P3R5'][n++ % 3],
   });
-  return { gate, advance: (ms: number) => { t += ms; } };
+  const issue = (summary: string, tool = 'write_variable') =>
+    gate.issue({ tool, summary, target, state: 'run', preview: { x: 1 }, payload: { run: summary } });
+  return { gate, issue, advance: (ms: number) => { t += ms; } };
 }
 
-describe('Gate codes', () => {
-  it('a code runs the same call once', () => {
-    const { gate } = gateAt();
-    const code = gate.issue('write_variable', { a: 1, b: [2] }, target, 'run', { x: 1 });
+describe('Gate codes (confirm_online_action)', () => {
+  it('a code with its exact summary runs the stored action once', () => {
+    const { gate, issue } = gateAt();
+    const code = issue('Gateway-1/0001 "Device": write PLC_PRG.a INT#1 -> 2');
     expect(code).toBe('K7Q4');
-    const c = gate.consume('k7q4', 'write_variable', { b: [2], a: 1 });
-    expect(c).toEqual({ ok: true, target, state: 'run', preview: { x: 1 } });
-    expect(gate.consume('K7Q4', 'write_variable', { a: 1, b: [2] })).toMatchObject({ ok: false, reason: expect.stringMatching(/unknown or was used before/) });
+    const c = gate.consume('k7q4', 'Gateway-1/0001 "Device": write PLC_PRG.a INT#1 -> 2');
+    expect(c.ok).toBe(true);
+    if (c.ok) expect(c.pending).toMatchObject({ tool: 'write_variable', target, state: 'run', preview: { x: 1 }, payload: { run: 'Gateway-1/0001 "Device": write PLC_PRG.a INT#1 -> 2' } });
+    expect(gate.consume('K7Q4', 'Gateway-1/0001 "Device": write PLC_PRG.a INT#1 -> 2')).toMatchObject({ ok: false, reason: expect.stringMatching(/unknown or was used before/) });
   });
 
-  it('is bound to the parameters and the tool, and gone after a refused try', () => {
-    const { gate } = gateAt();
-    const c1 = gate.issue('write_variable', { v: '5' }, target, 'run', null);
-    expect(gate.consume(c1, 'write_variable', { v: '6' })).toMatchObject({ ok: false, reason: expect.stringMatching(/parameters differ/) });
-    expect(gate.consume(c1, 'write_variable', { v: '5' })).toMatchObject({ ok: false });
-    const c2 = gate.issue('write_variable', { v: '5' }, target, 'run', null);
-    expect(gate.consume(c2, 'force_variable', { v: '5' })).toMatchObject({ ok: false, reason: expect.stringMatching(/belongs to write_variable/) });
+  it('a summary that differs by one character is refused and the code is gone; the pending action comes back for a new preview', () => {
+    const { gate, issue } = gateAt();
+    const code = issue('G/0001 "D": write a 1 -> 2');
+    const c = gate.consume(code, 'G/0001 "D": write a 1 -> 3');
+    expect(c).toMatchObject({ ok: false, reason: expect.stringMatching(/summary differs/), pending: { payload: { run: 'G/0001 "D": write a 1 -> 2' } } });
+    expect(gate.consume(code, 'G/0001 "D": write a 1 -> 2')).toMatchObject({ ok: false, reason: expect.stringMatching(/unknown/) });
+    expect(gate.consume(issue('x'), ' x')).toMatchObject({ ok: false });
   });
 
   it('expires after 5 minutes', () => {
-    const { gate, advance } = gateAt();
-    const code = gate.issue('start_stop_application', { action: 'stop' }, target, 'run', null);
+    const { gate, issue, advance } = gateAt();
+    const code = issue('s', 'start_stop_application');
     advance(5 * 60_000 + 1);
-    expect(gate.consume(code, 'start_stop_application', { action: 'stop' })).toMatchObject({ ok: false, reason: expect.stringMatching(/expired/) });
+    expect(gate.consume(code, 's')).toMatchObject({ ok: false, reason: expect.stringMatching(/expired/), pending: { tool: 'start_stop_application' } });
     expect(gate.ttlMinutes).toBe(5);
   });
 
-  it('refuses an unknown code', () => {
+  it('a late code is still reported as expired after other codes were issued', () => {
+    const { gate, issue, advance } = gateAt();
+    const code = issue('s');
+    advance(5 * 60_000 + 1);
+    issue('t');
+    expect(gate.consume(code, 's')).toMatchObject({ ok: false, reason: expect.stringMatching(/expired/) });
+  });
+
+  it('refuses an unknown code without a pending action', () => {
     const { gate } = gateAt();
-    expect(gate.consume('ZZZZ', 'write_variable', {})).toMatchObject({ ok: false, reason: expect.stringMatching(/unknown/) });
+    const c = gate.consume('ZZZZ', 's');
+    expect(c).toMatchObject({ ok: false, reason: expect.stringMatching(/unknown/) });
+    expect('pending' in c && c.pending).toBeFalsy();
   });
 
   it('default codes are 4 characters without 0/O/1/I/L', () => {
     const gate = new Gate({ policy: 'confirm', trustedTargets: [] });
-    for (let i = 0; i < 50; i++) expect(gate.issue('t', { i }, target, 'run', null)).toMatch(/^[2-9A-HJKMNP-Z]{4}$/);
-  });
-
-  it('trusted targets match the node address, case-insensitive, never an empty one', () => {
-    const { gate } = gateAt();
-    expect(gate.isTrusted('0001')).toBe(true);
-    expect(gate.isTrusted('0301.3032')).toBe(false);
-    expect(gate.isTrusted('')).toBe(false);
-    expect(new Gate({ policy: 'confirm', trustedTargets: ['0301.B0F7'] }).isTrusted('0301.b0f7')).toBe(true);
+    for (let i = 0; i < 50; i++) {
+      expect(gate.issue({ tool: 't', summary: String(i), target, state: 'run', preview: null, payload: null })).toMatch(/^[2-9A-HJKMNP-Z]{4}$/);
+    }
   });
 
   it('targetChange names the first difference', () => {
     expect(Gate.targetChange(target, { ...target })).toBeNull();
     expect(Gate.targetChange(target, { ...target, simulation: true })).toBe('simulation false -> true');
-    expect(Gate.targetChange(target, { ...target, node: '0301.3032' })).toBe('node 0001 -> 0301.3032');
+    expect(Gate.targetChange(target, { ...target, node: '0301.1032' })).toBe('node 0001 -> 0301.1032');
+  });
+});
+
+describe('trusted targets <gateway>/<node>', () => {
+  it('parses name / node and name@address / node; a node alone is a start-up error', () => {
+    expect(parseTrustedTarget('Gateway-1/0001')).toEqual({ gateway: 'Gateway-1', address: null, node: '0001' });
+    expect(parseTrustedTarget(' GW@192.0.2.10:1217/0301.1032 ')).toEqual({ gateway: 'GW', address: '192.0.2.10:1217', node: '0301.1032' });
+    expect(() => parseTrustedTarget('0001')).toThrow(/use <gateway>\/<node>[\s\S]*different PLC behind every gateway/);
+    expect(() => parseTrustedTarget('Gateway-1/')).toThrow();
+    expect(() => parseTrustedTarget('@x/0001')).toThrow(/empty gateway/);
+    expect(() => new Gate({ policy: 'confirm', trustedTargets: ['0001'] })).toThrow();
+    expect(formatTrustedTarget(parseTrustedTarget('GW@h:1/0002'))).toBe('GW@h:1/0002');
+  });
+
+  it('a name-only entry trusts the gateway only on this computer and the default port 1217', () => {
+    const { gate } = gateAt();
+    expect(gate.isTrusted(target)).toBe(true);
+    expect(gate.isTrusted({ ...target, gateway: 'gateway-1', node: '0001', gatewayAddress: '127.0.0.1:1217' })).toBe(true);
+    expect(gate.isTrusted({ ...target, gatewayAddress: '[::1]:1217' })).toBe(true);
+    expect(gate.isTrusted({ ...target, gatewayAddress: '127.0.0.1:11217' })).toBe(false); // e.g. an SSH tunnel
+    expect(gate.isTrusted({ ...target, gatewayAddress: 'localhost' })).toBe(false); // port unknown
+    expect(gate.isTrusted({ ...target, gatewayAddress: 'localhost:x' })).toBe(false);
+    expect(gate.isTrusted({ ...target, gatewayAddress: '192.0.2.10:1217' })).toBe(false);
+    expect(gate.isTrusted({ ...target, gatewayAddress: '' })).toBe(false);
+    expect(gate.isTrusted({ ...target, node: '0301.1032' })).toBe(false);
+    expect(gate.isTrusted({ ...target, gateway: 'Gateway-2' })).toBe(false);
+    expect(gate.isTrusted({ ...target, node: '' })).toBe(false);
+  });
+
+  it('a tunnel port is trusted only with the full form', () => {
+    const gate = new Gate({ policy: 'confirm', trustedTargets: ['Gateway-1@127.0.0.1:11217/0001'] });
+    expect(gate.isTrusted({ ...target, gatewayAddress: '127.0.0.1:11217' })).toBe(true);
+    expect(gate.isTrusted({ ...target, gatewayAddress: 'localhost:1217' })).toBe(false);
+  });
+
+  it('splitHostPort / isLocalDefaultGateway', () => {
+    expect(splitHostPort('LocalHost:1217')).toEqual({ host: 'localhost', port: 1217 });
+    expect(splitHostPort('[::1]:99')).toEqual({ host: '::1', port: 99 });
+    expect(splitHostPort('::1')).toEqual({ host: '::1', port: null });
+    expect(isLocalDefaultGateway('127.0.0.1:1217')).toBe(true);
+    expect(isLocalDefaultGateway('127.0.0.1:1218')).toBe(false);
+    expect(isLocalDefaultGateway(null)).toBe(false);
+  });
+
+  it('an entry with an address needs exactly that gateway address', () => {
+    const gate = new Gate({ policy: 'confirm', trustedTargets: ['GW@192.0.2.10:1217/0301.10F7'] });
+    expect(gate.isTrusted({ ...target, gateway: 'GW', gatewayAddress: '192.0.2.10:1217', node: '0301.10f7' })).toBe(true);
+    expect(gate.isTrusted({ ...target, gateway: 'GW', gatewayAddress: '192.0.2.11:1217', node: '0301.10F7' })).toBe(false);
+  });
+
+  it('isLoopbackAddress', () => {
+    for (const a of ['localhost', 'localhost:1217', '127.0.0.1:1217', '127.1.2.3', '::1', '[::1]:1217']) expect(isLoopbackAddress(a)).toBe(true);
+    for (const a of ['', null, '192.0.2.1:1217', 'localhost.example.com', '128.0.0.1']) expect(isLoopbackAddress(a)).toBe(false);
   });
 });
 
@@ -121,6 +181,51 @@ describe('audit log', () => {
     expect(unfinishedActions(path.join(dir, 'missing.jsonl'))).toEqual([]);
   });
 
+  it('a later success of the same tool on the same target supersedes an unfinished start; other lines stay', () => {
+    const file = path.join(dir, 'c.online-audit.jsonl');
+    const log = new AuditLog(file, '0.22.0');
+    const killed = log.start({ ...action, tool: 'download_to_device', target: { ...target, gatewayAddress: undefined } });
+    const otherTool = log.start(action);
+    const otherTarget = log.start({ ...action, tool: 'download_to_device', target: { ...target, node: '0002' } });
+    const before = fs.readFileSync(file, 'utf8');
+    const ok = log.start({ ...action, tool: 'download_to_device' });
+    log.finish(ok, { ...action, tool: 'download_to_device' }, 'done');
+    expect(log.supersede(ok, { ...action, tool: 'download_to_device' })).toEqual([killed]);
+    const text = fs.readFileSync(file, 'utf8');
+    expect(text.startsWith(before)).toBe(true);
+    const last = JSON.parse(text.trim().split('\n').pop()!);
+    expect(last).toMatchObject({ phase: 'superseded', id: killed, supersededBy: ok, tool: 'download_to_device' });
+    expect(unfinishedActions(file).map((e) => e.id)).toEqual([otherTool, otherTarget]);
+    expect(log.supersede(ok, { ...action, tool: 'download_to_device' })).toEqual([]);
+  });
+
+  it('write / force / release supersede only when every old variable is touched; release all covers every release', () => {
+    const w = (...p: string[]) => ({ action: 'write', items: p.map((path) => ({ path, value: '1' })) });
+    expect(supersedes('write_variable', w('PLC_PRG.a', 'PLC_PRG.b'), w('plc_prg.B', 'PLC_PRG.a', 'PLC_PRG.c'))).toBe(true);
+    expect(supersedes('write_variable', w('PLC_PRG.a', 'PLC_PRG.b'), w('PLC_PRG.a'))).toBe(false);
+    expect(supersedes('force_variable', w('a'), w('a'))).toBe(true);
+    const r = (paths: string[], all = false) => ({ action: 'release', paths, all, restore: false });
+    expect(supersedes('release_force', r(['a', 'b']), r(['a']))).toBe(false);
+    expect(supersedes('release_force', r(['a']), r(['A', 'b']))).toBe(true);
+    expect(supersedes('release_force', r(['a', 'b']), r([], true))).toBe(true);
+    expect(supersedes('release_force', r([], true), r([], true))).toBe(true);
+    expect(supersedes('release_force', r([], true), r(['a', 'b']))).toBe(false);
+    expect(supersedes('download_to_device', { mode: 'full' }, { mode: 'auto' })).toBe(true);
+    expect(supersedes('start_stop_application', { action: 'start' }, { action: 'stop' })).toBe(true);
+  });
+
+  it('supersede() skips a write whose variables the new write does not cover', () => {
+    const file = path.join(dir, 'd.online-audit.jsonl');
+    const log = new AuditLog(file, '0.22.0');
+    const w = (...p: string[]) => ({ ...action, parameters: { action: 'write', items: p.map((x) => ({ path: x, value: '1' })) } });
+    const ab = log.start(w('GVL.a', 'GVL.b'));
+    const a = log.start(w('GVL.a'));
+    const ok = log.start(w('GVL.a'));
+    log.finish(ok, w('GVL.a'), 'done');
+    expect(log.supersede(ok, w('GVL.a'))).toEqual([a]);
+    expect(unfinishedActions(file).map((e) => e.id)).toEqual([ab]);
+  });
+
   it('start throws when the file cannot be written; finish reports it', () => {
     const bad = path.join(dir, 'no-such-dir', 'x.online-audit.jsonl');
     const log = new AuditLog(bad, '0.21.0');
@@ -130,17 +235,22 @@ describe('audit log', () => {
 });
 
 describe('preview text', () => {
-  const info = { target: { device: 'Device', node: '0001', gateway: 'Gateway-1', application: 'Application', simulation: false }, state: 'run', loggedIn: true, forced: ['GVL.xPump'] };
+  const info = { target: { device: 'Device', node: '0001', gateway: 'Gateway-1', gatewayAddress: 'localhost:1217', application: 'Application', simulation: false }, state: 'run', loggedIn: true, forced: ['GVL.xPump'] };
 
   it('write preview with target, values, forces and the code', () => {
-    const text = formatPreview('write_variable', info, { items: [{ path: 'GVL.rSetpoint', old: 'REAL#20', requested: '45.0' }] }, '7K4Q', 5);
+    const p = { items: [{ path: 'GVL.rSetpoint', old: 'REAL#20', requested: '45.0' }, { path: 'GVL.xOn', old: 'FALSE', requested: 'TRUE' }] };
+    const summary = summaryLine('write_variable', info, p);
+    expect(summary).toBe('Gateway-1/0001 "Device": write GVL.rSetpoint REAL#20 -> 45.0, GVL.xOn FALSE -> TRUE');
+    const text = formatPreview('write_variable', info, p, '7K4Q', summary, 5);
     expect(text.split('\n')).toEqual([
       'PREVIEW - nothing was changed.',
-      'Target:  Device "Device", node 0001, gateway Gateway-1, application "Application", state run, simulation: no',
+      'Target:  Device "Device", node 0001, gateway Gateway-1 (localhost:1217), application "Application", state run, simulation: no',
       'Action:  write_variable',
       '         GVL.rSetpoint   REAL#20 -> 45.0',
+      '         GVL.xOn   FALSE -> TRUE',
       'Forced variables on the target: 1 (GVL.xPump)',
-      'To run it, repeat the call with the same parameters and confirm: "7K4Q".  Valid for 5 minutes, one use.',
+      'To run it, call confirm_online_action with code "7K4Q" and exactly this summary (valid for 5 minutes, one use):',
+      'Summary: Gateway-1/0001 "Device": write GVL.rSetpoint REAL#20 -> 45.0, GVL.xOn FALSE -> TRUE',
     ]);
   });
 
@@ -148,10 +258,19 @@ describe('preview text', () => {
     const t = formatTarget({ ...info, target: { ...info.target, simulation: 'unknown' } });
     expect(t).toContain('simulation: unknown (treated as a real PLC)');
     const text = formatPreview('download_to_device', { ...info, loggedIn: false, state: 'unknown', forced: null },
-      { mode: 'auto', stops: 'only if an online change is not possible (then full download)', bootApplication: true, restoreState: true, forcesRemoved: null }, 'AAAA', 5);
+      { mode: 'auto', stops: 'only if an online change is not possible (then full download)', bootApplication: true, restoreState: true, forcesRemoved: null }, 'AAAA', 'S', 5);
     expect(text).toContain('boot application: created');
     expect(text).toContain('forces removed by the download: unknown (not logged in)');
     expect(text).toContain('Forced variables on the target: unknown (not logged in)');
+  });
+
+  it('summaries of the other tools', () => {
+    expect(summaryLine('force_variable', info, { items: [{ path: 'a', old: 'INT#0', requested: '7' }] })).toBe('Gateway-1/0001 "Device": force a INT#0 -> 7');
+    expect(summaryLine('release_force', info, { items: [{ path: 'a', old: 'INT#7' }], restore: true })).toBe('Gateway-1/0001 "Device": release a INT#7 -> restored');
+    expect(summaryLine('start_stop_application', info, { action: 'stop', stateNow: 'run', stateAfter: 'stop' })).toBe('Gateway-1/0001 "Device": stop application "Application" run -> stop');
+    expect(summaryLine('download_to_device', { ...info, forced: null }, { mode: 'auto', bootApplication: true, forcesRemoved: null }))
+      .toBe('Gateway-1/0001 "Device": download application "Application" mode auto, boot application yes, forces removed: unknown');
+    expect(summaryLine('download_to_device', info, { mode: 'full', bootApplication: false, forcesRemoved: ['GVL.xPump'] })).toMatch(/boot application no, forces removed: GVL.xPump$/);
   });
 
   it('release marks variables not forced by this session; start/stop shows the states', () => {

@@ -58,12 +58,13 @@ IL bodies, device parameters, I/O mappings and the kinds listed as "Not mirrored
 - Connect with `nodeAddress` (and `ipAddress`). `ipAddress` alone always fails with the node list of the
   gateway scan: pick the node with the user, never guess it from the IP.
 - Gated tools (`write_variable`, `force_variable`, `release_force`, `download_to_device`,
-  `start_stop_application`) need two calls. The first returns a preview and a code and changes nothing: show
-  the preview to the user, and only after their go-ahead repeat the same call with `confirm: "<code>"`. Never
-  confirm a code on your own initiative. On `REFUSED` (target or state changed, code expired) show the new
-  preview again. A `Trusted target` reply ran in one call (`--trusted-target`).
+  `start_stop_application`) change nothing: they return a preview, a code and a `Summary:` line. Show the
+  preview to the user; to run it call `confirm_online_action(code, summary)` with the summary copied exactly
+  (the user approves that call). Never retype or shorten the summary. On `REFUSED` (target or state changed,
+  code expired, summary differs) show the new preview again. A `Trusted target` reply ran at once
+  (`--trusted-target`).
 - An action with unknown outcome in `get_codesys_status` / `get_application_state` (e.g. CODESYS died during a
-  download): check the PLC state before doing anything else.
+  download): check the PLC state before doing anything else; a later successful run of the same action closes it.
 
 ## When something blocks
 

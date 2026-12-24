@@ -71,9 +71,9 @@ export interface ServerConfig extends LauncherConfig {
   enableEval: boolean;
   /** Online gate (dev/SPEC_ONLINE_SAFETY.md 3.3): 'read-only' or 'confirm'. */
   onlinePolicy: 'read-only' | 'confirm';
-  /** Node addresses on which gated actions run in one call. */
+  /** <gateway>[@host:port]/<node> entries on which gated actions run without confirmation. */
   trustedTargets: string[];
-  /** Mark gated tools with _meta anthropic/requiresUserInteraction (default true). */
+  /** Mark confirm_online_action with _meta anthropic/requiresUserInteraction (default true). */
   clientPrompt: boolean;
   verbose: boolean;
   debug: boolean;

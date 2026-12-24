@@ -10,14 +10,22 @@ try:
     primary_project = ensure_project_open(PROJECT_FILE_PATH)
 
     # With ipAddress or nodeAddress the node is chosen from the gateway scan
-    # (V3 login routes by node form, e.g. "0301.B0F7", not by IP). The node
+    # (V3 login routes by node form, e.g. "0301.10F7", not by IP). The node
     # address does not contain the IP (G4), so nodeAddress is required; the
     # node must be of the project's device kind. The device address is only
     # changed after a node was chosen.
+    # Without them the saved address is used: its node is looked up in the
+    # scan and checked the same way (not in simulation). Kind unknown or node
+    # not in the scan: login goes on with a warning.
     node_addr = None
+    kind_warning = None
     if IP_ADDRESS or NODE_ADDRESS:
-        node_addr = resolve_device_address(primary_project, NODE_ADDRESS, IP_ADDRESS, GATEWAY_NAME or "Gateway-1")
+        node_addr, kind_warning = resolve_device_address(primary_project, NODE_ADDRESS, IP_ADDRESS, GATEWAY_NAME or "Gateway-1")
         print("DEBUG: device address set to node '%s'" % node_addr)
+    else:
+        kind_warning = check_saved_address(primary_project)
+    if kind_warning:
+        print("Kind warning: %s" % kind_warning)
 
     online_app, target_app = ensure_online_connection(primary_project)
     app_name = getattr(target_app, 'get_name', lambda: "Unknown")()

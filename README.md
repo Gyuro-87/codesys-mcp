@@ -6,10 +6,10 @@
 > - Text list tools: `list_textlists`, `get_textlist`, `set_textlist`.
 > - Visualization tools: `list_visualizations`, `get_visualization`, `create_visualization`, `set_visualization_interface`, `set_start_visualization`, `add_visu_elements`, `update_visu_elements`, `delete_visu_elements`, `list_visu_element_types` (SP20 P5).
 > - Launcher: `--lazy-launch`; a reused PID is no longer mistaken for CODESYS.
-> - Online gate (0.21.0): `write_variable`, `force_variable`, `release_force`, `download_to_device` and `start_stop_application` answer the first call with a preview and a one-time code, and run only when repeated with `confirm`; every run is logged next to the project. See [Online safety](#online-safety).
+> - Online gate (0.21.0, reworked in 0.22.0): `write_variable`, `force_variable`, `release_force`, `download_to_device` and `start_stop_application` answer with a preview, a one-time code and a summary; `confirm_online_action(code, summary)` runs the action, and only that tool asks the user. Every run is logged next to the project. See [Online safety](#online-safety).
 > - Safer defaults: no silent headless fallback (`--fallback-headless` is opt-in) and `eval_python` only with `--enable-eval`.
 
-MCP server that exposes the CODESYS V3.5 IDE scripting API as 70 tools (71 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
+MCP server that exposes the CODESYS V3.5 IDE scripting API as 71 tools (72 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
 
@@ -65,8 +65,8 @@ For SP21+, set `--mode headless` (each tool call spawns a `--noUI` CODESYS proce
 | `--fallback-headless` | Persistent mode: run tool calls as `--noUI` processes while no persistent instance is available (not launched yet, launch failed, shut down). Without it those calls fail with an error that says how to recover | `false` |
 | `--enable-eval` | Register `eval_python` (arbitrary IronPython in the IDE; development only) | `false` |
 | `--online-policy <policy>` | Gated online tools: `confirm` (preview + one-time code) or `read-only` (refused). Cannot be combined with `--enable-eval` when `read-only` | `$CODESYS_ONLINE_POLICY`, else `confirm` |
-| `--trusted-target <node>` | Node address (as `connect_to_device` shows it) on which gated tools run in one call, still logged. Repeatable. Meant for a local test runtime | none |
-| `--no-client-prompt` | Do not mark gated tools with `_meta["anthropic/requiresUserInteraction"]` (rely on your own client permission rules) | marked |
+| `--trusted-target <gateway>/<node>` | Gateway and node on which the gated tools run at once, without `confirm_online_action`, still logged. `Gateway-1/0001`: only while that gateway is this computer's (loopback host **and** port 1217). Any other address or port (a remote gateway, an SSH tunnel): `Gateway-1@192.0.2.10:1217/0301.1032`. A node address alone stops the start with an error. Repeatable. Meant for a local test runtime | none |
+| `--no-client-prompt` | Do not mark `confirm_online_action` with `_meta["anthropic/requiresUserInteraction"]` (rely on your own client permission rules) | marked |
 | `--keep-alive` | Keep CODESYS running after server stops | `false` |
 | `--kill-existing-codesys` | Kill any running `CODESYS.exe` before launching | `false` |
 | `--timeout <ms>` | Default command timeout | `60000` |
@@ -196,7 +196,7 @@ Limits: input actions cannot be edited in place or reordered (remove all actions
 
 | Tool | Description |
 |---|---|
-| `connect_to_device` | Login to the PLC runtime (`Keep`: never changes the PLC code). Choose the PLC with `nodeAddress` (plus `ipAddress`, `gatewayName` default `Gateway-1`): the gateway is scanned and the node must be in the scan and of the project's device kind. The node address does not contain the IP, so `ipAddress` alone never picks a node (also not a single one): it fails with the node list, marking nodes whose last byte matches the IP. Without both, the address configured on the device is used |
+| `connect_to_device` | Login to the PLC runtime (`Keep`: never changes the PLC code). Choose the PLC with `nodeAddress` (plus `ipAddress`, `gatewayName` default `Gateway-1`): the gateway is scanned and the node must be in the scan and of the project's device kind. The node address does not contain the IP, so `ipAddress` alone never picks a node (also not a single one): it fails with the node list, marking nodes whose last byte matches the IP. Without both, the address saved in the project is used; its node is looked up in the scan and checked the same way (not in simulation). A node of another device kind is an error before the login; a kind that cannot be compared or a node missing from the scan gives a `WARNING` in the reply |
 | `disconnect_from_device` | Logout. No-op if not connected. Names the variables that stay forced on the PLC (never releases them) |
 | `set_credentials` | Set default username/password for subsequent logins (overrides `CODESYS_DEVICE_USER` / `CODESYS_DEVICE_PASSWORD` for the rest of the CODESYS process). Username must be non-empty |
 | `set_simulation_mode` | Toggle device-level simulation mode |
@@ -208,38 +208,37 @@ Limits: input actions cannot be edited in place or reordered (remove all actions
 | `list_forced_variables` | Forced variables with their current values (also IDE forces) and uncommitted prepared values |
 | `download_to_device` | **Gated.** Download compiled application. `mode`: `auto` (default; `OnlineChangeOption.Try`: online change if possible, else full download), `online_change` (`Force`: online change only, no change if impossible), or `full` (`Never`: always full download). `restoreState` (default `true`): a running application is started again after the download (a full download leaves it in STOP); the reply shows the state before and after. `createBootApplication` (default `true`): create the boot application afterwards. The preview names the forces the download will remove (`unknown` when not logged in; the preview never logs in); the reply names the forces it removed (online change and full download remove all). 120s timeout |
 | `start_stop_application` | **Gated.** Start or stop the PLC application (needs a login) |
+| `confirm_online_action` | Run the action of a gated tool's preview: `code` and the `Summary:` line, copied exactly. The only tool that makes Claude Code ask the user |
 | `monitor_variables` | Sample one or more variables at a fixed interval. Duration capped at 60s, `intervalMs` floor 10ms |
 
 ### Online safety
 
-The five **gated** tools change the PLC. Each takes an optional `confirm`:
+The five **gated** tools change the PLC: `write_variable`, `force_variable`, `release_force`, `download_to_device`, `start_stop_application`.
 
-1. **Call without `confirm`**: nothing is changed. The reply is a preview with the target (device, node, gateway, application, state, simulation), the action (old -> new values, state change, download mode / boot application / forces removed), the forced variables, and a 4-character code:
+1. **Call the gated tool.** Nothing is changed. The reply is a preview with the target (device, node, gateway with its address, application, state, simulation), the action (old -> new values, state change, download mode / boot application / forces removed), the forced variables, a 4-character code and a one-line summary written by the server:
    ```
    PREVIEW - nothing was changed.
-   Target:  Device "Device", node 0001, gateway Gateway-1, application "Application", state run, simulation: no
+   Target:  Device "Device", node 0001, gateway Gateway-1 (localhost:1217), application "Application", state run, simulation: no
    Action:  write_variable
             GVL.rSetpoint   REAL#20 -> 45.0
    Forced variables on the target: 0
-   To run it, repeat the call with the same parameters and confirm: "7K4Q".  Valid for 5 minutes, one use.
+   To run it, call confirm_online_action with code "7K4Q" and exactly this summary (valid for 5 minutes, one use):
+   Summary: Gateway-1/0001 "Device": write GVL.rSetpoint REAL#20 -> 45.0
    ```
-2. **Repeat the same call with `confirm: "7K4Q"`.** The code is valid once, for 5 minutes, for this tool and exactly these parameters. Right before the action the script reads the target and the application state again; if either changed since the preview (other PLC, simulation switched, application stopped in the IDE), nothing is done and a new preview with a new code is returned. A wrong, used, expired or foreign code also gets `REFUSED` and a new preview.
+2. **Call `confirm_online_action(code, summary)`** with the code and the summary line copied exactly. The action runs with the parameters stored at the preview (not with anything given now). Right before the action the script reads the target and the application state again; if either changed (other PLC, simulation switched, application stopped in the IDE), nothing is done and a new preview with a new code is returned. A summary that differs by one character, a used or expired code also gets `REFUSED` (with a new preview when the code was known).
 
-So **every gated action needs two calls**; a model cannot run one without the preview reaching the conversation. Except `download_to_device`, the gated tools need a login (`connect_to_device`).
+So **every gated action needs two calls**, and the user approves the second one with the summary in front of them. Except `download_to_device`, the gated tools need a login (`connect_to_device`).
 
-**Policy.** `--online-policy read-only` refuses the gated tools (reading works). `--trusted-target <node>` lets the gated tools run in one call on that node (e.g. `0001`, the local CODESYS Control Win); the reply and the log say so.
+**Policy.** `--online-policy read-only` refuses the gated tools and `confirm_online_action` (reading works). `--trusted-target <gateway>/<node>` lets the gated tools run at once on that target (e.g. `Gateway-1/0001`, the local CODESYS Control Win behind the gateway of this computer); the reply and the log say so. The gateway name alone is free text and the GUID of the default gateway is the same in every installation, so the gateway address decides: a name-only entry needs a loopback host on port 1217, any other gateway needs its address in the entry.
 
-**Audit log.** Every run is logged in `<project>.online-audit.jsonl` next to the project file (JSON lines: `start` before the action, `done` / `failed` / `refused` after it, joined by `id`; time with offset, target, parameters, before and after values, `trusted`, server version). Passwords are never logged, but **written values are**: keep the file out of version control (`*.online-audit.jsonl` in `.gitignore`). If the `start` line cannot be written, the action is refused. A `start` without an end line (e.g. CODESYS died during a download) is listed by `get_codesys_status` (files of this server session) and `get_application_state` (the project's file) as an action with unknown outcome: check the PLC.
+**Audit log.** Every run is logged in `<project>.online-audit.jsonl` next to the project file (JSON lines: `start` before the action, `done` / `failed` / `refused` after it, joined by `id`; time with offset, target, parameters, before and after values, `trusted`, server version). Passwords are never logged, but **written values are**: keep the file out of version control (`*.online-audit.jsonl` in `.gitignore`). If the `start` line cannot be written, the action is refused. A `start` without an end line (e.g. CODESYS died during a download; the call then fails at once instead of waiting for its timeout) is listed by `get_codesys_status` (files of this server session) and `get_application_state` (the project's file) as an action with unknown outcome: check the PLC. When the same tool later succeeds on the same target, the server appends a `superseded` line with the old id (`supersededBy`: the new one) and the action is no longer listed; for `write_variable` / `force_variable` / `release_force` only if the new action touches every variable of the old one (`release_force` with `all: true` covers every earlier release). Existing lines are never changed.
 
-**Claude Code permission prompt.** Claude Code ignores the `destructiveHint` annotation. The gated tools therefore carry `_meta["anthropic/requiresUserInteraction"]: true`, which makes Claude Code ask before every call, also in auto mode, without a "don't ask again" option. Start the server with `--no-client-prompt` to drop the marker and use your own rules instead, e.g. in `.claude/settings.json`:
+**Claude Code permission prompt.** Claude Code ignores the `destructiveHint` annotation. `confirm_online_action` therefore carries `_meta["anthropic/requiresUserInteraction"]: true`: Claude Code asks before every call, also in auto mode, without a "don't ask again" option, and the prompt shows the summary. The preview calls themselves change nothing and are not marked, so one action = one question. Start the server with `--no-client-prompt` to drop the marker and use your own rule instead, e.g. in `.claude/settings.json`:
 
 ```json
 {
   "permissions": {
-    "ask": [
-      "mcp__codesys__write_variable", "mcp__codesys__force_variable", "mcp__codesys__release_force",
-      "mcp__codesys__download_to_device", "mcp__codesys__start_stop_application"
-    ]
+    "ask": ["mcp__codesys__confirm_online_action"]
   }
 }
 ```
@@ -347,17 +346,21 @@ Lists every CODESYS installation with its profiles and the matching `--codesys-p
 
 **Online tools fail** — they require a device/gateway configured (or `connect_to_device(ipAddress=...)`, or `set_simulation_mode(enable=true)`), a successful compile, and a reachable PLC.
 
-**`Network error: No route to host` from `connect_to_device`** even though `ping` works — V3 login routes by the gateway-scan node address (e.g. `0301.B0F7`), not by the IP-encoded form (`0192.0168.0083.0247`) that `set_gateway_and_address` stores from a raw IP. `connect_to_device` re-scans and re-sets the address before login; if it still fails, the gateway-to-runtime port (TCP 11740 by default) is probably blocked.
-
-**`The gateway scan found N nodes and none matches the project device clearly`** — several runtimes answer the gateway scan (e.g. the local Control Win and a device on the network). Repeat with `nodeAddress` set to one of the listed addresses.
+**`Network error: No route to host` from `connect_to_device`** even though `ping` works — V3 login routes by the gateway-scan node address (e.g. `0301.10F7`), not by the IP-encoded form (`0192.0000.0002.0247`) that `set_gateway_and_address` stores from a raw IP. `connect_to_device` re-scans and re-sets the address before login; if it still fails, the gateway-to-runtime port (TCP 11740 by default) is probably blocked.
 
 **`Refused: the application has prepared values this call did not set`** — values are prepared in the IDE (monitoring view, *Prepared value* column) but not written. `write_variable` / `force_variable` / `release_force` would commit them too, so they refuse. Write or clear them in the IDE (`list_forced_variables` shows them).
 
-**`PREVIEW - nothing was changed.`** — a gated tool was called without `confirm`. Repeat the same call with the code from the reply (see [Online safety](#online-safety)).
+**`PREVIEW - nothing was changed.`** — the reply of a gated tool. Call `confirm_online_action` with the code and the summary line (see [Online safety](#online-safety)).
+
+**`REFUSED: the summary differs from the preview`** — the summary must be the `Summary:` line of the preview without the prefix, character for character. A new preview with a new code follows.
 
 **`REFUSED: target changed since the preview` / `application state changed since the preview`** — between the preview and the confirmation another PLC, simulation or state was set. Check the new preview and confirm it with its code.
 
 **`The node address does not contain the IP, so ipAddress alone cannot pick the PLC`** — repeat `connect_to_device` with `nodeAddress` set to one of the listed nodes.
+
+**`... is a '<type>', not the device of the project`** — the node belongs to another kind of PLC than the project device (e.g. a Raspberry Pi project against the local Control Win). Nothing was logged in; pick the right node or fix the device in the project.
+
+**`CODESYS stopped while the command was running`** — CODESYS ended during the call. The outcome is unknown and stays open in the audit log: check the PLC, then repeat the action (its success supersedes the open entry).
 
 **Variables still forced after an upgrade from 0.19.0 or earlier** — the old `write_variable` forced. `list_forced_variables` lists them; `release_force(all=true)` releases them.
 

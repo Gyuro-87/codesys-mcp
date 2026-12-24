@@ -37,6 +37,20 @@ def ot_device(primary_project):
     return None
 
 
+def ot_gateway_address(g):
+    """'host:port' of a TCP/IP gateway from config_params {0: host, 1: port}; u'' if unknown."""
+    try:
+        cp = g.config_params
+        vals = dict((int(k), cp[k]) for k in cp.Keys)  # keys are .NET longs (0L, 1L)
+        host = vals.get(0)
+        port = vals.get(1)
+        if host is None:
+            return u''
+        return u'%s:%s' % (_to_unicode(host), port) if port is not None else _to_unicode(host)
+    except Exception:
+        return u''
+
+
 def ot_target(primary_project, target_app):
     """Identity of the target, offline readable (G1)."""
     import scriptengine as se
@@ -46,16 +60,22 @@ def ot_target(primary_project, target_app):
     t[u'deviceType'] = _to_unicode(_ot_call(dev, 'get_device_identification')) if dev is not None else u''
     t[u'node'] = _to_unicode(_ot_call(dev, 'get_address')) if dev is not None else u''
     gw_name = u''
+    gw_addr = u''
     gw_guid = _ot_call(dev, 'get_gateway') if dev is not None else None
     if gw_guid is not None:
         try:
             for g in se.online.gateways:
                 if g.guid == gw_guid:
                     gw_name = _to_unicode(g.name)
+                    gw_addr = ot_gateway_address(g)
                     break
         except Exception:
             pass
     t[u'gateway'] = gw_name
+    # The name is free text and the GUID of the default gateway is the same in
+    # every installation; the address tells where the gateway (and so node
+    # 0001, its local runtime) really is (0.22.0 probe).
+    t[u'gatewayAddress'] = gw_addr
     t[u'application'] = _to_unicode(_ot_call(target_app, 'get_name'))
     t[u'applicationGuid'] = _to_unicode(_ot_call(target_app, 'guid'))
     sim = _ot_call(dev, 'get_simulation_mode') if dev is not None else None

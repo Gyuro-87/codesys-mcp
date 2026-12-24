@@ -104,6 +104,7 @@ export class CodesysLauncher implements ScriptExecutor {
       this.ipcDir = chosen.dir;
       this.ipcClient = new IpcClient({ baseDir: this.ipcDir, ...DEFAULT_IPC_CONFIG });
       this.ipcClient.setDialogProbe(() => this.findDialog());
+      this.ipcClient.setDeathProbe(() => this.deathReason());
       await this.ipcClient.ensureDirectories();
       this.pid = chosen.pid;
       this.process = null; // we didn't spawn it; no ChildProcess handle
@@ -221,6 +222,7 @@ export class CodesysLauncher implements ScriptExecutor {
       ...DEFAULT_IPC_CONFIG,
     });
     this.ipcClient.setDialogProbe(() => this.findDialog());
+    this.ipcClient.setDeathProbe(() => this.deathReason());
     await this.ipcClient.ensureDirectories();
 
     // Prepare watcher script with interpolated IPC path. ScriptManager.
@@ -454,6 +456,11 @@ sys.exit(0)
         try { cb(state); } catch { /* ignore callback errors */ }
       }
     }
+  }
+
+  /** Why CODESYS is gone (exit event or health check), null while it runs or stops on request. */
+  private deathReason(): string | null {
+    return this.state === 'error' && this.pid === null ? (this.lastError ?? 'CODESYS process ended') : null;
   }
 
   private startHealthMonitor(): void {
