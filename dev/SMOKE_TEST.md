@@ -87,6 +87,24 @@ Needs the templates and catalog entries of `dev/SPEC_VISU_ELEMENTS.md` 1.2. WebV
 | N8 | Unknown property path | Error with suggestions, nothing changed |
 | N9 | Add a `TextField`, `CheckBox`, `ComboBox`, `WebBrowser` | Same result as in 0.17.0 (regression for 1.3) |
 
+## Removing input actions (0.19.0)
+
+Test project only, local Control Win (127.0.0.1) for the WebVisu checks; ask before the download. Setup: a
+visualization with `btnR1` (one `ExecuteST`: `iA := iA + 1`), `btnR2` (three `ExecuteST`: `iB := iB + 1`, `iC := 99`,
+`iD := iB * 10`, the last one shows the order), `btnR3` (`ChangeShownVisualization` to `VIS_S1`), a rectangle, and two
+target visualizations with a label. Click in WebVisu (headless Edge over CDP works for buttons), read the counters with
+`read_variable`.
+
+| # | Step | Expected |
+|---|---|---|
+| R1 | `removeActions` the only action of `btnR1` | Click does nothing in WebVisu (`iA` 0), compile clean, no empty event in `get_visualization` |
+| R2 | Remove the middle action of `btnR2` | After three clicks `iB` 3, `iC` 0, `iD` 30 (order kept) |
+| R3 | `btnR3`: remove index 0 and `addActions` ChangeShownVisualization `VIS_S2` in one call | Only `VIS_S2` opens; `uid` unchanged |
+| R4 | Wrong `type` and index out of range in one call; the same entry twice | All problems listed at once (duplicate refused by the TS check), nothing changed |
+| R5 | `dryRun` with removals and an add | Lists `action.<event>[i] removed` with type and text, project not modified |
+| R6 | Temporarily `raise` after `vu_remove_actions` in `dist/scripts/update_visu_elements.py` | "all changes of this call were rolled back from the backup", actions and GUIDs as before; restore the file (`npm run build`) |
+| R7 | Close and reopen the project | Actions as after the write |
+
 ## IDE-parity step 1 (0.10.0)
 
 Test project only. Start from a project with `PLC_PRG` in `MainTask` and an FB

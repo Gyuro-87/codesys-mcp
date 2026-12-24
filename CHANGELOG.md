@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Step 2 of `dev/SPEC_VISU_ELEMENTS.md`: removing input actions. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes A2-A5, smoke R1-R7 incl. WebVisu).
+
+### Added
+
+- `update_visu_elements.removeActions: [{event, index, type}]`: removes input actions (indexes of the state before the call, type must match). All entries are checked before anything is written, also in `dryRun`, which lists the actions with their text. Removal runs before `addActions` (edit = remove + add). After the removal the actions are read back and compared with the plan; a difference restores the backup. A removed type that `addActions` cannot create is flagged in the reply.
+- `get_visualization` lists the `index` of each input action within its event.
+
+### Changed
+
+- An action change is committed by one shared write-back (`vu_commit_actions`); it now raises if the element has neither `Position.X` nor `Center.X` instead of leaving the change uncommitted.
+
 ## 0.18.0 — 2026-12-24
 
 Step 1 of `dev/SPEC_VISU_ELEMENTS.md`: meters, bar display, slider, spin box. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes E1-E4, smoke N1-N9 incl. WebVisu).

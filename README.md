@@ -171,7 +171,7 @@ Delete a text list with `delete_object`. CODESYS keeps a hidden bookkeeping row 
 | `set_start_visualization` | Set the start visualization of WebVisu and / or TargetVisu (`targets`, default both). Refuses unknown visualizations and ones with an interface; `dryRun`. Download the application for it to take effect |
 | `set_visualization_interface` | Read (no `declaration`) or replace the interface (`VAR_IN_OUT` / `VAR_INPUT` ...). Frames that reference the visualization are re-resolved; parameter values are kept by name, dropped ones are reported |
 | `add_visu_elements` | Add elements in z-order: type, shortcuts (`name`, `x`, `y`, `width`, `height`, `text`), `props` by editor path, `actions` (`ChangeShownVisualization` with a fixed `visualization` or a runtime `visualizationExpression`, `WriteVariable` with min/max, `ExecuteST`), `frame` (`references`, `params`) |
-| `update_visu_elements` | Change only the given properties / frame references / parameters of elements addressed by `uid` or element name; `addActions` appends input actions |
+| `update_visu_elements` | Change only the given properties / frame references / parameters of elements addressed by `uid` or element name; `removeActions` removes input actions, `addActions` appends them |
 | `delete_visu_elements` | Delete elements by `uid` or element name |
 | `list_visu_element_types` | Supported types, or every property path of one type with kind, default and enum values. No CODESYS call |
 
@@ -183,7 +183,9 @@ Every write accepts `dryRun` (planned diff, nothing changed), writes a native ex
 
 Meters, bar display and slider: `Scale.Scale start`, `Scale.Scale end`, `Scale.Main scale` and `Scale.Subscale` are numbers (constants: CODESYS cannot bind them to a variable). A start that is not less than the end is refused before writing; when only one limit is given it is compared with the element's other limit (update) or the toolbox default (add). Meter and bar display round the scale end up to start + n * main scale, and the reply shows the stored value. Spin box: `Value range.Minimum value`, `Value range.Maximum value` and `Interval` are expressions (constant or variable); slider `Page size` likewise. These six types are copied from the template export like `TextField`. Bind a `ComboBox` (`Data array`) before compiling, unbound it does not compile.
 
-Limits: existing input actions can be read but not removed or edited (the scripting API only adds). Scale limits of meters, bar display and slider cannot follow a variable. Frame parameters appear only when the referenced visualization's interface is valid and the device is installed. The catalog was generated on SP20 P5 (`dev/visu-catalog-gen.py` regenerates it).
+Input actions: `get_visualization` lists each action with its `index` within the event and its `type`. `removeActions: [{event, index, type}]` removes them; the index refers to the state before the call and the type must match the action found there (protection against a visualization changed in the IDE). Every entry is checked first (wrong type, index out of range, the same entry twice: nothing is written). Removal runs before `addActions`, so editing an action is remove + add in one call; the new action goes to the end of the event. An event whose last action is removed disappears. Removed types that `addActions` cannot create (dialogs, frame switches) are flagged in the reply: only the backup brings them back. `Tap` / `Toggle` are properties, change them through `props`.
+
+Limits: input actions cannot be edited in place or reordered (remove all actions of the event and add them again in order). Scale limits of meters, bar display and slider cannot follow a variable. Frame parameters appear only when the referenced visualization's interface is valid and the device is installed. The catalog was generated on SP20 P5 (`dev/visu-catalog-gen.py` regenerates it).
 
 ### Online / runtime
 

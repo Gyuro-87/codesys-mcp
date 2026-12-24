@@ -1,8 +1,8 @@
 # Spec: visualization elements and input action editing (0.18.0 - 0.19.0)
 
 Status: **reviewed 2026-12-24** (decisions in the last section). Step 1: **done 2026-12-24** (probes E1-E4 and
-smoke N1-N9 in 1.4 / 1.5, live on SP20 P5 with CODESYS Control Win V3 x64). Step 2: A1 no, A2 read part done; A2 write and
-A3-A5 open.
+smoke N1-N9 in 1.4 / 1.5, live on SP20 P5 with CODESYS Control Win V3 x64). Step 2: **done 2026-12-24** (probes A1-A5 GO in 2.3,
+smoke R1-R7 in 2.4).
 Target: CODESYS V3.5 SP20 Patch 5. Based on 0.17.0.
 
 ## 0. Delivery plan
@@ -224,6 +224,21 @@ Unit tests: `tests/unit/named-templates.test.ts` (with an invented catalog), `te
   `SetInputActions(event, filtered actions)` -> `SetObject`. Two `STSnippetInputAction`s of a test button read back in
   order. The write part and A3-A5 are open.
 
+**Results (2026-12-24, write part, SP20 P5, CODESYS Control Win V3 x64, new empty test project): GO.**
+
+- **A2: pass.** Route: `GetObjectToModify(handle, guid)` -> element of `mo.Object.VisualElemList` (by
+  `Identification`) -> `el.InputConfiguration.SetInputActions(ev, array of the kept actions)` -> `SetObject(mo, True,
+  None)`. `el.SetInputActions(...)` is not reachable from IronPython (`'GenericVisualElem' object has no attribute`) and
+  `GetType().GetMethods()` does not list it (explicit interface implementation); the `InputConfiguration` method works.
+  The array has the element type of `ev.Actions`. Re-read and close / reopen of the project show the new state.
+- **A3: pass, with the property write-back.** WebVisu after a download: the removed actions do nothing, the remaining
+  ones run in order (three clicks: `iA` 0, `iB` 3, `iC` 0, `iD` 3). **Without the write-back the removed action still
+  runs**, even after close / reopen, a full compile and a full download (`iE` 3 after three clicks); after a write-back
+  of `Position.X` and an online change it no longer runs. The write-back (pitfall 20) is mandatory for a removal too.
+- **A4: pass.** Removing the only action of an event leaves no event (`InputEvents` without it, `get_visualization`
+  lists none); compile 0 errors, no warning from the visualization.
+- **A5: pass.** Element GUIDs, ids, z-order, the frame reference of a frame element and the other elements are unchanged.
+
 **No-go rule:** if neither A1 nor A2 passes A3-A5, the step is dropped and the reason is written here. Rewriting the
 action block in the native export is not a fallback in this spec: the format is not suitable for hand editing
 (`VISU_NATIVE_FORMAT.md`). Deleting and recreating the element is not automated either, because it changes the GUID and
@@ -241,7 +256,23 @@ can lose properties the tools cannot write.
 | R6 | Forced failure in the write phase | Visualization restored from the backup |
 | R7 | Close and reopen the project | State as after the write |
 
-Unit tests: validation of `removeActions`, formatting of the indexed action list.
+Unit tests: validation of `removeActions`, formatting of the indexed action list (`tests/unit/remove-actions.test.ts`;
+the planning functions `vu_remove_plan`, `vu_expected_events`, `vu_remove_changes` run under CPython).
+
+**Smoke result (2026-12-24, SP20 P5, new empty test project, local Control Win 127.0.0.1, WebVisu in headless Edge):**
+
+| # | Result |
+|---|---|
+| R1 | Pass: three clicks, `iA` stays 0; no event left on the button; compile 0 errors |
+| R2 | Pass: three clicks give `iB` 3, `iC` 0, `iD` 30 (= `iB * 10`, so the remaining two ran in order) |
+| R3 | Pass: remove + add in one call; the click opens `VIS_S2` only; `uid` unchanged |
+| R4 | Pass: wrong type and index 7 of 3 reported together by the script, the duplicate by the TS check; nothing changed |
+| R5 | Pass: `dryRun` lists `action.OnMouseClick[1] removed: "STSnippetInputAction: ..."` and the add; visualization unchanged |
+| R6 | Pass: forced `raise` after the removal; "all changes of this call were rolled back from the backup", all three actions and the GUIDs back |
+| R7 | Pass: after close / reopen the actions are as after the write |
+
+Implementation notes: the type check uses the .NET class name shown by `get_visualization`
+(`STSnippetInputAction`, `ChangeVisuInputAction`, `InputBoxInputAction`, ...), not the `addActions` names.
 
 ## Decisions (2026-12-24)
 

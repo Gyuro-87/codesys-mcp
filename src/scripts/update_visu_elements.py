@@ -4,7 +4,10 @@ VISU_PATH = "{VISU_PATH}"
 PAYLOAD_B64 = "{PAYLOAD_B64}"
 
 # Payload: {updates: [{element: uid|name, label, props: {path: value},
-#            frame?: {references?, params?}, addActions?: [...]}], dryRun}
+#            frame?: {references?, params?}, removeActions?: [{event, index, type}],
+#            addActions?: [...]}], dryRun}
+# Order per element: props, frame, removeActions, addActions. removeActions
+# indexes refer to the state before the call.
 # Only the given fields change; everything else on the element and the other
 # elements stays untouched.
 
@@ -60,29 +63,38 @@ try:
                 diffs.append({u"field": u"frame.references", u"old": [r[u"visualization"] for r in cur], u"new": fr[u"references"]})
             for k, v in sorted((fr.get(u"params") or {}).items()):
                 diffs.append({u"field": u"frame.params." + k, u"old": None, u"new": v})
+        remove_plan, removed = None, []
+        if u.get(u"removeActions"):
+            for r in u[u"removeActions"]:
+                vu_enum("InputActionEventType", r.get(u"event") or u"OnMouseClick")
+            remove_plan, removed = vu_remove_plan(vu_input_events(e), u[u"removeActions"], label)
+            diffs.extend([vu_change_dict(c) for c in vu_remove_changes(removed)])
         for a in u.get(u"addActions") or []:
             vu_enum("InputActionEventType", a.get(u"event") or u"OnMouseClick")
             if a.get(u"type") == u"ChangeShownVisualization" and not a.get(u"visualizationExpression"):
                 vu_find_visu_by_name(primary_project, a.get(u"visualization") or u"")
             diffs.append({u"field": u"action." + (a.get(u"event") or u"OnMouseClick"), u"old": None, u"new": a.get(u"type")})
-        plan.append((e, u, label, diffs))
+        plan.append((e, u, label, diffs, remove_plan, removed))
 
     results = []
     backup = None
 
     def apply_all():
-        for e, u, label, diffs in plan:
+        for e, u, label, diffs, remove_plan, removed in plan:
             applied = diffs
             if not dry and diffs:
                 changes = vu_set_props(e, u.get(u"props") or {}, label, visu)
                 if u.get(u"frame"):
                     changes += vu_apply_frame(primary_project, visu, e, u[u"frame"], label)
+                if remove_plan:
+                    e = vu_remove_actions(visu, vu_refetch(visu, e), remove_plan, label)
+                    changes += vu_remove_changes(removed)
                 for a in u.get(u"addActions") or []:
                     changes.append(vu_add_action(primary_project, visu, e, a, label))
                 applied = [vu_change_dict(c) for c in changes]
             results.append({u"uid": vu_uid(e), u"element": u.get(u"element"), u"changes": applied})
 
-    if not dry and any(d for _, _, _, d in plan):
+    if not dry and any(d for _, _, _, d, _, _ in plan):
         backup = vu_backup(primary_project, visu)
         vu_guarded(primary_project, visu, backup, apply_all)
     else:

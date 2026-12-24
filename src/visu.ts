@@ -82,6 +82,14 @@ export type ActionSpec =
   }
   | { event?: EventName; type: 'ExecuteST'; code: string };
 
+/** An action to remove: index within the event as listed by get_visualization, type must match. */
+export interface RemoveActionSpec { event: EventName; index: number; type: string }
+
+export const EVENT_NAMES: readonly EventName[] = [
+  'OnMouseClick', 'OnMouseDown', 'OnMouseUp', 'OnMouseMove',
+  'OnMouseEnter', 'OnMouseLeave', 'OnValueChanged', 'OnDialogClosed',
+];
+
 export interface FrameSpec {
   references?: string[];
   params?: Record<string, string>;
@@ -124,6 +132,8 @@ export interface UpdateElementSpec extends ElementShortcuts {
   element: string;
   props?: Record<string, PropValue>;
   frame?: FrameSpec;
+  /** Indexes refer to the state before the call; removal runs before addActions. */
+  removeActions?: RemoveActionSpec[];
   addActions?: ActionSpec[];
 }
 
@@ -323,6 +333,19 @@ function validateActions(label: string, actions: ActionSpec[] | undefined, probl
   }
 }
 
+function validateRemoveActions(label: string, removes: RemoveActionSpec[] | undefined, problems: string[]): void {
+  const seen = new Set<string>();
+  (removes ?? []).forEach((r, k) => {
+    const where = `${label}: removeActions[${k}]`;
+    if (!EVENT_NAMES.includes(r.event)) problems.push(`${where}: unknown event '${r.event}'.`);
+    if (!Number.isInteger(r.index) || r.index < 0) problems.push(`${where}: index must be an integer >= 0.`);
+    if (!r.type) problems.push(`${where}: 'type' (as listed by get_visualization) is required.`);
+    const key = `${r.event}[${r.index}]`;
+    if (seen.has(key)) problems.push(`${where}: ${key} listed twice.`);
+    seen.add(key);
+  });
+}
+
 function validateFrame(label: string, frame: FrameSpec | undefined, isFrame: boolean | null, problems: string[]): void {
   if (!frame) return;
   if (isFrame === false) {
@@ -395,6 +418,7 @@ export interface PreparedUpdate {
   element: string;
   props: Record<string, PropValue>;
   frame?: FrameSpec;
+  removeActions?: RemoveActionSpec[];
   addActions?: ActionSpec[];
 }
 
@@ -423,10 +447,11 @@ export function prepareUpdates(specs: UpdateElementSpec[]): PreparedUpdate[] {
     validateScale(label, props, [], problems);
     validateFrame(label, spec.frame, null, problems);
     validateActions(label, spec.addActions, problems);
-    if (!Object.keys(props).length && !spec.frame && !(spec.addActions ?? []).length) {
+    validateRemoveActions(label, spec.removeActions, problems);
+    if (!Object.keys(props).length && !spec.frame && !(spec.addActions ?? []).length && !(spec.removeActions ?? []).length) {
       problems.push(`${label}: nothing to change.`);
     }
-    return { element: spec.element, props, frame: spec.frame, addActions: spec.addActions };
+    return { element: spec.element, props, frame: spec.frame, removeActions: spec.removeActions, addActions: spec.addActions };
   });
   if (problems.length) throw new VisuValidationError(problems);
   return out;
@@ -465,7 +490,7 @@ export interface RawElement {
   height: PropValue;
   properties: Record<string, PropValue | { complex: string }>;
   frame?: Array<{ visualization: string; params: Record<string, PropValue> }>;
-  inputEvents?: Array<{ event: string; actions: Array<{ type: string; text: string }> }>;
+  inputEvents?: Array<{ event: string; actions: Array<{ index: number; type: string; text: string }> }>;
 }
 
 export interface RawVisualization {

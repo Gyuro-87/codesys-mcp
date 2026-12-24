@@ -1350,7 +1350,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'update_visu_elements',
-    'Changes element properties, frame references/params or adds input actions by uid or name; only given fields change. Saves.',
+    'Changes element properties, frame references/params, removes or adds input actions by uid or name; only given fields change. Saves.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
       path: z.string().min(1).describe("Visualization path, e.g. 'Application/VIS_Main'."),
@@ -1359,6 +1359,11 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ...zShortcuts,
         props: zProps,
         frame: zFrame,
+        removeActions: z.array(z.object({
+          event: zEvent,
+          index: z.number().int().min(0).describe("Index within the event, as listed by get_visualization (state before the call)."),
+          type: z.string().min(1).describe("Action type as listed by get_visualization; must match."),
+        })).optional().describe("Input actions to remove; runs before addActions. Edit = remove + add."),
         addActions: z.array(zAction).optional().describe("Input actions to add (existing ones are kept)."),
       })).min(1),
       dryRun: zDryRun,

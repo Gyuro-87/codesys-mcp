@@ -301,8 +301,8 @@ def vu_input_events(elem):
         return out
     for ev in evs:
         acts = []
-        for a in ev.Actions:
-            acts.append({u"type": _to_unicode(a.GetType().Name), u"text": _to_unicode(a.ToString())})
+        for i, a in enumerate(ev.Actions):
+            acts.append({u"index": i, u"type": _to_unicode(a.GetType().Name), u"text": _to_unicode(a.ToString())})
         out.append({u"event": _to_unicode(ev.EventName), u"actions": acts})
     return out
 
@@ -805,18 +805,137 @@ def vu_add_action(project, visu, elem, spec, label):
     else:
         raise ValueError("%s: unknown action type '%s' (ChangeShownVisualization, WriteVariable, ExecuteST)." % (label, kind))
     elem.add_input_action(a, ev)
-    # add_input_action alone does not refresh the generated input code of the
-    # visualization: the action is stored, but stays dead at runtime until the
-    # next modification. Writing a property back (same value) commits it.
-    # Point based elements have no Position.X; Center.X exists on all types.
+    vu_commit_actions(elem)
+    return (u"action.%s" % event, None, u"%s" % a)
+
+
+def vu_commit_actions(elem):
+    """Write a property back with its own value. An action change alone (add
+    or remove) does not refresh the generated input code of the
+    visualization: an added action stays dead and a removed one keeps running
+    at runtime (even after a reopen and a full download) until the next
+    modification. Point based elements have no Position.X; Center.X exists on
+    all types."""
     for path in ("Position.X", "Center.X"):
         try:
             v = elem.get_property(path)
         except Exception:
             continue
         elem.set_property(path, v)
-        break
-    return (u"action.%s" % event, None, u"%s" % a)
+        return
+    raise RuntimeError("no property to commit the action change with (Position.X / Center.X)")
+
+
+# Action types addActions can create again (input_action_factory); a removed
+# action of another type comes back only from the backup.
+VU_CREATABLE_ACTIONS = (u"ChangeVisuInputAction", u"InputBoxInputAction", u"STSnippetInputAction")
+
+
+def vu_remove_plan(events, removes, label):
+    """Check removeActions against the current events of one element.
+    events: vu_input_events(elem) ([{event, actions: [{index, type, text}]}]);
+    removes: [{event, index, type}], indexes of the state before the call.
+    Returns ({event: sorted indexes}, [(event, index, type, text)]). Raises
+    ValueError listing every problem. Plain Python (unit-tested)."""
+    by_event = {}
+    for ev in events:
+        by_event[ev[u"event"]] = ev[u"actions"]
+    problems = []
+    plan = {}
+    removed = []
+    seen = set()
+    for k, r in enumerate(removes):
+        event = r.get(u"event") or u"OnMouseClick"
+        index = r.get(u"index")
+        want = r.get(u"type")
+        where = u"%s: removeActions[%d] (%s[%s])" % (label, k, event, index)
+        if (event, index) in seen:
+            problems.append(u"%s: listed twice." % where)
+            continue
+        seen.add((event, index))
+        acts = by_event.get(event)
+        if not acts:
+            problems.append(u"%s: the element has no %s actions." % (where, event))
+            continue
+        if not isinstance(index, int) or isinstance(index, bool) or index < 0 or index >= len(acts):
+            problems.append(u"%s: index out of range (%s has %d action(s): 0..%d)." % (where, event, len(acts), len(acts) - 1))
+            continue
+        found = acts[index]
+        if found[u"type"] != want:
+            problems.append(u"%s: type '%s' does not match the action found there: '%s' (%s)." % (where, want, found[u"type"], found[u"text"]))
+            continue
+        plan.setdefault(event, []).append(index)
+        removed.append((event, index, found[u"type"], found[u"text"]))
+    if problems:
+        raise ValueError(u"\n".join(problems))
+    for event in plan:
+        plan[event].sort()
+    removed.sort(key=lambda x: (x[0], x[1]))
+    return plan, removed
+
+
+def vu_expected_events(events, plan):
+    """Events after removing plan from events (no empty event left):
+    [(event, [(type, text), ...])]. Plain Python (unit-tested)."""
+    out = []
+    for ev in events:
+        drop = plan.get(ev[u"event"], [])
+        keep = [(a[u"type"], a[u"text"]) for a in ev[u"actions"] if a[u"index"] not in drop]
+        if keep:
+            out.append((ev[u"event"], keep))
+    return out
+
+
+def vu_remove_changes(removed):
+    """Change list entries of the removed actions, with a warning for a type
+    addActions cannot create."""
+    out = []
+    for event, index, typ, text in removed:
+        warning = None
+        if typ not in VU_CREATABLE_ACTIONS:
+            warning = u"type %s cannot be created by addActions; only the backup brings it back" % typ
+        out.append((u"action.%s[%d] removed" % (event, index), u"%s: %s" % (typ, text), None, warning))
+    return out
+
+
+def vu_remove_actions(visu, elem, plan, label):
+    """Remove the planned actions (vu_remove_plan) through the object manager
+    (the scripting element has no remove method), commit, and compare the
+    events read back with the expectation. Returns the fresh element."""
+    before = vu_input_events(elem)
+    expected = vu_expected_events(before, plan)
+    uid = elem.ReadOnlyElement.Identification
+    om = vu_object_manager()
+    handle, guid = _vu_handle_guid(visu)
+    mo = om.GetObjectToModify(handle, guid)
+    done = False
+    try:
+        for el in mo.Object.VisualElemList:
+            if el.Identification != uid:
+                continue
+            for ev in el.InputEvents:
+                drop = plan.get(_to_unicode(ev.EventName))
+                if not drop:
+                    continue
+                keep = [a for i, a in enumerate(ev.Actions) if i not in drop]
+                arr = System.Array.CreateInstance(ev.Actions.GetType().GetElementType(), len(keep))
+                for i, a in enumerate(keep):
+                    arr.SetValue(a, i)
+                # el.SetInputActions is an explicit interface member, not
+                # reachable from IronPython; InputConfiguration has it.
+                el.InputConfiguration.SetInputActions(ev, arr)
+            done = True
+            break
+    finally:
+        om.SetObject(mo, done, None)
+    if not done:
+        raise RuntimeError("%s: element not found in the modifiable visualization" % label)
+    elem = vu_refetch(visu, elem)
+    vu_commit_actions(elem)
+    got = [(ev[u"event"], [(a[u"type"], a[u"text"]) for a in ev[u"actions"]]) for ev in vu_input_events(elem)]
+    if got != expected:
+        raise RuntimeError("%s: actions read back differ from the plan after the removal: %r" % (label, got))
+    return elem
 
 
 # --- templates (element types without a VisualElementType value) ------------
