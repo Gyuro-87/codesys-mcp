@@ -5178,6 +5178,1474 @@
    "source": "template", 
    "type": "WebBrowser", 
    "typeName": "VisuFbWebBrowser"
+  }, 
+  {
+   "elementName": "Meter90", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Value"
+    }, 
+    {
+     "default": "THIN_3D_ARROW", 
+     "enumValues": [
+      "NORMAL_ARROW", 
+      "THIN_ARROW", 
+      "WIDE_ARROW", 
+      "THIN_NEEDLE", 
+      "THIN_3D_ARROW", 
+      "THIN_3D_NEEDLE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Arrow.Arrow type"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Arrow.Color"
+    }, 
+    {
+     "default": "TOPRIGHT", 
+     "enumValues": [
+      "TOPRIGHT", 
+      "TOPLEFT", 
+      "BOTTOMLEFT", 
+      "BOTTOMRIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Arrow.Angle range"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Arrow.Arrow extension"
+    }, 
+    {
+     "default": "STYLE", 
+     "enumValues": [
+      "STYLE", 
+      "OWN"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Positioning.Usage of"
+    }, 
+    {
+     "default": "Element-Meter-Meter90-Gray", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image color"
+    }, 
+    {
+     "default": "<default>", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Own image.Image"
+    }, 
+    {
+     "default": 4278190080, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Background.Own image.Transparency color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Second arrow.Value"
+    }, 
+    {
+     "default": "THIN_3D_ARROW", 
+     "enumValues": [
+      "NORMAL_ARROW", 
+      "THIN_ARROW", 
+      "WIDE_ARROW", 
+      "THIN_NEEDLE", 
+      "THIN_3D_ARROW", 
+      "THIN_3D_NEEDLE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Second arrow.Arrow type"
+    }, 
+    {
+     "default": 4293066767, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Second arrow.Color"
+    }, 
+    {
+     "default": -1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Second arrow.Arrow length"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "default": 59, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 370, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 250, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 250, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": "OUTSIDE", 
+     "enumValues": [
+      "OUTSIDE", 
+      "INSIDE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Scale.Subscale position"
+    }, 
+    {
+     "default": "LINES", 
+     "enumValues": [
+      "LINES", 
+      "DOTS", 
+      "SQUARES"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Scale.Scale type"
+    }, 
+    {
+     "default": 0.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Scale start"
+    }, 
+    {
+     "default": 100.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Scale end"
+    }, 
+    {
+     "default": 20.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Main scale"
+    }, 
+    {
+     "default": 5.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Subscale"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Scale.Scale line width"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Scale.Scale color"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Scale in 3D"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Show scale"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Frame inside"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Frame outside"
+    }, 
+    {
+     "default": "INSIDE", 
+     "enumValues": [
+      "OUTSIDE", 
+      "INSIDE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Label.Label"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Label.Unit"
+    }, 
+    {
+     "default": "%.1f", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Label.Scale format (C syntax)"
+    }, 
+    {
+     "default": 34, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Label.Maximum text width of labels"
+    }, 
+    {
+     "default": 14, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Label.Text height of labels"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Colors.Color areas.Durable color areas"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Colors.Color areas.Use color areas for scale"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Colors.Color areas.Color areas.Areas"
+    }, 
+    {
+     "default": 184, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 495, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "template", 
+   "templateName": "TPL_Meter90", 
+   "type": "Meter90", 
+   "typeName": "VisuFbElemMeter90"
+  }, 
+  {
+   "elementName": "Meter180", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Value"
+    }, 
+    {
+     "default": "THIN_3D_ARROW", 
+     "enumValues": [
+      "NORMAL_ARROW", 
+      "THIN_ARROW", 
+      "WIDE_ARROW", 
+      "THIN_NEEDLE", 
+      "THIN_3D_ARROW", 
+      "THIN_3D_NEEDLE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Arrow.Arrow type"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Arrow.Color"
+    }, 
+    {
+     "default": "TOP", 
+     "enumValues": [
+      "TOP", 
+      "BOTTOM", 
+      "LEFT", 
+      "RIGHT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Arrow.Angle range"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Arrow.Arrow extension"
+    }, 
+    {
+     "default": "STYLE", 
+     "enumValues": [
+      "STYLE", 
+      "OWN"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Positioning.Usage of"
+    }, 
+    {
+     "default": "Element-Meter-Meter180-Gray", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image color"
+    }, 
+    {
+     "default": "<default>", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Own image.Image"
+    }, 
+    {
+     "default": 4278190080, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Background.Own image.Transparency color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Second arrow.Value"
+    }, 
+    {
+     "default": "THIN_3D_ARROW", 
+     "enumValues": [
+      "NORMAL_ARROW", 
+      "THIN_ARROW", 
+      "WIDE_ARROW", 
+      "THIN_NEEDLE", 
+      "THIN_3D_ARROW", 
+      "THIN_3D_NEEDLE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Second arrow.Arrow type"
+    }, 
+    {
+     "default": 4293066767, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Second arrow.Color"
+    }, 
+    {
+     "default": -1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Second arrow.Arrow length"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "default": 449, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 370, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 250, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 250, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": "OUTSIDE", 
+     "enumValues": [
+      "OUTSIDE", 
+      "INSIDE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Scale.Subscale position"
+    }, 
+    {
+     "default": "LINES", 
+     "enumValues": [
+      "LINES", 
+      "DOTS", 
+      "SQUARES"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Scale.Scale type"
+    }, 
+    {
+     "default": 0.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Scale start"
+    }, 
+    {
+     "default": 100.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Scale end"
+    }, 
+    {
+     "default": 20.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Main scale"
+    }, 
+    {
+     "default": 5.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Subscale"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Scale.Scale line width"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Scale.Scale color"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Scale in 3D"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Show scale"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Frame inside"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Frame outside"
+    }, 
+    {
+     "default": "INSIDE", 
+     "enumValues": [
+      "OUTSIDE", 
+      "INSIDE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Label.Label"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Label.Unit"
+    }, 
+    {
+     "default": "%.1f", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Label.Scale format (C syntax)"
+    }, 
+    {
+     "default": 34, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Label.Maximum text width of labels"
+    }, 
+    {
+     "default": 14, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Label.Text height of labels"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Colors.Color areas.Durable color areas"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Colors.Color areas.Use color areas for scale"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Colors.Color areas.Color areas.Areas"
+    }, 
+    {
+     "default": 574, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 495, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "template", 
+   "templateName": "TPL_Meter180", 
+   "type": "Meter180", 
+   "typeName": "VisuFbElemMeter180"
+  }, 
+  {
+   "elementName": "Meter360", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Value"
+    }, 
+    {
+     "default": "THIN_3D_ARROW", 
+     "enumValues": [
+      "NORMAL_ARROW", 
+      "THIN_ARROW", 
+      "WIDE_ARROW", 
+      "THIN_NEEDLE", 
+      "THIN_3D_ARROW", 
+      "THIN_3D_NEEDLE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Arrow.Arrow type"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Arrow.Color"
+    }, 
+    {
+     "default": 220, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Arrow.Arrow start"
+    }, 
+    {
+     "default": -40, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Arrow.Arrow end"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Arrow.Arrow extension"
+    }, 
+    {
+     "default": "STYLE", 
+     "enumValues": [
+      "STYLE", 
+      "OWN"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Positioning.Usage of"
+    }, 
+    {
+     "default": "Element-Meter-Meter360-Gray", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image color"
+    }, 
+    {
+     "default": "<default>", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Own image.Image"
+    }, 
+    {
+     "default": 4278190080, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Background.Own image.Transparency color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Second arrow.Value"
+    }, 
+    {
+     "default": "THIN_3D_ARROW", 
+     "enumValues": [
+      "NORMAL_ARROW", 
+      "THIN_ARROW", 
+      "WIDE_ARROW", 
+      "THIN_NEEDLE", 
+      "THIN_3D_ARROW", 
+      "THIN_3D_NEEDLE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Second arrow.Arrow type"
+    }, 
+    {
+     "default": 4293066767, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Second arrow.Color"
+    }, 
+    {
+     "default": -1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Second arrow.Arrow length"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "default": 862, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 370, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 250, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 250, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": "OUTSIDE", 
+     "enumValues": [
+      "OUTSIDE", 
+      "INSIDE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Scale.Subscale position"
+    }, 
+    {
+     "default": "LINES", 
+     "enumValues": [
+      "LINES", 
+      "DOTS", 
+      "SQUARES"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Scale.Scale type"
+    }, 
+    {
+     "default": 0.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Scale start"
+    }, 
+    {
+     "default": 100.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Scale end"
+    }, 
+    {
+     "default": 20.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Main scale"
+    }, 
+    {
+     "default": 5.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Subscale"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Scale.Scale line width"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Scale.Scale color"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Scale in 3D"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Show scale"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Frame inside"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Frame outside"
+    }, 
+    {
+     "default": "INSIDE", 
+     "enumValues": [
+      "OUTSIDE", 
+      "INSIDE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Label.Label"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Label.Unit"
+    }, 
+    {
+     "default": "%.1f", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Label.Scale format (C syntax)"
+    }, 
+    {
+     "default": 34, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Label.Maximum text width of labels"
+    }, 
+    {
+     "default": 14, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Label.Text height of labels"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Colors.Color areas.Durable color areas"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Colors.Color areas.Use color areas for scale"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Colors.Color areas.Color areas.Areas"
+    }, 
+    {
+     "default": 985, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 495, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "template", 
+   "templateName": "TPL_Meter360", 
+   "type": "Meter360", 
+   "typeName": "VisuFbElemMeter360"
+  }, 
+  {
+   "elementName": "BarDisplayImage", 
+   "properties": [
+    {
+     "default": "Element-BarDisplayImage-Gray", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Image color"
+    }, 
+    {
+     "default": "<default>", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Background.Own image.Image"
+    }, 
+    {
+     "default": 4278190080, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Background.Own image.Transparency color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Value"
+    }, 
+    {
+     "default": 40, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 708, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 300, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 50, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": 190, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 733, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "default": "", 
+     "enumValues": [
+      "SCALE_BESIDE_BAR", 
+      "SCALE_INSIDE_BAR", 
+      "BAR_INSIDE_SCALE", 
+      "NO_SCALE"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Bar.Diagram type"
+    }, 
+    {
+     "default": "HORIZONTAL", 
+     "enumValues": [
+      "HORIZONTAL", 
+      "VERTICAL"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Bar.Orientation"
+    }, 
+    {
+     "default": "LEFT_RIGHT", 
+     "enumValues": [
+      "LEFT_RIGHT", 
+      "RIGHT_LEFT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Bar.Running direction"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Bar.Optimum size for bar"
+    }, 
+    {
+     "default": 0.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Scale start"
+    }, 
+    {
+     "default": 100.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Scale end"
+    }, 
+    {
+     "default": 20.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Main scale"
+    }, 
+    {
+     "default": 5.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Subscale"
+    }, 
+    {
+     "default": 1, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Scale.Scale line width"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Scale.Scale color"
+    }, 
+    {
+     "default": true, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Scale in 3D"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Element frame"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Label.Unit"
+    }, 
+    {
+     "default": "%.1f", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Label.Scale format (C syntax)"
+    }, 
+    {
+     "default": 34, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Label.Maximum text width of labels"
+    }, 
+    {
+     "default": 14, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Label.Text height of labels"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Positioning.Horizontal offset"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Positioning.Vertical offset"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Positioning.Horizontal scaling"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Positioning.Vertical scaling"
+    }, 
+    {
+     "expression": false, 
+     "kind": "complex", 
+     "path": "Colors.Graph color"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Colors.Bar background"
+    }, 
+    {
+     "default": 4292137160, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Colors.Frame color"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Colors.Switch whole color"
+    }, 
+    {
+     "default": "NO_MARKERS", 
+     "enumValues": [
+      "NO_MARKERS", 
+      "MARKER_FORWARD", 
+      "MARKER_BACKWARD"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Colors.Color range markers"
+    }, 
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Colors.Color areas.Areas"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "template", 
+   "templateName": "TPL_BarDisplay", 
+   "type": "BarDisplay", 
+   "typeName": "VisuFbElemBarDisplayImage"
+  }, 
+  {
+   "elementName": "Slider", 
+   "properties": [
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Move to click"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Scale.Show scale"
+    }, 
+    {
+     "default": 0.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Scale start"
+    }, 
+    {
+     "default": 100.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Scale end"
+    }, 
+    {
+     "default": 10.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Main scale"
+    }, 
+    {
+     "default": 5.0, 
+     "expression": false, 
+     "kind": "number", 
+     "path": "Scale.Subscale"
+    }, 
+    {
+     "default": "%i", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Scale.Scale format (C syntax)"
+    }, 
+    {
+     "default": 0, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Scale.Scale proportion"
+    }, 
+    {
+     "default": "BOTTOM", 
+     "enumValues": [
+      "TOP", 
+      "BOTTOM", 
+      "TOP_AND_BOTTOM"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Bar.Diagram type"
+    }, 
+    {
+     "default": "HORIZONTAL", 
+     "enumValues": [
+      "HORIZONTAL", 
+      "VERTICAL"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Bar.Orientation"
+    }, 
+    {
+     "default": "LEFT_RIGHT", 
+     "enumValues": [
+      "LEFT_RIGHT", 
+      "RIGHT_LEFT"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Bar.Running direction"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 475, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 708, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": 550, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 723, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }
+   ], 
+   "source": "template", 
+   "templateName": "TPL_Slider", 
+   "type": "Slider", 
+   "typeName": "VisuFbElemSlider"
+  }, 
+  {
+   "elementName": "SpinControl", 
+   "properties": [
+    {
+     "default": "", 
+     "expression": false, 
+     "kind": "string", 
+     "path": "Number format"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Variable"
+    }, 
+    {
+     "default": "STYLE", 
+     "enumValues": [
+      "STYLE", 
+      "OWN"
+     ], 
+     "expression": false, 
+     "kind": "enum", 
+     "path": "Text properties.Usage of"
+    }, 
+    {
+     "default": "<toggle/tap variable>", 
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Color variables.Toggle color"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Invisible"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "State variables.Deactivate inputs"
+    }, 
+    {
+     "default": 888, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.X"
+    }, 
+    {
+     "default": 708, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Y"
+    }, 
+    {
+     "default": 150, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Width"
+    }, 
+    {
+     "default": 30, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Position.Height"
+    }, 
+    {
+     "default": 963, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.X"
+    }, 
+    {
+     "default": 723, 
+     "expression": false, 
+     "kind": "int", 
+     "path": "Center.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.X"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Movement.Y"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Rotation"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Tap.Variable"
+    }, 
+    {
+     "default": false, 
+     "expression": false, 
+     "kind": "bool", 
+     "path": "Input configuration.Tap.Tap FALSE"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Input configuration.Toggle.Variable"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Value range.Minimum value"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Value range.Maximum value"
+    }, 
+    {
+     "default": "1", 
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Interval"
+    }
+   ], 
+   "source": "template", 
+   "templateName": "TPL_SpinBox", 
+   "type": "SpinBox", 
+   "typeName": "VisuFbElemSpinControl"
   }
  ]
 }

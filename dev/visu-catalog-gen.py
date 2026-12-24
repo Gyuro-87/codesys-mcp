@@ -161,8 +161,8 @@ def collect(elem):
             continue
         k = "bool" if isinstance(v, bool) else "expression"
         entry = {"path": path, "kind": k, "expression": k == "expression"}
-        if k == "bool":
-            entry["default"] = v
+        if k == "bool" or (k == "expression" and v):
+            entry["default"] = plain(v)  # e.g. spin box Interval = '1'
         props.append(entry)
         seen.add(path)
     return props
