@@ -1,0 +1,208 @@
+# Spec: online safety - write / force separation, confirmation gate, audit log (0.20.0 - 0.21.0)
+
+Status: **reviewed 2026-12-24** (D1-D6 approved as proposed, see the last section). Step 1 in progress; nothing implemented yet.
+Target: CODESYS V3.5 SP20 Patch 5. Based on 0.18.0; starts after the 0.19.0 release.
+
+## 0. Findings in the current code
+
+| # | Finding | Where | Effect |
+|---|---|---|---|
+| P1 | `write_variable` never writes, it **forces** (`set_prepared_value` + `force_prepared_values`), and no tool can release a force | `write_variable.py` | Every "written" variable stays frozen on the PLC, against the program and the visualization |
+| P2 | `force_prepared_values()` commits **all** prepared values, also those the user prepared in the IDE | `write_variable.py` | A tool call can apply values nobody asked it to apply |
+| P3 | With several nodes on the gateway and no name match, `connect_to_device` takes the **first** one | `resolve_device_address` in `ensure_online_connection.py` | The session can end up on the wrong PLC |
+| P4 | `download_to_device` always creates a boot application; the reply does not say so | `download_to_device.py` | The change silently survives a power cycle |
+| P5 | Start, stop, write and download run at once; the reply does not name the target device | `server.ts` | No chance to notice a wrong target, no trace afterwards |
+| P6 | README says `write_variable` forces, the backlog in CLAUDE.md calls it "transient" | docs | Contradiction |
+
+P1 also affects earlier live tests: a variable set with `write_variable` was forced, so an element that should change it
+(slider, input field) could not. Release all forces on the test runtime before the next smoke test.
+
+## 1. Delivery plan
+
+| Step | Version | Content | Risk |
+|---|---|---|---|
+| 1 | 0.20.0 | Real write, force / release / list tools, no silent node choice (P1-P3, P6) | Medium: documented API, behaviour change |
+| 2 | 0.21.0 | Confirmation gate, policy, audit log (P4, P5) | Medium: touches every online mutator |
+
+Step 1 comes first because a gate in front of a tool that does something else than its name would only confirm the wrong
+thing. Each step is its own release with the usual checks and a live smoke, on the local CODESYS Control Win V3 x64 and
+a test project only.
+
+Out of scope: application reset (warm / cold / origin) and other new physical actions, user management on the PLC,
+functional safety. **This is a guard against mistakes, not a safety function.** It does not replace an emergency stop, a
+risk assessment or the access rights of the device.
+
+## Step 1 (0.20.0): write and force
+
+### 2.1 Tools
+
+| Tool | Change | Content |
+|---|---|---|
+| `write_variable` | changed | Writes once (`write_prepared_values`); the program may overwrite it. Either `variablePath` + `value`, or `values: [{variablePath, value}]` (1..50) |
+| `force_variable` | new | Holds `values: [{variablePath, value}]` until released |
+| `release_force` | new | `variablePaths`, or `all: true`; `restore: true` puts the value from before the force back (default false) |
+| `list_forced_variables` | new, read-only | Every forced expression of the application with its current value, also those forced in the IDE |
+
+`get_application_state` also shows the number of forced variables.
+
+### 2.2 Behaviour
+
+1. **Foreign prepared values.** If the application has prepared values the call did not set, it is refused and lists
+   them. They belong to the user; the tool neither commits nor clears them.
+2. **Forced variable.** `write_variable` on a forced variable is refused with a pointer to `release_force`.
+3. **All or nothing before the commit.** Every path is read and every value is prepared first. If one fails, the values
+   prepared by this call are cleared and nothing is written.
+4. **Read back.** The reply shows old value, requested value and value read back per variable. For a write, a difference
+   is a note, not an error: the program may have written the variable since. For a force it is an error.
+5. **Force check.** After a force or release, the list of forced expressions is read again and compared with the plan.
+6. `disconnect_from_device` and `shutdown_codesys` name the variables that are still forced. They do not release them.
+   CODESYS asks a question on logout while forces exist (probe F5).
+7. **Node choice (P3).** Several nodes and no clear match: refused, with the list of nodes (name, address). New
+   parameter `nodeAddress` on `connect_to_device` to choose one.
+8. Paths and values travel as base64 JSON instead of being pasted into the script text.
+
+### 2.3 Probes
+
+| # | Question | If not |
+|---|---|---|
+| F1 | Does `write_prepared_values()` write without forcing, through `with_executor`? | Stop, no release |
+| F2 | Are foreign prepared values visible in `get_prepared_expressions()`, and can one of our own be cleared without touching them? | Refuse whenever any prepared value exists before the call |
+| F3 | Release of single variables: `set_unforce_value` followed by which commit call? What do `UNFORCE` and `UNFORCE_RESTORE` leave behind? | Only `all: true` (`unforce_all_values`) |
+| F4 | In what form does `get_forced_expressions()` return paths (with or without the application name, array index, case)? | Normalise before comparing |
+| F5 | Logout with active forces from a script: modal dialog, and what happens to the forces? | Refuse the disconnect until they are released, or the caller accepts them with `keepForces: true` |
+| F6 | Do forces survive online change, full download, application stop and CODESYS exit? | Document the result |
+
+### 2.4 Acceptance
+
+| # | Check | Expected |
+|---|---|---|
+| W1 | Write a counter that the program increments | Counts on from the written value; `list_forced_variables` is empty |
+| W2 | Force the same counter, then release it | Stands still, then counts again |
+| W3 | Write three variables in one call, one path is wrong | Error, none of the three changed, nothing left prepared |
+| W4 | Prepare a value by hand in the IDE, then write another variable | Refused, names the prepared variable, which stays prepared |
+| W5 | Force one variable in the IDE and one with the tool | Both listed; releasing the tool's one leaves the other |
+| W6 | Write a forced variable | Refused, points to `release_force` |
+| W7 | Release with and without `restore` | As found in F3 |
+| W8 | Disconnect with an active force | No blocking dialog, the forced variable is named |
+| W9 | WebVisu: drag a slider whose variable was set with `write_variable` | The slider moves and the variable follows |
+
+W9 repeats the open part of N5 in `SPEC_VISU_ELEMENTS.md`.
+
+## Step 2 (0.21.0): confirmation gate and audit log
+
+### 3.1 Gated tools
+
+| Gated | Not gated |
+|---|---|
+| `write_variable`, `force_variable`, `release_force`, `start_stop_application`, `download_to_device` | Reading and monitoring, `list_forced_variables`, `connect_to_device` (login with `Keep`, changes no code), `disconnect_from_device`, `set_simulation_mode`, everything offline |
+
+`release_force` is gated because the program takes the variable over at once, which can move something.
+
+### 3.2 Two calls: preview, then confirm
+
+1. The call without `confirm` **changes nothing**. It returns the preview and a code:
+
+```
+PREVIEW - nothing was changed.
+Target:  Device "PLC_1", node 0301.B0F7, application "Application", state run, simulation: no
+Action:  write_variable
+         GVL.rSetpoint   20.0 -> 45.0
+Forced variables on the target: 1 (GVL.xPump)
+To run it, repeat the call with the same parameters and confirm: "7K4Q".  Valid for 5 minutes, one use.
+```
+
+2. The same call with `confirm: "7K4Q"` runs the action.
+
+A plain `confirm: true` is not used: a model can set it in the first call, and nobody ever sees the preview. The code
+exists only after a preview, so the target and the old values always appear in the conversation first.
+
+The code is bound to the tool, the parameters and the target. It is refused, with a new preview, when
+
+- a parameter differs, it is older than 5 minutes, or it was used before;
+- the target changed (device, node address, application, simulation mode). The script compares the target again right
+  before the action, not only the server;
+- the application state changed since the preview (for example run -> stop).
+
+A changed *value* does not void the code, because process values change all the time; the reply shows the value found.
+
+Preview content per tool:
+
+- `start_stop_application`: state now and after.
+- `download_to_device`: mode, whether the application will stop, and that a **boot application** is created. New
+  parameter `createBootApplication` (default true, as today).
+- `release_force`: every variable that would be released, marked if it is not from this session.
+- Simulation mode that cannot be read is shown as `unknown` and treated as a real PLC (pitfall 11).
+
+### 3.3 Policy (set by the person who starts the server)
+
+`--online-policy <policy>`, or env `CODESYS_ONLINE_POLICY`:
+
+| Policy | Effect |
+|---|---|
+| `read-only` | Gated tools are refused |
+| `confirm` (default) | Two calls as in 3.2 |
+
+`--trusted-target <node address>` (repeatable): on these targets the action runs in one call. Meant for the local test
+runtime. The reply and the audit log still name the target. No tool can change the policy or the list; both are shown by
+`get_codesys_status`.
+
+### 3.4 What the gate cannot do
+
+The same model can request the preview and send the code. The gate makes the action visible and catches a wrong target,
+but **the decision of a person comes from the MCP client**: gated tools must stay on "ask" there and not on "always
+allow". To support that, gated tools get the MCP annotation `destructiveHint: true`, reading tools `readOnlyHint: true`.
+README explains the setting. `eval_python` (`--enable-eval`) bypasses the gate; it is for development only, and with
+`read-only` the server refuses to start with it.
+
+### 3.5 Audit log
+
+`<projectDir>/<projectName>.online-audit.jsonl`, one JSON object per line, append only:
+
+- fields: `time` (ISO with offset), `phase` (`start` / `done` / `failed` / `refused`), `id` (joins the lines of one
+  action), `tool`, `target`, `parameters`, `before`, `after`, `trusted`, `serverVersion`, `error`;
+- `start` is written **before** the action. If it cannot be written, the action does not run;
+- a `start` without `done` or `failed` means that the outcome is unknown (timeout, crash);
+- previews are not logged. Credentials are never logged; written values are, and README says so;
+- no rotation in this version. README recommends adding the file to `.gitignore`.
+
+### 3.6 Structure
+
+`src/online/gate.ts` (codes, binding, expiry, policy) and `src/online/audit.ts` do not import anything specific to
+CODESYS: they get the target as a plain object. They can be taken over by the TwinCAT MCP as they are. The CODESYS part
+is one helper, `_online_target.py`, that reads the target and compares it before the action.
+
+### 3.7 Probes
+
+| # | Question | If not |
+|---|---|---|
+| G1 | Which stable values identify the target (device name, node address, application GUID) without a login? | Require `connect_to_device` before a preview |
+| G2 | Is the simulation mode readable on Control Win and Control RPi descriptors? | `unknown`, see 3.2 |
+| G3 | Does Claude Code show `destructiveHint` tools with a prompt, and does a saved "always allow" override it? | README names the exact permission setting |
+
+### 3.8 Acceptance
+
+| # | Check | Expected |
+|---|---|---|
+| S1 | Each gated tool without `confirm` | Preview only, PLC unchanged, no audit line |
+| S2 | Repeat with the code | Runs; `start` and `done` in the log |
+| S3 | Code with another value, reused, expired, from another tool | Refused, new preview, PLC unchanged |
+| S4 | Preview in simulation, switch to the real runtime, then confirm | Refused because of the target |
+| S5 | Preview while running, stop in the IDE, then confirm | Refused because of the state |
+| S6 | `read-only` | Gated tools refused, reading works |
+| S7 | Trusted local target | One call, logged with `trusted: true` |
+| S8 | Audit file read-only | Action refused, PLC unchanged |
+| S9 | Kill CODESYS during a download | `start` without `done`; the next status call mentions it |
+| S10 | Search the log for the password after a login with credentials | Not found |
+
+Unit tests: code binding, expiry and single use, policy, audit format and write failure.
+
+## Decisions for review
+
+| # | Question | Proposal |
+|---|---|---|
+| D1 | `confirm: true`, or a one-time code? | Code: a boolean can be set without a preview |
+| D2 | `write_variable` changes from forcing to writing | Yes, with a clear CHANGELOG note; who needs the old effect uses `force_variable` |
+| D3 | Default policy | `confirm`; only targets given with `--trusted-target` run in one call |
+| D4 | Place of the audit log | Next to the project file |
+| D5 | Boot application on download | Keep creating it, but show it in the preview and make it optional |
+| D6 | Reset (warm / cold / origin) | Later, as its own small step on top of the gate |
