@@ -13,6 +13,7 @@ Target: CODESYS V3.5 SP20 Patch 5. Based on 0.18.0; starts after the 0.19.0 rele
 | P4 | `download_to_device` always creates a boot application; the reply does not say so | `download_to_device.py` | The change silently survives a power cycle |
 | P5 | Start, stop, write and download run at once; the reply does not name the target device | `server.ts` | No chance to notice a wrong target, no trace afterwards |
 | P6 | README says `write_variable` forces, the backlog in CLAUDE.md calls it "transient" | docs | Contradiction |
+| P7 | `connect_to_device` with `ipAddress` accepts the single scan node even if it is not the requested IP; with several nodes only the name decides (found after 0.20.0) | `choose_scan_node` in `ensure_online_connection.py` | The session can end up on another PLC than the requested IP. The choice must be checked against the requested IP (probe G4) |
 
 P1 also affects earlier live tests: a variable set with `write_variable` was forced, so an element that should change it
 (slider, input field) could not. Release all forces on the test runtime before the next smoke test.
@@ -22,7 +23,7 @@ P1 also affects earlier live tests: a variable set with `write_variable` was for
 | Step | Version | Content | Risk |
 |---|---|---|---|
 | 1 | 0.20.0 | Real write, force / release / list tools, no silent node choice (P1-P3, P6) | Medium: documented API, behaviour change |
-| 2 | 0.21.0 | Confirmation gate, policy, audit log (P4, P5) | Medium: touches every online mutator |
+| 2 | 0.21.0 | Confirmation gate, policy, audit log, node choice checked against the IP (P4, P5, P7) | Medium: touches every online mutator |
 
 Step 1 comes first because a gate in front of a tool that does something else than its name would only confirm the wrong
 thing. Each step is its own release with the usual checks and a live smoke, on the local CODESYS Control Win V3 x64 and
@@ -175,8 +176,9 @@ A changed *value* does not void the code, because process values change all the 
 Preview content per tool:
 
 - `start_stop_application`: state now and after.
-- `download_to_device`: mode, whether the application will stop, and that a **boot application** is created. New
-  parameter `createBootApplication` (default true, as today).
+- `download_to_device`: mode, whether the application will stop, that a **boot application** is created, and the
+  forces the download will remove (an online change and a full download remove all of them, F6). New parameter
+  `createBootApplication` (default true, as today).
 - `release_force`: every variable that would be released, marked if it is not from this session.
 - Simulation mode that cannot be read is shown as `unknown` and treated as a real PLC (pitfall 11).
 
@@ -225,6 +227,8 @@ is one helper, `_online_target.py`, that reads the target and compares it before
 | G1 | Which stable values identify the target (device name, node address, application GUID) without a login? | Require `connect_to_device` before a preview |
 | G2 | Is the simulation mode readable on Control Win and Control RPi descriptors? | `unknown`, see 3.2 |
 | G3 | Does Claude Code show `destructiveHint` tools with a prompt, and does a saved "always allow" override it? | README names the exact permission setting |
+| G4 | Can the IP be derived from the node address or the scan data (e.g. the end of the node address = the last bytes of the IP), so that the chosen node can be checked against the requested IP (P7)? | `connect_to_device` with `ipAddress` fails with the node list and asks for `nodeAddress` whenever the node cannot be matched to the IP |
+| G5 | Download preview without a login (e.g. empty PLC): what can be read? | What cannot be read is shown as `unknown`. The preview never logs in by itself; the other gated tools need a login |
 
 ### 3.8 Acceptance
 
