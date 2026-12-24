@@ -71,6 +71,29 @@ simulation off, `connect_to_device(ipAddress="127.0.0.1")`,
 `--experimental-websocket`). `disconnect_from_device` afterwards; check
 `Logged In: False`.
 
+## Write and force (0.20.0)
+
+Throwaway project on the local `CODESYS Control Win V3 - x64` (127.0.0.1, simulation off) with a `PLC_PRG` holding
+`iCount : DINT;` (implementation `iCount := iCount + 1;`), `iHeld : INT := 11;`, `aArr : ARRAY[0..2] OF INT := [1, 2, 3];`,
+`iA, iB, iC, iD : INT;` and a visualization with a slider on `PLC_PRG.iSlider : INT` as the WebVisu start visualization.
+`connect_to_device(ipAddress="127.0.0.1")` (with several nodes: `nodeAddress` from the error), full download, start.
+About 25 minutes; W4, W5 and W9 need someone at the IDE / browser.
+
+| # | Tool call | Expected |
+|---|-----------|----------|
+| W1 | `write_variable(variablePath="PLC_PRG.iCount", value="1000000")`, `read_variable`, `list_forced_variables` | Counts on from 1000000 (reply: "differs" note), nothing forced |
+| W2 | `force_variable(values=[{variablePath:"PLC_PRG.iCount", value:"500"}])`, read, `release_force(variablePaths=["plc_prg.icount"])`, read | Stands at 500, then counts on from 500 |
+| W3 | `write_variable(values=[iA 11, PLC_PRG.iNoSuchVar 22, iB 33])`; then `[iA 11, iB "abc", iC 1]` | "Cannot read", resp. "Preparing ... failed"; nothing changed, nothing left prepared |
+| W4 | In the IDE monitoring view prepare `iC := 77` (no F7 / Ctrl+F7); `write_variable(PLC_PRG.iA, 5)` | Refused naming `PLC_PRG.iC = INT#77`; `list_forced_variables` shows it still prepared. Clear it in the IDE |
+| W5 | In the IDE force `iD` (prepare 5, F7); `force_variable(PLC_PRG.aArr[1])`; `write_variable(PLC_PRG.iD)`; `release_force(["PLC_PRG.aArr[1]"])`; `release_force(all=true, restore=true)`; `release_force(["PLC_PRG.iD"])` | Both listed (`iD` without scope); write refused "(listed as 'iD')"; after the release `iD` stays; all+restore refused for the unscoped entry; the full path releases it |
+| W6 | `force_variable(PLC_PRG.iHeld, 8)`, then `write_variable(values=[iA 1, plc_prg.iheld 9])` | Refused, points to `release_force`; `iA` unchanged |
+| W7 | `release_force(["PLC_PRG.iHeld"], restore=true)`; force `aArr[1]` 42 and release without restore | 8 -> 11 (restored); 42 stays 42 |
+| W8 | Force `aArr[1]`, `disconnect_from_device`, `connect_to_device`, `list_forced_variables` | No dialog, the reply names `PLC_PRG.aArr[1]`; still forced after the login |
+| W9 | `write_variable(PLC_PRG.iSlider, 40)`; drag the slider in a real browser (`http://localhost:8080/webvisu.htm`); `read_variable` | Thumb at 40 %, the variable follows the drag, nothing forced |
+
+End: `release_force(all=true)`, `list_forced_variables` shows 0. `get_application_state` shows the forced count;
+`download_to_device` names the forces it removed.
+
 ## Meter, bar, slider, spin box (0.18.0)
 
 Needs the templates and catalog entries of `dev/SPEC_VISU_ELEMENTS.md` 1.2. WebVisu as above.

@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+Step 1 of `dev/SPEC_ONLINE_SAFETY.md`: write and force. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes F1-F6, acceptance W1-W9 incl. IDE prepared values / forces and WebVisu).
+
+> **Behaviour change: `write_variable` now writes, it no longer forces.** Up to 0.19.0 it committed with `force_prepared_values`, so every written variable stayed forced (a WebVisu slider bound to it no longer moved, a counter stood still) and any value prepared by hand in the IDE was committed with it. Now it writes once with `write_prepared_values`: the program may overwrite the value at once. For a held value use the new `force_variable`. Variables forced by earlier versions stay forced on the PLC until released: check with `list_forced_variables`, release with `release_force`.
+
+### Added
+
+- `force_variable(values)`: forces 1..50 variables; forcing a forced variable again changes its value. The value is read back (up to 2 s) and checked against the forced list; a difference is an error.
+- `release_force(variablePaths | all, restore)`: releases forced variables, also those forced in the IDE. `restore: true` writes back the value from before the first force. A release is `set_unforce_value` + `force_prepared_values`.
+- `list_forced_variables`: forced variables of the application with their current values (also IDE forces), plus uncommitted prepared values.
+- `write_variable.values`: 1..50 variables written in one commit, instead of `variablePath` + `value`.
+- `connect_to_device.nodeAddress`: picks a node of the gateway scan (with `ipAddress`) or sets the node address directly (alone).
+- `get_application_state` shows the number and names of forced variables (when logged in).
+- `disconnect_from_device` and `shutdown_codesys` name the variables that stay forced on the PLC; they never release them (forces survive logout, application stop and CODESYS exit).
+- `download_to_device` names the forces the download removed (an online change and a full download remove every force) and those still forced.
+
+### Changed
+
+- Write, force and release refuse while the application has prepared values they did not set (committing would write them too) and list them; they belong to the user.
+- `write_variable` refuses a forced variable and points to `release_force`.
+- All or nothing before the commit: every path is read first (a bad path changes nothing), every value is prepared, and on any failure the values prepared by the call are cleared. CODESYS rejects an invalid literal already while preparing.
+- The reply shows the old, requested and read-back value per variable. For a write a difference is a note (the program may have written it since); for a force it is an error.
+- `connect_to_device` no longer takes the first node when the gateway scan finds several and none matches the device clearly: it fails with the node list (name, address). Seen live: the local runtime plus a Raspberry Pi on the network.
+- Paths and values travel as base64 JSON, not pasted into the script text. Empty values and the markers `<Unforce>` / `<Unforce and restore>` are refused (they would clear or release instead of write).
+- A variable forced in a POU editor is listed by CODESYS without its scope (`iD` for `PLC_PRG.iD`); such an entry matches every path ending in `.iD`, so a write to it is refused and `release_force` with the full path releases it.
+
+### Removed
+
+- `src/scripts/write_variable.py` (replaced by `online_values.py`, shared by the four tools).
+
 ## 0.19.0 — 2026-12-24
 
 Step 2 of `dev/SPEC_VISU_ELEMENTS.md`: removing input actions. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes A2-A5, smoke R1-R7 incl. WebVisu).

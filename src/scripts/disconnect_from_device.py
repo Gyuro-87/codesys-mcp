@@ -43,6 +43,9 @@ try:
     except Exception:
         was_logged_in = True
     if was_logged_in:
+        # Forces stay on the PLC after the logout (probe F5, no question on
+        # SP20 P5): name them, never release them here.
+        ov_print_forced("Forced variables left on the PLC", ov_forced_if_logged_in(online_app))
         with_executor(online_app.logout)
         print("DEBUG: Logout successful.")
     try:

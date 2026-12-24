@@ -135,7 +135,34 @@ def with_executor(fn, *args):
                 pass
 
 
-def resolve_device_address(primary_project):
+def choose_scan_node(nodes, type_hint, node_address):
+    """Index of the scan node to use; plain Python (unit test under CPython).
+
+    nodes: (device_name, address) per node of the gateway scan. node_address
+    (connect_to_device nodeAddress) must be one of the addresses. Otherwise a
+    single node is taken; with several, exactly one node name contained in the
+    device identification text (type_hint) is a clear match. Anything else
+    raises ValueError with the node list (spec P3: never take the first one).
+    """
+    listing = u', '.join(u"'%s' (%s)" % (n or u'?', a or u'?') for n, a in nodes)
+    if node_address:
+        want = node_address.strip().lower()
+        for i, na in enumerate(nodes):
+            if (na[1] or u'').strip().lower() == want:
+                return i
+        raise ValueError(u"Node address '%s' is not among the %d node(s) of the gateway scan: %s." % (
+            node_address, len(nodes), listing))
+    if len(nodes) == 1:
+        return 0
+    hint = (type_hint or u'').lower()
+    matches = [i for i, na in enumerate(nodes) if na[0] and hint and na[0].lower() in hint]
+    if len(matches) == 1:
+        return matches[0]
+    raise ValueError(u"The gateway scan found %d nodes and none matches the project device clearly: %s. "
+                     u"Choose one with nodeAddress." % (len(nodes), listing))
+
+
+def resolve_device_address(primary_project, node_address=u''):
     """Re-set the project device's address from the raw IP form to
     the gateway-scan node form. See module docstring for context.
 
@@ -143,7 +170,9 @@ def resolve_device_address(primary_project):
     no resolution was possible (no device, no gateway, scan
     failed/empty, or set_gateway_and_address rejected the resolved
     value). When the return is None the device address is left as
-    the caller set it.
+    the caller set it. Raises RuntimeError when the scan finds several
+    nodes and none matches clearly, or node_address is not among them
+    (choose_scan_node).
     """
     import scriptengine as se
 
@@ -191,35 +220,21 @@ def resolve_device_address(primary_project):
         print("DEBUG: resolve_device_address: scan returned 0 nodes")
         return None
 
-    target = None
-    if len(nodes) == 1:
-        target = nodes[0]
-    else:
-        # Multiple devices on the gateway. Best-effort match by
-        # device_name; fall back to the first node and log so the
-        # caller can see what happened if it picks wrong.
-        type_hint = ''
+    type_hint = u''
+    if len(nodes) > 1 and not node_address:
         for attr in ('get_device_identification', 'get_device_id'):
             if hasattr(device, attr):
                 try:
-                    info = getattr(device, attr)()
-                    type_hint = str(info).lower()
+                    type_hint = unicode(getattr(device, attr)())
                     break
                 except Exception:
                     continue
-        if type_hint:
-            for n in nodes:
-                dn = (getattr(n, 'device_name', '') or '').lower()
-                if dn and dn in type_hint:
-                    target = n
-                    break
-        if target is None:
-            target = nodes[0]
-            print("DEBUG: resolve_device_address: %d nodes; "
-                  "no name match, using first ('%s')" % (
-                      len(nodes),
-                      getattr(target, 'device_name', '?')
-                  ))
+    info = [(unicode(getattr(n, 'device_name', u'') or u''), unicode(getattr(n, 'address', u'') or u''))
+            for n in nodes]
+    try:
+        target = nodes[choose_scan_node(info, type_hint, node_address)]
+    except ValueError as e:
+        raise RuntimeError(e.message)
 
     addr = getattr(target, 'address', None)
     if not addr:

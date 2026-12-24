@@ -8,7 +8,7 @@
 > - Launcher: `--lazy-launch`; a reused PID is no longer mistaken for CODESYS.
 > - Safer defaults: no silent headless fallback (`--fallback-headless` is opt-in) and `eval_python` only with `--enable-eval`.
 
-MCP server that exposes the CODESYS V3.5 IDE scripting API as 67 tools (68 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
+MCP server that exposes the CODESYS V3.5 IDE scripting API as 70 tools (71 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
 
@@ -191,14 +191,17 @@ Limits: input actions cannot be edited in place or reordered (remove all actions
 
 | Tool | Description |
 |---|---|
-| `connect_to_device` | Login to the PLC runtime. Optionally pass `ipAddress` (and `gatewayName`, default `Gateway-1`); the device address is set then re-resolved from IP form to the gateway-scan node form before login |
-| `disconnect_from_device` | Logout. No-op if not connected |
+| `connect_to_device` | Login to the PLC runtime (`Keep`: never changes the PLC code). Optionally pass `ipAddress` (and `gatewayName`, default `Gateway-1`); the device address is set then re-resolved from IP form to the gateway-scan node form before login. Several nodes and no clear match: fails with the node list; pick one with `nodeAddress` (alone it sets the node address directly) |
+| `disconnect_from_device` | Logout. No-op if not connected. Names the variables that stay forced on the PLC (never releases them) |
 | `set_credentials` | Set default username/password for subsequent logins (overrides `CODESYS_DEVICE_USER` / `CODESYS_DEVICE_PASSWORD` for the rest of the CODESYS process). Username must be non-empty |
 | `set_simulation_mode` | Toggle device-level simulation mode |
-| `get_application_state` | Report run / stop / exception plus login status |
+| `get_application_state` | Report run / stop / exception, login status and the forced variables |
 | `read_variable` | Read a live variable. Path: `GVL.var` / `PRG.var` / `GVL.s.aRoi[0].field` (no `Application.` prefix) |
-| `write_variable` | Write via `set_prepared_value` + `force_prepared_values`. The variable is FORCED until unforced or runtime restart |
-| `download_to_device` | Download compiled application. `mode`: `auto` (default; `OnlineChangeOption.Try`: online change if possible, else full download), `online_change` (`Force`: online change only, no change if impossible), or `full` (`Never`: always full download). `restoreState` (default `true`): a running application is started again after the download (a full download leaves it in STOP); the reply shows the state before and after. Boot application created after login. 120s timeout |
+| `write_variable` | Write once (`write_prepared_values`, no force; the program may overwrite it): `variablePath` + `value`, or `values` (1..50, one commit). Refused for a forced variable and while prepared values set by someone else exist. Reply: old, requested and read-back value. **Up to 0.19.0 it forced** |
+| `force_variable` | Force `values` (1..50) until released. Survives logout, application stop and CODESYS exit; an online change or full download removes it. Read back and checked against the forced list |
+| `release_force` | Release `variablePaths` or `all` (also forces set in the IDE); `restore: true` writes back the value from before the force. The program takes the variable over at once |
+| `list_forced_variables` | Forced variables with their current values (also IDE forces) and uncommitted prepared values |
+| `download_to_device` | Download compiled application. `mode`: `auto` (default; `OnlineChangeOption.Try`: online change if possible, else full download), `online_change` (`Force`: online change only, no change if impossible), or `full` (`Never`: always full download). `restoreState` (default `true`): a running application is started again after the download (a full download leaves it in STOP); the reply shows the state before and after. Boot application created after login. Names the forces the download removed (online change and full download remove all). 120s timeout |
 | `start_stop_application` | Start or stop the PLC application |
 | `monitor_variables` | Sample one or more variables at a fixed interval. Duration capped at 60s, `intervalMs` floor 10ms |
 
@@ -302,6 +305,12 @@ Lists every CODESYS installation with its profiles and the matching `--codesys-p
 **Online tools fail** — they require a device/gateway configured (or `connect_to_device(ipAddress=...)`, or `set_simulation_mode(enable=true)`), a successful compile, and a reachable PLC.
 
 **`Network error: No route to host` from `connect_to_device`** even though `ping` works — V3 login routes by the gateway-scan node address (e.g. `0301.B0F7`), not by the IP-encoded form (`0192.0168.0083.0247`) that `set_gateway_and_address` stores from a raw IP. `connect_to_device` re-scans and re-sets the address before login; if it still fails, the gateway-to-runtime port (TCP 11740 by default) is probably blocked.
+
+**`The gateway scan found N nodes and none matches the project device clearly`** — several runtimes answer the gateway scan (e.g. the local Control Win and a device on the network). Repeat with `nodeAddress` set to one of the listed addresses.
+
+**`Refused: the application has prepared values this call did not set`** — values are prepared in the IDE (monitoring view, *Prepared value* column) but not written. `write_variable` / `force_variable` / `release_force` would commit them too, so they refuse. Write or clear them in the IDE (`list_forced_variables` shows them).
+
+**Variables still forced after an upgrade from 0.19.0 or earlier** — the old `write_variable` forced. `list_forced_variables` lists them; `release_force(all=true)` releases them.
 
 ## Development
 

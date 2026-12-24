@@ -30,6 +30,8 @@ try:
     print("Application: %s" % app_name)
     print("State: %s" % state)
     print("Logged In: %s" % is_logged_in)
+    # Never logs in; only when the session is logged in already.
+    ov_print_forced("Forced variables", ov_forced_if_logged_in(online_app))
     print("SCRIPT_SUCCESS: Application state retrieved.")
     sys.exit(0)
 except Exception as e:

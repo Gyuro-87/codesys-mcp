@@ -129,6 +129,9 @@ try:
     restore = RESTORE_STATE.lower() == 'true'
     state_before = _state_before_download(online_app) if restore else None
     print("DEBUG: state before download: %s" % state_before)
+    # An online change or a full download removes every force (probe F6).
+    # Known only when the session is logged in already (never logs in here).
+    forced_before = ov_forced_if_logged_in(online_app)
 
     login_option = _login(online_app, MODE)
 
@@ -161,6 +164,12 @@ try:
     print("State before: %s" % (state_before or 'unknown'))
     print("State after: %s" % (state_after or 'unknown'))
     print("Restarted: %s" % ('yes' if restarted else 'no'))
+    forced_after = ov_forced_if_logged_in(online_app)
+    if forced_before:
+        after_keys = set(ov_key(x) for x in (forced_after or []))
+        ov_print_forced("Forces removed by the download", [x for x in forced_before if ov_key(x) not in after_keys])
+    if forced_after:
+        ov_print_forced("Forced variables", forced_after)
     print("SCRIPT_SUCCESS: Application downloaded to device successfully.")
     sys.exit(0)
 except Exception as e:

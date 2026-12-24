@@ -1,6 +1,6 @@
 # Spec: online safety - write / force separation, confirmation gate, audit log (0.20.0 - 0.21.0)
 
-Status: **reviewed 2026-12-24** (D1-D6 approved as proposed, see the last section). Step 1: probes F1-F6 done (2.3), implementation waiting for approval.
+Status: **reviewed 2026-12-24** (D1-D6 approved as proposed, see the last section). Step 1: implemented and live-verified (probes F1-F6 in 2.3, acceptance W1-W9 in 2.4), on branch `feat/online-write-force`, not released. Step 2 not started.
 Target: CODESYS V3.5 SP20 Patch 5. Based on 0.18.0; starts after the 0.19.0 release.
 
 ## 0. Findings in the current code
@@ -56,7 +56,7 @@ risk assessment or the access rights of the device.
    is a note, not an error: the program may have written the variable since. For a force it is an error.
 5. **Force check.** After a force or release, the list of forced expressions is read again and compared with the plan.
 6. `disconnect_from_device` and `shutdown_codesys` name the variables that are still forced. They do not release them.
-   CODESYS asks a question on logout while forces exist (probe F5).
+   (Probe F5: a script logout with active forces asks no question on SP20 P5; the forces stay on the PLC.)
 7. **Node choice (P3).** Several nodes and no clear match: refused, with the list of nodes (name, address). New
    parameter `nodeAddress` on `connect_to_device` to choose one.
 8. Paths and values travel as base64 JSON instead of being pasted into the script text.
@@ -117,6 +117,23 @@ risk assessment or the access rights of the device.
 | W9 | WebVisu: drag a slider whose variable was set with `write_variable` | The slider moves and the variable follows |
 
 W9 repeats the open part of N5 in `SPEC_VISU_ELEMENTS.md`.
+
+**Results (2026-12-24, SP20 P5, Control Win V3 x64 on 127.0.0.1, test project, the real MCP tools): all pass.**
+
+| # | Result |
+|---|---|
+| (connect) | The gateway scan found two nodes (the local runtime and a Raspberry Pi on the network): refused with the node list (2.2/7), then `nodeAddress` picked the local one |
+| W1 | Counter written to 1000000, counts on (reply note "differs": the program wrote it since); nothing forced |
+| W2 | Forced to 500, stands still; released, counts on from 500 |
+| W3 | Bad path: "Cannot read", nothing changed. Also an invalid literal (`abc` for INT): CODESYS refuses it while preparing, the value prepared before it was cleared |
+| W4 | Value prepared by hand in the IDE: write refused naming `PLC_PRG.iC = INT#77`, which stayed prepared |
+| W5 | IDE force and tool force both listed; releasing the tool's one left the IDE one. **Finding:** the IDE force is listed as `iD` (no scope), not readable by that name; fixed by `ov_match` (an unscoped entry matches every path ending in `.iD`): a write to `PLC_PRG.iD` is refused "(listed as 'iD')", `release_force` with the full path releases it (verified), `all` + `restore` is refused for unscoped entries |
+| W6 | Write of a forced variable refused, nothing changed |
+| W7 | Restore 8 -> 11, without restore 42 stays; with several forces in a row the restore goes back to the value before the first one. **Finding:** the restored (and sometimes the forced) value arrives after the 0.3 s read back; the read back now waits up to 2 s |
+| W8 | Disconnect with an active force: no dialog, the forced variable named; still forced after the next login |
+| W9 | WebVisu: slider at the written 40, dragged by hand to about 75, `read_variable` 73; nothing forced |
+
+End state: `release_force` of every force, `list_forced_variables` 0, application stopped, logged out.
 
 ## Step 2 (0.21.0): confirmation gate and audit log
 

@@ -40,6 +40,10 @@ import {
   formatAddResult, formatUpdateResult, formatDeleteResult, formatElementTypes, StartMap, StartResult, formatStartResult,
 } from './visu';
 import { validateInterfaceDeclaration } from './visu-interface';
+import {
+  MAX_ONLINE_ITEMS, OnlinePayload, OnlineResult, encodeOnlinePayload, forcedFromOutput, formatOnlineResult,
+  releasePayload, scriptErrorReason, valueItems,
+} from './online-values';
 import { COLLECT_HELPERS, Collected, collectParams, formatExport, fromCollected } from './mirror';
 import { RawMirror } from './mirror/format';
 import { loadSnapshot, writeSnapshot } from './mirror/writer';
@@ -256,6 +260,19 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           isError: true,
         };
       }
+      // Forces stay on the PLC after CODESYS exits (probe F6): name them.
+      // Best effort, never logs in; a failure only drops the note.
+      let forcedNote = '';
+      try {
+        const check = await executor.executeScript(
+          scriptManager.prepareScriptWithHelpers('forced_before_shutdown', {}, ['_text_utils', 'ensure_online_connection', '_online_values']),
+          15_000
+        );
+        const left = forcedFromOutput(check.output, 'Forced variables left on the PLC');
+        if (left && left.length) forcedNote = ` Still forced on the PLC (not released): ${left.join(', ')}.`;
+      } catch (err) {
+        serverLog.debug(`forced check before shutdown failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
       // Swap the executor BEFORE awaiting shutdown - if shutdown throws
       // mid-flight, we don't want the proxy still pointing at a dead launcher.
       executor.swapNow(fallbackExecutor(NOT_LAUNCHED));
@@ -266,7 +283,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       try {
         await launcher.shutdown();
         return {
-          content: [{ type: 'text' as const, text: 'CODESYS shut down successfully.' }],
+          content: [{ type: 'text' as const, text: `CODESYS shut down successfully.${forcedNote}` }],
           isError: false,
         };
       } catch (err) {
@@ -1910,9 +1927,10 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     {
       projectFilePath: z.string().describe("Path to the project file."),
       ipAddress: z.string().optional().describe("Optional PLC IP address. Sets the device gateway/address before login. Leave unset to use whatever is configured on the device, or to use simulation mode."),
-      gatewayName: z.string().optional().describe("Optional gateway name (defaults to 'Gateway-1', the CODESYS install default). Only used if ipAddress is also provided."),
+      gatewayName: z.string().optional().describe("Optional gateway name (defaults to 'Gateway-1', the CODESYS install default). Only used with ipAddress or nodeAddress."),
+      nodeAddress: z.string().optional().describe("Node address of the device, e.g. '0301.B0F7'. With ipAddress: picks this node of the gateway scan (needed when the scan finds several nodes; the error lists them). Alone: set as the device address directly."),
     },
-    async (args: { projectFilePath: string; ipAddress?: string; gatewayName?: string }) => {
+    async (args: { projectFilePath: string; ipAddress?: string; gatewayName?: string; nodeAddress?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
         'connect_to_device',
@@ -1920,11 +1938,13 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           PROJECT_FILE_PATH: escaped,
           IP_ADDRESS: (args.ipAddress || '').trim(),
           GATEWAY_NAME: (args.gatewayName || '').trim(),
+          NODE_ADDRESS: (args.nodeAddress || '').trim(),
         },
         ['ensure_project_open', 'ensure_online_connection']
       );
       const result = await executor.executeScript(script, 60_000);
-      return formatToolResponse(result, `Connected to device for ${args.projectFilePath}.`);
+      const node = result.output.match(/^Node address: (.+)$/m)?.[1]?.trim();
+      return formatToolResponse(result, `Connected to device for ${args.projectFilePath}${node ? ` (node ${node})` : ''}.`);
     }
   );
 
@@ -1990,10 +2010,14 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
         'disconnect_from_device', { PROJECT_FILE_PATH: escaped },
-        ['ensure_project_open', 'ensure_online_connection']
+        ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_online_values']
       );
       const result = await executor.executeScript(script);
-      return formatToolResponse(result, `Disconnected from device for ${args.projectFilePath}.`);
+      const left = forcedFromOutput(result.output, 'Forced variables left on the PLC');
+      const note = left && left.length
+        ? ` Still forced on the PLC (not released): ${left.join(', ')}. Release with release_force after connecting again.`
+        : '';
+      return formatToolResponse(result, `Disconnected from device for ${args.projectFilePath}.${note}`);
     }
   );
 
@@ -2007,7 +2031,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
         'get_application_state', { PROJECT_FILE_PATH: escaped },
-        ['ensure_project_open', 'ensure_online_connection']
+        ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_online_values']
       );
       const result = await executor.executeScript(script);
 
@@ -2021,11 +2045,14 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const loggedInMatch = result.output.match(/Logged In:\s*(.+)/);
       const appMatch = result.output.match(/Application:\s*(.+)/);
 
-      const text = [
+      const lines = [
         `Application: ${appMatch ? appMatch[1].trim() : 'Unknown'}`,
         `State: ${stateMatch ? stateMatch[1].trim() : 'Unknown'}`,
         `Logged In: ${loggedInMatch ? loggedInMatch[1].trim() : 'Unknown'}`,
-      ].join('\n');
+      ];
+      const forced = forcedFromOutput(result.output, 'Forced variables');
+      if (forced) lines.push(`Forced variables: ${forced.length}${forced.length ? ` (${forced.join(', ')})` : ''}`);
+      const text = lines.join('\n');
 
       return {
         content: [{ type: 'text' as const, text }],
@@ -2073,31 +2100,100 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     }
   );
 
+  const ONLINE_VALUE_HELPERS = ['_text_utils', 'ensure_project_open', 'require_project_open', 'ensure_online_connection', '_online_values'];
+
+  async function runOnlineValues(projectFilePath: string, payload: OnlinePayload) {
+    const escaped = resolvePath(projectFilePath, workspaceDir);
+    const script = scriptManager.prepareScriptWithHelpers(
+      'online_values',
+      { PROJECT_FILE_PATH: escaped, PAYLOAD_B64: encodeOnlinePayload(payload) },
+      ONLINE_VALUE_HELPERS
+    );
+    const result = await executor.executeScript(script, 120_000);
+    const success = result.success && result.output.includes('SCRIPT_SUCCESS');
+    if (!success) {
+      const reason = scriptErrorReason(result.output);
+      if (!reason) return formatToolResponse(result, '');
+      return {
+        content: [{ type: 'text' as const, text: `${reason}${credentialHint(result.output)}` }],
+        isError: true,
+      };
+    }
+    const parsed = parseResultJson<OnlineResult>(result.output);
+    if (!parsed.ok) return formatToolResponse(result, '');
+    const { text, isError } = formatOnlineResult(parsed.data);
+    return { content: [{ type: 'text' as const, text }], isError };
+  }
+
+  function argError(err: unknown) {
+    return {
+      content: [{ type: 'text' as const, text: err instanceof Error ? err.message : String(err) }],
+      isError: true,
+    };
+  }
+
+  const zValueSpec = z.object({
+    variablePath: z.string().min(1).describe("Variable path, e.g. 'PLC_PRG.iSpeed', 'GVL.astRows[5].x'. No 'Application.' prefix."),
+    value: z.string().min(1).describe("IEC literal, e.g. 'TRUE', '42', 'INT#-3', '3.14', \"'text'\"."),
+  });
+
   s.tool(
     'write_variable',
-    "Write a value to a PLC variable via V3's set_prepared_value + force_prepared_values. The variable is FORCED at the new value until unforced (or runtime restart). Use for control flags and test injection, not program outputs. Connect first.",
+    'Write PLC variable(s) once (no force; the program may overwrite them). Refused if a variable is forced or foreign prepared values exist. Connect first.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      variablePath: z.string().describe("Variable path (e.g., 'GVL_TestControl.xEnable', 'PLC_PRG.iScenario'). No 'Application.' prefix."),
-      value: z.string().describe("Value to write as IEC literal (e.g., 'TRUE', '42', 'INT#-3', '3.14')."),
+      variablePath: z.string().optional().describe("Single variable path (with value). No 'Application.' prefix."),
+      value: z.string().optional().describe("Value for variablePath as IEC literal (e.g. 'TRUE', '42', 'INT#-3', '3.14')."),
+      values: z.array(zValueSpec).min(1).max(MAX_ONLINE_ITEMS).optional().describe(
+        `Several variables written in one commit (1..${MAX_ONLINE_ITEMS}); instead of variablePath + value. All paths are read first: one bad path writes nothing.`
+      ),
     },
-    async (args: { projectFilePath: string; variablePath: string; value: string }) => {
-      const escaped = resolvePath(args.projectFilePath, workspaceDir);
-      const script = scriptManager.prepareScriptWithHelpers(
-        'write_variable',
-        {
-          PROJECT_FILE_PATH: escaped,
-          VARIABLE_PATH: args.variablePath.trim(),
-          VARIABLE_VALUE: args.value,
-        },
-        ['ensure_project_open', 'ensure_online_connection']
-      );
-      const result = await executor.executeScript(script);
-      return formatToolResponse(
-        result,
-        `Variable '${args.variablePath}' set to '${args.value}'.`
-      );
+    async (args: { projectFilePath: string; variablePath?: string; value?: string; values?: Array<{ variablePath: string; value: string }> }) => {
+      let items;
+      try { items = valueItems(args); } catch (err) { return argError(err); }
+      return runOnlineValues(args.projectFilePath, { action: 'write', items });
     }
+  );
+
+  s.tool(
+    'force_variable',
+    'Force PLC variable(s): held at the value until release_force (survives logout, stop and IDE exit; a download removes it). Connect first.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      values: z.array(zValueSpec).min(1).max(MAX_ONLINE_ITEMS).describe(
+        `Variables and forced values (1..${MAX_ONLINE_ITEMS}). Forcing a forced variable again changes its value.`
+      ),
+    },
+    async (args: { projectFilePath: string; values: Array<{ variablePath: string; value: string }> }) => {
+      let items;
+      try { items = valueItems({ values: args.values }); } catch (err) { return argError(err); }
+      return runOnlineValues(args.projectFilePath, { action: 'force', items });
+    }
+  );
+
+  s.tool(
+    'release_force',
+    'Release forced PLC variables (also IDE forces): variablePaths or all. The program takes them over at once. restore: back to the value before the force.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      variablePaths: z.array(z.string().min(1)).min(1).max(MAX_ONLINE_ITEMS).optional().describe("Forced variables to release (as list_forced_variables shows them)."),
+      all: z.boolean().optional().describe("true: release every forced variable of the application, also those forced in the IDE."),
+      restore: z.boolean().optional().describe("Default false: the variable keeps the forced value until the program writes it. true: the value from before the force is written back."),
+    },
+    async (args: { projectFilePath: string; variablePaths?: string[]; all?: boolean; restore?: boolean }) => {
+      let payload;
+      try { payload = releasePayload(args); } catch (err) { return argError(err); }
+      return runOnlineValues(args.projectFilePath, payload);
+    }
+  );
+
+  s.tool(
+    'list_forced_variables',
+    'List the forced variables of the application with their current values (also IDE forces), plus uncommitted prepared values. Connect first.',
+    {
+      projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
+    },
+    async (args: { projectFilePath: string }) => runOnlineValues(args.projectFilePath, { action: 'list' })
   );
 
   s.tool(
@@ -2121,7 +2217,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const script = scriptManager.prepareScriptWithHelpers(
         'download_to_device',
         { PROJECT_FILE_PATH: escaped, MODE: mode, RESTORE_STATE: restoreState ? 'true' : 'false' },
-        ['ensure_project_open', 'ensure_online_connection']
+        ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_online_values']
       );
       const result = await executor.executeScript(script, 120_000);
       const line = (label: string) => result.output.match(new RegExp(`^${label}: (.+)$`, 'm'))?.[1]?.trim();
@@ -2132,9 +2228,14 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const stateText = restoreState
         ? ` Application state: ${before} -> ${after}${restarted ? ' (restarted after the download)' : ''}.`
         : ` Application state: ${after} (restoreState=false).`;
+      const removed = forcedFromOutput(result.output, 'Forces removed by the download');
+      const still = forcedFromOutput(result.output, 'Forced variables');
+      const forceText =
+        (removed && removed.length ? ` Forces removed by the download: ${removed.join(', ')}.` : '') +
+        (still && still.length ? ` Still forced: ${still.join(', ')}.` : '');
       return formatToolResponse(
         result,
-        `Application downloaded to device for ${args.projectFilePath} (mode=${mode}${option ? `, OnlineChangeOption.${option}` : ''}).${stateText}`
+        `Application downloaded to device for ${args.projectFilePath} (mode=${mode}${option ? `, OnlineChangeOption.${option}` : ''}).${stateText}${forceText}`
       );
     }
   );

@@ -2,6 +2,7 @@ import sys, scriptengine as script_engine, os, traceback
 
 IP_ADDRESS = "{IP_ADDRESS}"
 GATEWAY_NAME = "{GATEWAY_NAME}"
+NODE_ADDRESS = "{NODE_ADDRESS}"
 
 try:
     print("DEBUG: connect_to_device: Project='%s' IP='%s' Gateway='%s'" % (
@@ -15,7 +16,7 @@ try:
     # (e.g. "0301.B0F7"). Without the scan/resolve step the login layer
     # raises "Network error: No route to host" even when IP routing is
     # fine. See resolve_device_address.py for the full explanation.
-    if IP_ADDRESS:
+    if IP_ADDRESS or NODE_ADDRESS:
         gw = GATEWAY_NAME or "Gateway-1"
         device = None
         for child in primary_project.get_children(True):
@@ -27,11 +28,17 @@ try:
                 "No device in the project supports set_gateway_and_address."
             )
         dev_name = getattr(device, 'get_name', lambda: '?')()
+        # nodeAddress alone is the node form already: set it, no scan.
+        first = IP_ADDRESS or NODE_ADDRESS
         print("DEBUG: Setting gateway='%s' address='%s' on device '%s'" % (
-            gw, IP_ADDRESS, dev_name))
-        device.set_gateway_and_address(gw, IP_ADDRESS)
+            gw, first, dev_name))
+        device.set_gateway_and_address(gw, first)
 
-        node_addr = resolve_device_address(primary_project)
+        node_addr = resolve_device_address(primary_project, NODE_ADDRESS) if IP_ADDRESS else NODE_ADDRESS
+        if IP_ADDRESS and NODE_ADDRESS and not node_addr:
+            raise RuntimeError(
+                "nodeAddress '%s' could not be checked: the gateway scan gave no result. "
+                "Pass nodeAddress without ipAddress to set it directly." % NODE_ADDRESS)
         if node_addr:
             print("DEBUG: device address resolved to node form '%s'" % node_addr)
         else:
@@ -80,6 +87,8 @@ try:
 
     print("Connected to device for application: %s" % app_name)
     print("Application State: %s" % state)
+    if IP_ADDRESS or NODE_ADDRESS:
+        print("Node address: %s" % (node_addr or IP_ADDRESS))
     print("SCRIPT_SUCCESS: Connected to device successfully.")
     sys.exit(0)
 except Exception as e:

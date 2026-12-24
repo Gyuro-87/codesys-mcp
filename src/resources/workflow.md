@@ -50,6 +50,13 @@ IL bodies, device parameters, I/O mappings and the kinds listed as "Not mirrored
 `connect_to_device` (or simulation), `download_to_device`, `start_stop_application`, `read_variable` /
 `write_variable` / `monitor_variables`, `disconnect_from_device`.
 
+- `write_variable` writes once; the program may overwrite the value at once. To hold a value use
+  `force_variable`, and release it with `release_force` when done (`list_forced_variables` shows what is
+  forced, also from the IDE). Forces stay on the PLC after a logout or a CODESYS exit; a download removes them.
+- A write or force is refused while values are prepared in the IDE but not written: ask the user to write or
+  clear them. A write to a forced variable is refused: release it first or force the new value.
+- Several nodes found by the gateway scan: repeat `connect_to_device` with the `nodeAddress` from the error.
+
 ## When something blocks
 
 - A call fails fast with `CODESYS dialog is open`: answer the dialog in the IDE, then repeat.
