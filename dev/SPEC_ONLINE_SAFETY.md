@@ -1,6 +1,6 @@
 # Spec: online safety - write / force separation, confirmation gate, audit log (0.20.0 - 0.21.0)
 
-Status: **reviewed 2026-12-24** (D1-D6 approved as proposed, see the last section). Step 1 in progress; nothing implemented yet.
+Status: **reviewed 2026-12-24** (D1-D6 approved as proposed, see the last section). Step 1: probes F1-F6 done (2.3), implementation waiting for approval.
 Target: CODESYS V3.5 SP20 Patch 5. Based on 0.18.0; starts after the 0.19.0 release.
 
 ## 0. Findings in the current code
@@ -71,6 +71,36 @@ risk assessment or the access rights of the device.
 | F4 | In what form does `get_forced_expressions()` return paths (with or without the application name, array index, case)? | Normalise before comparing |
 | F5 | Logout with active forces from a script: modal dialog, and what happens to the forces? | Refuse the disconnect until they are released, or the caller accepts them with `keepForces: true` |
 | F6 | Do forces survive online change, full download, application stop and CODESYS exit? | Document the result |
+
+**Results (2026-12-24, SP20 P5, CODESYS Control Win V3 x64 on 127.0.0.1, test project; every call through
+`with_executor`):**
+
+- **F1: pass.** `set_prepared_value(expr, value)` + `write_prepared_values()` writes once: a counter set to 1000 counted
+  on from there (1026, 1112), `get_forced_expressions()` stayed empty, `operation_state` without bit 16, and the prepared
+  value was gone after the write.
+- **F2: pass.** Prepared values persist between script calls (they live in the IDE session) and
+  `get_prepared_expressions()` lists them; `get_prepared_value(expr)` returns a typed literal (`'INT#77'`) or `None`.
+  An own prepared value is cleared with `set_prepared_value(expr, '')` or `None`; a foreign one stays untouched.
+  `write_prepared_values()` / `force_prepared_values()` commit **all** prepared values, so 2.2/1 stays: refuse when a
+  foreign one exists.
+- **F3: pass, commit = `force_prepared_values()`.** Single release: `set_unforce_value(expr, restore)` puts
+  `'<Unforce>'` / `'<Unforce and restore>'` (= `scriptengine.online.UNFORCE` / `UNFORCE_RESTORE`) into the prepared
+  values; **`force_prepared_values()` commits it**. `write_prepared_values()` with such an entry raises "Error in the
+  application." and leaves the entry prepared, so on any failure the own prepared entries must be cleared. Without
+  restore the program takes over from the forced value (counter forced to 5 went on from 5); with restore the value from
+  before the force comes back (11 -> forced 8 -> 11). `unforce_all_values()` releases everything without restore.
+- **F4: pass, no normalisation needed beyond case.** `get_forced_expressions()` returns the declared spelling without
+  the application name, with the index as given: `plc_prg.iheld` came back as `PLC_PRG.iHeld`, `PLC_PRG.aArr[1]` as is.
+  Compare case-insensitively. A force sets bit 16 (`force_active`) in `operation_state` (4097 -> 4113).
+- **F5: no dialog.** `logout()` from a script with active forces returned at once, no modal question; the forces stay
+  on the PLC and are listed again after the next login. The first reads right after a login may fail with
+  "Not logged in" (transient, fine one second later). So 2.2/6 stands: `disconnect_from_device` names the forced
+  variables and does not release them; no `keepForces` parameter is needed.
+- **F6: depends on the action.** Forces survive application stop / start, logout / login and CODESYS exit (forced value
+  still in place after a restart of the IDE and a new login). **An online change and a full download remove all
+  forces** (no question; after the online change the variable kept its last forced value, after the full download it
+  was reinitialised). `download_to_device` should name the forces it is about to remove (step 2 preview; step 1: note
+  in the reply).
 
 ### 2.4 Acceptance
 
