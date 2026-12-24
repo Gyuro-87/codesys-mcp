@@ -208,7 +208,7 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - `CHANGELOG.md` - per-version detail; 0.6.0 substrate justification, 0.6.1 simplification cuts, 0.6.2 deep-test bug fixes.
 - `dev/SMOKE_TEST.md` - manual sequence after substantive changes.
 - `dev/SPEC_VISU_ELEMENTS.md` - spec and probe notes: meter / bar / slider / spin box elements (step 1, 0.18.0) and removing input actions (step 2).
-- `dev/SPEC_ONLINE_SAFETY.md` - spec and probe notes: write / force separation (step 1, 0.20.0; probes F1-F6, acceptance W1-W9) and the confirmation gate / audit log (step 2, 0.21.0; probes G1-G5, acceptance S1-S11; follow-up 0.22.0: `confirm_online_action`, S1-S14).
+- `dev/SPEC_ONLINE_SAFETY.md` - spec and probe notes: write / force separation (step 1, 0.20.0; probes F1-F6, acceptance W1-W9) and the confirmation gate / audit log (step 2, 0.21.0; probes G1-G5, acceptance S1-S11; follow-up 0.22.0: `confirm_online_action`, S1-S14; spec closed).
 - `dev/SPEC_SOURCE_MIRROR.md` - spec and probe notes: source mirror export / diff (step A) and import / PLCopenXML (step B), both in `src/mirror/`.
 - `dev/PLAN_SOURCE_MIRROR.md` - work plan with stop points for step A (0.15.0) of the source mirror.
 - `dev/check-scripts.ps1` - static checker (ASCII, template refs, orphans).

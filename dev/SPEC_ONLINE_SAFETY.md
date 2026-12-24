@@ -1,6 +1,6 @@
 # Spec: online safety - write / force separation, confirmation gate, audit log (0.20.0 - 0.21.0)
 
-Status: **reviewed 2026-12-24** (D1-D6 approved as proposed, see the last section). Step 1: **released in 0.20.0** (probes F1-F6 in 2.3, acceptance W1-W9 in 2.4). Step 2 not started.
+Status: **closed 2026-12-24.** Reviewed 2026-12-24 (D1-D6 approved as proposed, see the last section). Step 1: **released in 0.20.0** (probes F1-F6 in 2.3, acceptance W1-W9 in 2.4). Step 2: **released in 0.21.0** (probes G1-G5 and acceptance S1-S11 in 3.7 / 3.8), follow-up **released in 0.22.0** (`confirm_online_action`, gateway-bound trusted targets; acceptance S1-S14 in 3.9). Open items are in the CLAUDE.md backlog.
 Target: CODESYS V3.5 SP20 Patch 5. Based on 0.18.0; starts after the 0.19.0 release.
 
 ## 0. Findings in the current code

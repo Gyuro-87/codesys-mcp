@@ -1,6 +1,6 @@
 # Changelog
 
-## unreleased
+## 0.22.0 — 2026-12-24
 
 Follow-up of the online gate. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (acceptance S1-S14).
 
