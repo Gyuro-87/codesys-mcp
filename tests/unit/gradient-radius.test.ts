@@ -38,7 +38,7 @@ describe('Use gradient color / Radius setting', () => {
     // vu_prop_order: Radius before Value, except when leaving VISU_ST_EXPLICIT.
     expect(utils).toMatch(/def vu_prop_order\(props\):/);
     expect(utils).toMatch(/if r in paths and v in paths and props\[r\] != u"VISU_ST_EXPLICIT":/);
-    expect(utils).toMatch(/for path in vu_prop_order\(props\):/);
+    expect(utils).toMatch(/for path in vu_scale_order\(elem, props, vu_prop_order\(props\), label\):/);
     expect(utils).toContain('vu_lazy_write(visu, elem, path, value)');
     expect(utils).toMatch(/u"Use gradient color": \(u"m_bUseGradient", False\)/);
   });

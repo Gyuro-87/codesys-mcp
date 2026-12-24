@@ -71,6 +71,22 @@ simulation off, `connect_to_device(ipAddress="127.0.0.1")`,
 `--experimental-websocket`). `disconnect_from_device` afterwards; check
 `Logged In: False`.
 
+## Meter, bar, slider, spin box (0.18.0)
+
+Needs the templates and catalog entries of `dev/SPEC_VISU_ELEMENTS.md` 1.2. WebVisu as above.
+
+| # | Check | Expected |
+|---|---|---|
+| N1 | `add_visu_elements` with all six types, each bound to a variable | Added, backup path in the reply |
+| N2 | `compile_project` | 0 errors, no duplicate element names |
+| N3 | Two elements of each type, only one of them with changed limits | The other keeps the toolbox defaults |
+| N4 | WebVisu: write the variable of the meters and the bar | Needle and bar follow; the three meters look different |
+| N5 | WebVisu: move the slider, click the spin box | `read_variable` returns the new value within the limits |
+| N6 | Limits bound to variables | The scale follows the variable |
+| N7 | `update_visu_elements` with `dryRun`, then for real | Only the given fields change |
+| N8 | Unknown property path | Error with suggestions, nothing changed |
+| N9 | Add a `TextField`, `CheckBox`, `ComboBox`, `WebBrowser` | Same result as in 0.17.0 (regression for 1.3) |
+
 ## IDE-parity step 1 (0.10.0)
 
 Test project only. Start from a project with `PLC_PRG` in `MainTask` and an FB

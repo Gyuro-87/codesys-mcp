@@ -22,7 +22,8 @@ try:
         seen.add(vu_uid(e))
         targets.append(e)
     removed = [{u"uid": vu_uid(e), u"name": vu_value(e.get_property("Element name")),
-                u"typeName": _to_unicode(e.ReadOnlyElement.TypeName)} for e in targets]
+                u"typeName": _to_unicode(e.ReadOnlyElement.TypeName),
+                u"elementName": _to_unicode(e.ReadOnlyElement.ElementName)} for e in targets]
     backup = None
     if not dry:
         backup = vu_backup(primary_project, visu)

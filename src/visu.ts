@@ -14,7 +14,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-export type PropKind = 'int' | 'bool' | 'string' | 'enum' | 'expression' | 'complex';
+/** 'number': a .NET Single (scale limits of meter / bar / slider); written as System.Single. */
+export type PropKind = 'int' | 'number' | 'bool' | 'string' | 'enum' | 'expression' | 'complex';
 export type PropValue = string | number | boolean | null;
 
 export interface CatalogProperty {
@@ -30,6 +31,8 @@ export interface CatalogType {
   typeName: string;
   elementName: string;
   source: 'builtin' | 'template';
+  /** Element name in the template export; set when the TypeName alone does not identify the template. */
+  templateName?: string;
   properties: CatalogProperty[];
 }
 
@@ -171,16 +174,36 @@ export function typeProperties(t: CatalogType): CatalogProperty[] {
   return [...UNIVERSAL, ...t.properties];
 }
 
-/** Friendly type name of an existing element (TypeName + shape). */
-export function friendlyType(typeName: string, shape: string | null | undefined): string {
-  if (typeName === 'VisuFbElemSimple') return SHAPES[shape ?? ''] ?? 'Rectangle';
-  const t = getCatalog().types.find((c) => c.typeName === typeName);
-  return t ? t.type : typeName;
+/**
+ * Friendly type name and catalog entry of an existing element. Variants that
+ * share a TypeName (Meter90 / Meter180 / Meter360) are told apart by the CODESYS
+ * element name; if that is the same too, the family name ('Meter') is reported.
+ */
+export function resolveElementType(
+  typeName: string, shape: string | null | undefined, elementName?: string,
+): { type: string; cat?: CatalogType } {
+  if (typeName === 'VisuFbElemSimple') {
+    const type = SHAPES[shape ?? ''] ?? 'Rectangle';
+    return { type, cat: findType(type) };
+  }
+  const sameType = getCatalog().types.filter((c) => c.typeName === typeName);
+  if (sameType.length === 0) return { type: typeName };
+  const variants = sameType.filter((c) => c.templateName);
+  if (variants.length < 2) return { type: sameType[0].type, cat: sameType[0] };
+  const exact = variants.filter((c) => c.elementName === elementName);
+  if (exact.length === 1) return { type: exact[0].type, cat: exact[0] };
+  return { type: variants[0].type.replace(/\d+$/, ''), cat: variants[0] };
+}
+
+/** Friendly type name of an existing element (TypeName + shape + element name). */
+export function friendlyType(typeName: string, shape: string | null | undefined, elementName?: string): string {
+  return resolveElementType(typeName, shape, elementName).type;
 }
 
 function suggest(path: string, props: CatalogProperty[]): string {
   const last = path.split('.').pop()!.toLowerCase();
-  const hits = props.filter((p) => p.path.toLowerCase().includes(last)).slice(0, 5).map((p) => `'${p.path}'`);
+  const paths = [...new Set(props.map((p) => p.path))];
+  const hits = paths.filter((p) => p.toLowerCase().includes(last)).slice(0, 5).map((p) => `'${p}'`);
   return hits.length ? ` Did you mean: ${hits.join(', ')}?` : '';
 }
 
@@ -202,6 +225,9 @@ function checkValue(label: string, prop: CatalogProperty, value: PropValue, prob
     case 'int':
       if (typeof value !== 'number' || !Number.isInteger(value)) problems.push(`${where} expects an integer, got ${JSON.stringify(value)}.`);
       break;
+    case 'number':
+      if (typeof value !== 'number' || !Number.isFinite(value)) problems.push(`${where} expects a number, got ${JSON.stringify(value)}.`);
+      break;
     case 'bool':
       if (typeof value !== 'boolean') problems.push(`${where} expects true/false, got ${JSON.stringify(value)}.`);
       break;
@@ -211,6 +237,7 @@ function checkValue(label: string, prop: CatalogProperty, value: PropValue, prob
       }
       break;
     default:
+      if (prop.kind === 'expression' && prop.path !== WEB_URL && typeof value === 'number' && Number.isFinite(value)) break; // written as a literal
       if (typeof value !== 'string') problems.push(`${where} expects a string, got ${JSON.stringify(value)}.`);
       else if (prop.path === WEB_URL) checkWebUrl(where, value, problems);
   }
@@ -244,14 +271,46 @@ function mergeProps(label: string, spec: ElementShortcuts & { props?: Record<str
   return out;
 }
 
+/**
+ * 'allowed' may hold several definitions of one path (updates: the element type
+ * is unknown here); a value is fine if one of them accepts it. A number given
+ * for an expression property becomes its literal text (0 -> '0').
+ */
 function validateProps(label: string, props: Record<string, PropValue>, allowed: CatalogProperty[], problems: string[]): void {
   for (const [path, value] of Object.entries(props)) {
-    const prop = allowed.find((p) => p.path === path);
-    if (!prop) {
+    const defs = allowed.filter((p) => p.path === path);
+    if (!defs.length) {
       problems.push(`${label}: unknown property '${path}'.${suggest(path, allowed)}`);
       continue;
     }
-    checkValue(label, prop, value, problems);
+    let first: string[] | undefined;
+    const accepting = defs.filter((prop) => {
+      const found: string[] = [];
+      checkValue(label, prop, value, found);
+      first ??= found;
+      return found.length === 0;
+    });
+    if (!accepting.length) problems.push(...first!);
+    else if (typeof value === 'number' && accepting.every((p) => p.kind === 'expression')) props[path] = String(value);
+  }
+}
+
+const SCALE_START = 'Scale.Scale start';
+const SCALE_END = 'Scale.Scale end';
+
+/**
+ * CODESYS answers a scale start >= end with a modal dialog that blocks the
+ * call. Checked here when both values are known (given, or the type default
+ * on add); the script checks again against the element's current values.
+ */
+function validateScale(label: string, props: Record<string, PropValue>, known: CatalogProperty[], problems: string[]): void {
+  if (!(SCALE_START in props) && !(SCALE_END in props)) return;
+  const value = (path: string): PropValue | undefined =>
+    path in props ? props[path] : known.find((p) => p.path === path && p.kind === 'number')?.default;
+  const start = value(SCALE_START);
+  const end = value(SCALE_END);
+  if (typeof start === 'number' && typeof end === 'number' && start >= end) {
+    problems.push(`${label}: '${SCALE_START}' (${start}) must be less than '${SCALE_END}' (${end}).`);
   }
 }
 
@@ -279,6 +338,7 @@ export interface PreparedAddElement {
   kind: 'builtin' | 'template';
   enumName?: string;
   templateTypeName?: string;
+  templateName?: string;
   label: string;
   props: Record<string, PropValue>;
   frame?: FrameSpec;
@@ -304,6 +364,7 @@ export function prepareAddElements(specs: AddElementSpec[]): PreparedAddElement[
     // Empty Show = "Missing element configuration" warning; the element is meant to be visible.
     if (t.typeName === 'VisuFbWebBrowser' && !(WEB_SHOW in props)) props[WEB_SHOW] = 'TRUE';
     validateProps(label, props, typeProperties(t), problems);
+    validateScale(label, props, typeProperties(t), problems);
     validateFrame(label, spec.frame, t.type === 'Frame', problems);
     let actions = spec.actions ? [...spec.actions] : undefined;
     if (preset && !(actions ?? []).some((a) => a.type === 'WriteVariable')) {
@@ -319,6 +380,7 @@ export function prepareAddElements(specs: AddElementSpec[]): PreparedAddElement[
       kind: t.source,
       enumName: t.source === 'builtin' ? t.type : undefined,
       templateTypeName: t.source === 'template' ? t.typeName : undefined,
+      templateName: t.templateName,
       label,
       props,
       frame: spec.frame,
@@ -338,14 +400,17 @@ export interface PreparedUpdate {
 
 /**
  * Validates update specs. The element type is only known inside CODESYS,
- * so paths are checked against the union of all catalog types here; the
+ * so paths are checked against all catalog types here; the
  * script re-checks them per element before writing anything.
  */
 export function prepareUpdates(specs: UpdateElementSpec[]): PreparedUpdate[] {
   const problems: string[] = [];
+  // One entry per path and definition: the same path can be an int on one type and an expression on another.
   const all = new Map<string, CatalogProperty>();
-  for (const p of UNIVERSAL) all.set(p.path, p);
-  for (const t of getCatalog().types) for (const p of t.properties) if (!all.has(p.path)) all.set(p.path, p);
+  for (const p of [...UNIVERSAL, ...getCatalog().types.flatMap((t) => t.properties)]) {
+    const key = JSON.stringify([p.path, p.kind, p.expression, p.enumValues ?? null]);
+    if (!all.has(key)) all.set(key, p);
+  }
   const allowed = [...all.values()];
   const seen = new Set<string>();
   const out = specs.map((spec, i) => {
@@ -355,6 +420,7 @@ export function prepareUpdates(specs: UpdateElementSpec[]): PreparedUpdate[] {
     seen.add(spec.element);
     const props = mergeProps(label, spec, problems);
     validateProps(label, props, allowed, problems);
+    validateScale(label, props, [], problems);
     validateFrame(label, spec.frame, null, problems);
     validateActions(label, spec.addActions, problems);
     if (!Object.keys(props).length && !spec.frame && !(spec.addActions ?? []).length) {
@@ -425,15 +491,14 @@ function isDefault(value: PropValue | { complex: string }, prop: CatalogProperty
   if (!prop) return false;
   if (prop.kind === 'complex') return value === ''; // Font variables.Size: '' = style font size
   if (value === TOGGLE_PLACEHOLDER) return true;
-  if (prop.kind === 'expression') return value === '';
+  if (prop.kind === 'expression') return value === '' || (prop.default !== undefined && prop.default === value);
   if (prop.default === undefined) return false;
   return prop.default === value;
 }
 
 /** Element as returned by get_visualization; defaults are dropped unless asked. */
 export function shapeElement(raw: RawElement, includeDefaults: boolean): Record<string, unknown> {
-  const type = friendlyType(raw.typeName, raw.shape);
-  const cat = findType(type);
+  const { type, cat } = resolveElementType(raw.typeName, raw.shape, raw.elementName);
   const props: Record<string, unknown> = {};
   for (const [path, value] of Object.entries(raw.properties ?? {})) {
     if (HIDDEN_PATHS.has(path)) continue;
@@ -532,13 +597,13 @@ export function formatUpdateResult(r: UpdateResult): string {
 
 export interface DeleteResult {
   path: string; dryRun: boolean; saved: boolean; backup: string | null; compileRecommended: boolean;
-  removed: Array<{ uid: string; name: PropValue; typeName: string }>;
+  removed: Array<{ uid: string; name: PropValue; typeName: string; elementName?: string }>;
   remaining: number;
 }
 
 export function formatDeleteResult(r: DeleteResult): string {
   const lines = header(r.path, r.dryRun, r.saved, r.backup);
-  for (const d of r.removed) lines.push(`${r.dryRun ? 'Would remove' : 'Removed'} ${d.name} (${friendlyType(d.typeName, null)}, uid=${d.uid})`);
+  for (const d of r.removed) lines.push(`${r.dryRun ? 'Would remove' : 'Removed'} ${d.name} (${friendlyType(d.typeName, null, d.elementName)}, uid=${d.uid})`);
   lines.push(`Remaining elements: ${r.remaining}${r.dryRun ? ' (before removal)' : ''}`);
   return [...lines, ...footer(r.compileRecommended)].join('\n');
 }

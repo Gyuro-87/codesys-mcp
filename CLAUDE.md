@@ -198,6 +198,7 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - `ARCHITECTURE.md` - IPC protocol, atomic-write strategy, watcher internals.
 - `CHANGELOG.md` - per-version detail; 0.6.0 substrate justification, 0.6.1 simplification cuts, 0.6.2 deep-test bug fixes.
 - `dev/SMOKE_TEST.md` - manual sequence after substantive changes.
+- `dev/SPEC_VISU_ELEMENTS.md` - spec: meter / bar / slider / spin box elements (step 1) and removing input actions (step 2).
 - `dev/SPEC_SOURCE_MIRROR.md` - spec and probe notes: source mirror export / diff (step A) and import / PLCopenXML (step B), both in `src/mirror/`.
 - `dev/PLAN_SOURCE_MIRROR.md` - work plan with stop points for step A (0.15.0) of the source mirror.
 - `dev/check-scripts.ps1` - static checker (ASCII, template refs, orphans).

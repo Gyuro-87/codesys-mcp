@@ -139,6 +139,9 @@ def vu_find_visu_by_name(project, name):
 
 _VU_NET_INTS = (System.Byte, System.SByte, System.Int16, System.UInt16, System.Int32,
                 System.UInt32, System.Int64, System.UInt64)
+# Scale limits of meter / bar / slider are System.Single (a Python float is a
+# System.Double).
+_VU_NET_FLOATS = (float, System.Single, System.Double)
 
 
 def vu_value(v):
@@ -153,6 +156,8 @@ def vu_value(v):
         return bool(v)
     if isinstance(v, (int, long) + _VU_NET_INTS):
         return int(v)
+    if isinstance(v, _VU_NET_FLOATS):
+        return float(v)
     if isinstance(v, basestring):
         return _to_unicode(v)
     try:
@@ -189,6 +194,10 @@ def vu_shape(elem):
 VU_TYPE_EXTRA_PATHS = {
     u"VisuFbWebBrowser": (u"Control variables.URL", u"Control variables.Show",
                           u"Control variables.Back", u"Control variables.Forward"),
+    # Spin box: min / max collapse to 'Value range.Integral value' (which
+    # get_property does not know), the interval to 'Variable' (the main
+    # variable wins). Probe 2026-12-24, SP20 P5.
+    u"VisuFbElemSpinControl": (u"Value range.Minimum value", u"Value range.Maximum value", u"Interval"),
 }
 
 
@@ -473,12 +482,47 @@ def vu_prop_order(props):
     return paths
 
 
+VU_SCALE_START = u"Scale.Scale start"
+VU_SCALE_END = u"Scale.Scale end"
+
+
+def vu_scale_order(elem, props, paths, label):
+    """Scale start / end (System.Single on meter, bar, slider): CODESYS opens
+    a modal dialog when a write leaves start >= end, which blocks the call.
+    Refuse such a pair before writing, and order the two writes so that no
+    intermediate state has start >= end."""
+    if VU_SCALE_START not in props and VU_SCALE_END not in props:
+        return paths
+    try:
+        cur_start = elem.get_property(VU_SCALE_START)
+        cur_end = elem.get_property(VU_SCALE_END)
+    except Exception:
+        return paths  # the type has no such pair; the write reports the path
+    if not isinstance(cur_start, _VU_NET_FLOATS) or not isinstance(cur_end, _VU_NET_FLOATS):
+        return paths
+    new_start = props.get(VU_SCALE_START, cur_start)
+    new_end = props.get(VU_SCALE_END, cur_end)
+    try:
+        new_start, new_end = float(new_start), float(new_end)
+    except (TypeError, ValueError):
+        return paths  # not a number: the write reports it
+    if new_start >= new_end:
+        raise ValueError("%s: '%s' (%s) must be less than '%s' (%s)." % (
+            label, VU_SCALE_START, new_start, VU_SCALE_END, new_end))
+    if VU_SCALE_START in props and VU_SCALE_END in props:
+        paths = [p for p in paths if p not in (VU_SCALE_START, VU_SCALE_END)]
+        pair = [VU_SCALE_START, VU_SCALE_END] if new_start < float(cur_end) else [VU_SCALE_END, VU_SCALE_START]
+        paths = pair + paths
+    return paths
+
+
 def vu_set_props(elem, props, label, visu=None):
     """Apply {path: value}; returns [(path, old, new)]. Raises on the first
     failing path (CODESYS rejects unknown paths). VU_LAZY_MEMBERS paths are
-    written through the object manager (needs visu). Order: vu_prop_order."""
+    written through the object manager (needs visu). Order: vu_prop_order,
+    then vu_scale_order."""
     changes = []
-    for path in vu_prop_order(props):
+    for path in vu_scale_order(elem, props, vu_prop_order(props), label):
         value = props[path]
         if path in VU_LAZY_MEMBERS:
             if visu is None or vu_lazy_node_crc(elem, path) is None:
@@ -518,6 +562,15 @@ def vu_set_props(elem, props, label, visu=None):
             if not isinstance(value, basestring):
                 value = unicode(value)
             value = _to_unicode(value)
+        elif isinstance(old, basestring) and isinstance(value, (int, long, float)) and not isinstance(value, bool):
+            value = unicode(value)  # literal in an expression property
+        elif isinstance(raw, System.Single) and isinstance(value, (int, long, float)) and not isinstance(value, bool):
+            # A Python number (Double) is converted through text with the IDE
+            # culture: '150.5' becomes 0 on a decimal-comma system.
+            value = System.Single(value)
+            old_num = float(raw)
+            if old_num == float(value):
+                continue
         if old == value:
             continue
         try:
@@ -528,7 +581,7 @@ def vu_set_props(elem, props, label, visu=None):
                 elem.set_property(path, value)
         except Exception as e:
             raise ValueError("%s: cannot set '%s' = %r: %s" % (label, path, value, e))
-        changes.append((path, old, value))
+        changes.append((path, old, float(value) if isinstance(value, System.Single) else value))
     return changes
 
 
@@ -679,8 +732,13 @@ def vu_add_action(project, visu, elem, spec, label):
 
 # --- templates (element types without a VisualElementType value) ------------
 
-def vu_template_copy(project, visu, type_name, template_file):
-    """Copy the template element with TypeName type_name into visu.
+def vu_template_copy(project, visu, type_name, template_file, template_name=None):
+    """Copy a template element into visu: the one with element name
+    template_name, or without it the first one with TypeName type_name.
+
+    Named templates (TPL_...) hold toolbox defaults only and are copied as they
+    are: their literals (scale limits, formats) sit in expression properties
+    and must survive. The others are sanitized.
 
     The bundled template export is imported under a temporary name and GUID,
     the element is copied with add_element_copy and the temporary
@@ -714,9 +772,10 @@ def vu_template_copy(project, visu, type_name, template_file):
             raise RuntimeError("Template import failed.")
         tpl = tpl[0]
         try:
-            src = [e for e in vu_elements(tpl) if e.ReadOnlyElement.TypeName == type_name]
+            src = [e for e in vu_elements(tpl) if e.ReadOnlyElement.TypeName == type_name
+                   and (not template_name or _to_unicode(e.get_property("Element name")) == template_name)]
             if not src:
-                raise ValueError("Template element type '%s' is not in the template file." % type_name)
+                raise ValueError("Template element '%s' is not in the template file." % (template_name or type_name))
             copy = visu.visual_element_list.add_element_copy(src[0])
         finally:
             tpl.remove()
@@ -725,7 +784,8 @@ def vu_template_copy(project, visu, type_name, template_file):
             System.IO.File.Delete(tmp_path)
         except Exception:
             pass
-    vu_sanitize_template_copy(copy)
+    if not template_name:
+        vu_sanitize_template_copy(copy)
     return copy
 
 

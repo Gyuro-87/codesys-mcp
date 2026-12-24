@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+Preparation of step 1 of `dev/SPEC_VISU_ELEMENTS.md` (meters, bar display, slider, spin box). The new element types are not in the catalog yet; not live-verified.
+
+### Added
+
+- Named templates (`TPL_<Type>`): template elements found by element name, for variants that share a CODESYS type name.
+- `dev/visu-probe-elements.py`: probes for the new element types and for removing input actions.
+- Property kind `number` for .NET `Single` values (scale limits of meter, bar display and slider). They were read as `complex` and could not be written; the value is now written as `System.Single` (a Python number is converted through text with the IDE culture, and `100.0` became 0 on a decimal-comma system).
+- A scale start that is not less than the scale end is refused before writing (CODESYS answers it with a modal dialog that blocks the call); when both change, they are written in an order that never passes through such a state.
+- Spin box paths `Value range.Minimum value`, `Value range.Maximum value` and `Interval` (expressions under group nodes without display text, missed by the tree walk).
+
+### Changed
+
+- A number is accepted for an expression property and written as a literal.
+- `update_visu_elements` checks a property against every element type that has it, not only the first one.
+- `dev/visu-catalog-gen.py` adds or refreshes only the named templates by default, keeps the other catalog entries and refreshes the template export. `FULL = True` walks all types as before.
+
 ## 0.17.0 — 2026-12-14
 
 ### Changed

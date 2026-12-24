@@ -48,6 +48,7 @@ try:
                 for x in vu_elements(visu):
                     if vu_uid(x) != uid and _to_unicode(x.get_property("Element name")) == new:
                         raise ValueError("%s: element name '%s' is already used." % (label, new))
+        vu_scale_order(e, u.get(u"props") or {}, [], label)  # refuses start >= end, also in dryRun
         fr = u.get(u"frame")
         if fr:
             if vu_frame_refs(e) is None:

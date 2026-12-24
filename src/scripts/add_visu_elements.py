@@ -9,6 +9,7 @@ TEMPLATE_FILE = "{TEMPLATE_FILE}"
 #     kind: "builtin" | "template",
 #     enumName?: VisualElementType name   (builtin)
 #     templateTypeName?: CODESYS TypeName (template)
+#     templateName?: element name in the template file (named templates)
 #     label: str                          (for messages)
 #     props: {path: value}                (incl. 'Element name', 'Position.X', ...)
 #     frame?: {references: [visu], params: {param: expr}}
@@ -59,7 +60,7 @@ try:
             if s[u"kind"] == u"builtin":
                 e = visu.visual_element_list.add_element(vu_enum("VisualElementType", s[u"enumName"]))
             else:
-                e = vu_template_copy(primary_project, visu, s[u"templateTypeName"], TEMPLATE_FILE)
+                e = vu_template_copy(primary_project, visu, s[u"templateTypeName"], TEMPLATE_FILE, s.get(u"templateName"))
             props = dict(s.get(u"props") or {})
             if not props.get(u"Element name") and s[u"kind"] == u"template":
                 base = _to_unicode(e.ReadOnlyElement.ElementName) or u"Element"
