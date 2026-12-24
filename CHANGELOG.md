@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 — 2026-12-24
 
 Step 2 of `dev/SPEC_VISU_ELEMENTS.md`: removing input actions. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes A2-A5, smoke R1-R7 incl. WebVisu).
 
@@ -8,9 +8,11 @@ Step 2 of `dev/SPEC_VISU_ELEMENTS.md`: removing input actions. Live-verified on 
 
 - `update_visu_elements.removeActions: [{event, index, type}]`: removes input actions (indexes of the state before the call, type must match). All entries are checked before anything is written, also in `dryRun`, which lists the actions with their text. Removal runs before `addActions` (edit = remove + add). After the removal the actions are read back and compared with the plan; a difference restores the backup. A removed type that `addActions` cannot create is flagged in the reply.
 - `get_visualization` lists the `index` of each input action within its event.
+- A removed action is shown as `action.<event>[i]: "<type>: <text>" (removed)`, in a dry run `(would be removed)`.
 
 ### Changed
 
+- `ipc.test.ts`: the roundtrip test prints the whole result on failure (a one-off failure in a full run showed only `false`).
 - An action change is committed by one shared write-back (`vu_commit_actions`); it now raises if the element has neither `Position.X` nor `Center.X` instead of leaving the change uncommitted.
 
 ## 0.18.0 — 2026-12-24

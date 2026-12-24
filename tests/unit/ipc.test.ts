@@ -99,7 +99,8 @@ describe('IpcClient', () => {
 
     it('sendCommand roundtrip - print Hello World', async () => {
       const result = await client.sendCommand('print("Hello World")');
-      expect(result.success).toBe(true);
+      // The whole result on failure: success alone hides the watcher's error text.
+      expect(result).toMatchObject({ success: true });
       expect(result.output).toContain('Hello World');
     });
 

@@ -524,10 +524,12 @@ def vu_scale_effects(requested, before, after):
 
 
 def vu_change_dict(c):
-    """(path, old, new[, warning]) -> the change entry of RESULT_JSON."""
+    """(path, old, new[, warning[, removed]]) -> the change entry of RESULT_JSON."""
     d = {u"field": c[0], u"old": c[1], u"new": c[2]}
     if len(c) > 3 and c[3]:
         d[u"warning"] = c[3]
+    if len(c) > 4 and c[4]:
+        d[u"removed"] = True
     return d
 
 
@@ -887,14 +889,15 @@ def vu_expected_events(events, plan):
 
 
 def vu_remove_changes(removed):
-    """Change list entries of the removed actions, with a warning for a type
-    addActions cannot create."""
+    """Change list entries of the removed actions (field action.<event>[i],
+    old = type: text, removed flag), with a warning for a type addActions
+    cannot create."""
     out = []
     for event, index, typ, text in removed:
         warning = None
         if typ not in VU_CREATABLE_ACTIONS:
             warning = u"type %s cannot be created by addActions; only the backup brings it back" % typ
-        out.append((u"action.%s[%d] removed" % (event, index), u"%s: %s" % (typ, text), None, warning))
+        out.append((u"action.%s[%d]" % (event, index), u"%s: %s" % (typ, text), None, warning, True))
     return out
 
 

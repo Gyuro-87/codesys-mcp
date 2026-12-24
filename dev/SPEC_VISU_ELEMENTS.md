@@ -1,8 +1,8 @@
 # Spec: visualization elements and input action editing (0.18.0 - 0.19.0)
 
-Status: **reviewed 2026-12-24** (decisions in the last section). Step 1: **done 2026-12-24** (probes E1-E4 and
-smoke N1-N9 in 1.4 / 1.5, live on SP20 P5 with CODESYS Control Win V3 x64). Step 2: **done 2026-12-24** (probes A1-A5 GO in 2.3,
-smoke R1-R7 in 2.4).
+Status: **closed.** Step 1 released in 0.18.0, step 2 in 0.19.0 (2026-12-24). Reviewed 2026-12-24 (decisions in the last section). Step 1: **done 2026-12-24** (probes E1-E4 and
+smoke N1-N9 in 1.4 / 1.5, live on SP20 P5 with CODESYS Control Win V3 x64). Step 2: **done 2026-12-24, released in 0.19.0** (probes A1-A5 GO
+in 2.3, smoke R1-R7 in 2.4).
 Target: CODESYS V3.5 SP20 Patch 5. Based on 0.17.0.
 
 ## 0. Delivery plan
@@ -267,7 +267,7 @@ the planning functions `vu_remove_plan`, `vu_expected_events`, `vu_remove_change
 | R2 | Pass: three clicks give `iB` 3, `iC` 0, `iD` 30 (= `iB * 10`, so the remaining two ran in order) |
 | R3 | Pass: remove + add in one call; the click opens `VIS_S2` only; `uid` unchanged |
 | R4 | Pass: wrong type and index 7 of 3 reported together by the script, the duplicate by the TS check; nothing changed |
-| R5 | Pass: `dryRun` lists `action.OnMouseClick[1] removed: "STSnippetInputAction: ..."` and the add; visualization unchanged |
+| R5 | Pass: `dryRun` lists the removals with type and text and the add; visualization unchanged. Format since 0.19.0: `action.OnMouseClick[1]: "STSnippetInputAction: ..." (would be removed)`, after a write `(removed)` |
 | R6 | Pass: forced `raise` after the removal; "all changes of this call were rolled back from the backup", all three actions and the GUIDs back |
 | R7 | Pass: after close / reopen the actions are as after the write |
 

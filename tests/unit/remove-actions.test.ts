@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { describe, it, expect } from 'vitest';
-import { prepareUpdates, shapeElement, VisuValidationError, type UpdateElementSpec, type RawElement } from '../../src/visu';
+import { prepareUpdates, shapeElement, formatUpdateResult, VisuValidationError, type UpdateElementSpec, type RawElement } from '../../src/visu';
 
 function problems(specs: UpdateElementSpec[]): string[] {
   try {
@@ -50,6 +50,19 @@ describe('removeActions validation (TS side)', () => {
     } as unknown as RawElement;
     const out = shapeElement(raw, false) as { inputEvents: Array<{ actions: Array<{ index: number }> }> };
     expect(out.inputEvents[0].actions.map((a) => a.index)).toEqual([0, 1]);
+  });
+
+  it('shows a removed action as (removed), in a dry run as (would be removed)', () => {
+    const removed = { field: 'action.OnMouseClick[1]', old: 'STSnippetInputAction: iC := 99;', new: null, removed: true };
+    const base = { path: 'A/VIS', saved: true, backup: 'b', compileRecommended: true };
+    const real = formatUpdateResult({ ...base, dryRun: false, updated: [{ uid: 'u', element: 'btn', changes: [removed] }] });
+    expect(real).toContain('action.OnMouseClick[1]: "STSnippetInputAction: iC := 99;" (removed)');
+    expect(real).not.toContain('null');
+    const dry = formatUpdateResult({ ...base, dryRun: true, saved: false, backup: null, updated: [{ uid: 'u', element: 'btn', changes: [removed] }] });
+    expect(dry).toContain('action.OnMouseClick[1]: "STSnippetInputAction: iC := 99;" (would be removed)');
+    const warned = formatUpdateResult({ ...base, dryRun: false, updated: [{ uid: 'u', element: 'btn', changes: [
+      { ...removed, old: 'OpenDialogInputAction: DLG', warning: 'only the backup brings it back' }] }] });
+    expect(warned).toContain('(removed)  WARNING: only the backup brings it back');
   });
 });
 
@@ -117,9 +130,9 @@ describe.skipIf(!python)('vu_remove_plan / vu_expected_events / vu_remove_change
     const c = py('vu_remove_changes(a)', [
       ['OnMouseDown', 0, 'OpenDialogInputAction', 'DLG'],
       ['OnMouseClick', 1, 'STSnippetInputAction', 'iC := iC + 1;'],
-    ]) as Array<[string, string, null, string | null]>;
-    expect(c[0][0]).toBe('action.OnMouseDown[0] removed');
+    ]) as Array<[string, string, null, string | null, boolean]>;
+    expect(c[0][0]).toBe('action.OnMouseDown[0]');
     expect(c[0][3]).toMatch(/cannot be created by addActions; only the backup/);
-    expect(c[1]).toEqual(['action.OnMouseClick[1] removed', 'STSnippetInputAction: iC := iC + 1;', null, null]);
+    expect(c[1]).toEqual(['action.OnMouseClick[1]', 'STSnippetInputAction: iC := iC + 1;', null, null, true]);
   });
 });

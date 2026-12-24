@@ -578,11 +578,13 @@ export function formatVisualization(raw: RawVisualization, includeDefaults: bool
 }
 
 /** warning: CODESYS stored another value than asked, or changed a field not asked for (scale end re-rounding). */
-interface Change { field: string; old: unknown; new: unknown; warning?: string }
+interface Change { field: string; old: unknown; new: unknown; warning?: string; removed?: boolean }
 
-function fmtChange(c: Change): string {
+function fmtChange(c: Change, dryRun = false): string {
+  const w = c.warning ? `  WARNING: ${c.warning}` : '';
+  if (c.removed) return `${c.field}: ${JSON.stringify(c.old)} ${dryRun ? '(would be removed)' : '(removed)'}${w}`;
   const o = c.old === null || c.old === undefined ? '' : `${JSON.stringify(c.old)} -> `;
-  return `${c.field}: ${o}${JSON.stringify(c.new)}${c.warning ? `  WARNING: ${c.warning}` : ''}`;
+  return `${c.field}: ${o}${JSON.stringify(c.new)}${w}`;
 }
 
 /** One summary line when any change carries a warning, so it is not lost in a long list. */
@@ -624,7 +626,7 @@ export function formatUpdateResult(r: UpdateResult): string {
   const lines = header(r.path, r.dryRun, r.saved, r.backup);
   for (const u of r.updated) {
     lines.push(`${u.element} (uid=${u.uid}): ${u.changes.length ? '' : 'unchanged'}`);
-    for (const c of u.changes) lines.push(`  ${fmtChange(c)}`);
+    for (const c of u.changes) lines.push(`  ${fmtChange(c, r.dryRun)}`);
   }
   return [...lines, ...warningSummary(r.updated), ...footer(r.compileRecommended)].join('\n');
 }
