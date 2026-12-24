@@ -41,6 +41,19 @@ describe('valueItems (write_variable / force_variable arguments)', () => {
   });
 });
 
+describe('control characters in paths and values (0.22.0)', () => {
+  it('refuses line breaks, tab, NUL and DEL in a path or a value before anything runs', () => {
+    expect(() => valueItems({ variablePath: 'GVL.a\rx', value: '1' })).toThrow(/line break/);
+    expect(() => valueItems({ variablePath: 'GVL.a\tb', value: '1' })).toThrow(/control character \(0x09\)/);
+    expect(() => valueItems({ values: [{ variablePath: 'GVL.a', value: '1' }, { variablePath: 'GVL.b', value: "'x\ny'" }] }))
+      .toThrow(/value for 'GVL.b' contains a line break/);
+    expect(() => valueItems({ variablePath: 'GVL.a', value: '1\u0000' })).toThrow(/0x00/);
+    expect(() => valueItems({ variablePath: 'GVL.a', value: "'a\u007fb'" })).toThrow(/0x7f/);
+    expect(() => releasePayload({ variablePaths: ['GVL.a\u001b'] })).toThrow(/0x1b/);
+    expect(valueItems({ variablePath: ' GVL.a ', value: " 'a b' " })).toEqual([{ path: 'GVL.a', value: "'a b'" }]);
+  });
+});
+
 describe('releasePayload', () => {
   it('takes paths or all, not both or neither', () => {
     expect(releasePayload({ variablePaths: ['GVL.a'] })).toEqual({ action: 'release', paths: ['GVL.a'], all: false, restore: false });

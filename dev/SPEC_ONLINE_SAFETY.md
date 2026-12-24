@@ -326,6 +326,10 @@ Changes after the 0.21.0 release:
    releases).
 5. **CODESYS death** fails the pending call at once (exit event or 5 s health check); the gated action stays open.
 6. Real network data replaced by 192.0.2.x examples (history not rewritten).
+7. After review: the download summary names whether the application stops and is restarted; `superseded` compares
+   `gatewayAddress` when both lines have it; control characters in paths and values are refused, and become spaces
+   in a value read from the PLC. Live: a full download on Gateway-1/0001 showed `stops: yes, restarted afterwards:
+   yes` in the one permission prompt, and the reply confirmed `run -> run (restarted after the download)`.
 
 #### Results (0.22.0, SP20 P5, CODESYS Control Win V3 x64, Gateway-1/0001)
 

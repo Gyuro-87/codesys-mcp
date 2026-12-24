@@ -18,10 +18,18 @@ export type OnlinePayload =
 
 const SPECIAL_VALUES = ['<unforce>', '<unforce and restore>'];
 
+/** C0 control characters (line breaks, tab, NUL, ...) and DEL. */
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+function controlName(s: string): string {
+  const c = s.match(CONTROL_CHARS)![0].charCodeAt(0);
+  return c === 10 || c === 13 ? 'a line break' : `a control character (0x${c.toString(16).padStart(2, '0')})`;
+}
+
 function checkPath(p: string): string {
   const path = p.trim();
   if (!path) throw new Error('Empty variable path.');
-  if (/[\r\n]/.test(path)) throw new Error(`Variable path '${path}' contains a line break.`);
+  if (CONTROL_CHARS.test(path)) throw new Error(`Variable path ${JSON.stringify(path)} contains ${controlName(path)}.`);
   if (/^application\./i.test(path)) {
     throw new Error(`'${path}': leave out the 'Application.' prefix ('PLC_PRG.x', 'GVL.x').`);
   }
@@ -55,6 +63,7 @@ export function valueItems(args: { variablePath?: string; value?: string; values
   const items = specs.map((s) => {
     const path = checkPath(s.variablePath);
     const value = s.value.trim();
+    if (CONTROL_CHARS.test(value)) throw new Error(`The value for '${path}' contains ${controlName(value)}; nothing was changed.`);
     if (!value) throw new Error(`Empty value for '${path}' (an empty prepared value would clear it instead of writing).`);
     if (SPECIAL_VALUES.includes(value.toLowerCase())) throw new Error(`'${value}' is not a value; use release_force.`);
     return { path, value };

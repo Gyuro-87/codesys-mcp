@@ -90,10 +90,33 @@ export function actionLines(tool: string, p: PreviewData, sessionForced: Set<str
  * node, device, action and every value old -> new. Written by the server; the
  * confirmation must repeat it exactly.
  */
+/** Control characters (a value read from the PLC may hold any) become spaces: the summary is one line. */
+function oneLine(v: string | null | undefined): string {
+  return (v ?? '?').replace(/[\u0000-\u001f\u007f]/g, ' ');
+}
+
+/** Does the application stop, by download mode (preview `stops` mirrors download_to_device.py _STOPS). */
+function stopsText(mode: string | undefined): string {
+  switch (mode) {
+    case 'full': return 'yes';
+    case 'auto': return 'only if an online change is not possible';
+    case 'online_change': return 'no';
+    default: return 'unknown';
+  }
+}
+
+/** Is the application started again after the download (restoreState and the state of the preview). */
+function restartText(p: PreviewData, state: string): string {
+  if (!p.restoreState) return 'no (restoreState=false)';
+  if (state === 'run') return 'yes';
+  if (state === 'unknown') return 'if it was running';
+  return `no (state ${state})`;
+}
+
 export function summaryLine(tool: string, info: GateInfo, p: PreviewData): string {
   const t = info.target;
   const where = `${t.gateway || '?'}/${t.node || '?'} "${t.device ?? '?'}"`;
-  const items = p.items ?? [];
+  const items = (p.items ?? []).map((i) => ({ ...i, old: oneLine(i.old) }));
   let what: string;
   switch (tool) {
     case 'write_variable':
@@ -110,8 +133,9 @@ export function summaryLine(tool: string, info: GateInfo, p: PreviewData): strin
       break;
     case 'download_to_device': {
       const fr = p.forcesRemoved;
-      what = `download application "${t.application ?? '?'}" mode ${p.mode ?? '?'}, boot application ` +
-        `${p.bootApplication ? 'yes' : 'no'}, forces removed: ${fr === null || fr === undefined ? 'unknown' : fr.length ? fr.join(', ') : 'none'}`;
+      what = `download application "${t.application ?? '?'}" mode ${p.mode ?? '?'}, stops: ${stopsText(p.mode)}, ` +
+        `restarted afterwards: ${restartText(p, info.state)}, boot application ${p.bootApplication ? 'yes' : 'no'}, ` +
+        `forces removed: ${fr === null || fr === undefined ? 'unknown' : fr.length ? fr.join(', ') : 'none'}`;
       break;
     }
     default:

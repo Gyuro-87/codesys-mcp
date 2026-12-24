@@ -19,6 +19,9 @@ Follow-up of the online gate. Live-verified on SP20 P5 with CODESYS Control Win 
 - `connect_to_device` without `ipAddress` / `nodeAddress` checks the device kind of the node saved in the project too (not in simulation): another device kind is an error before the login; a kind that cannot be compared or a node missing from the gateway scan gives a `WARNING` in the reply. With `nodeAddress`, an uncomparable kind gives the same warning.
 - A call waiting for CODESYS fails at once when the CODESYS process ends (exit event, else the 5 s health check), instead of waiting for its timeout (120 s for a download). A gated action interrupted that way stays open in the audit log (outcome unknown).
 - A refused confirmation gets a new preview from the stored parameters, not from anything given with the confirmation. An expired code is reported as expired (not as unknown) for another 5 minutes.
+- The `download_to_device` summary says whether the application stops (`yes` / `only if an online change is not possible` / `no`) and whether it is restarted afterwards (`yes` / `if it was running` / `no (state ...)` / `no (restoreState=false)`).
+- `superseded` also compares `gatewayAddress` when both lines have it (an action through a tunnel port is not closed by a success through `localhost:1217`); lines without the field keep the old comparison.
+- Line breaks and other control characters in a variable path or value are refused before anything runs; in a value read from the PLC they become spaces in the summary.
 - Real network data in the docs and tests replaced by neutral examples (192.0.2.x, `0301.1032`, `0301.10F7`).
 
 ## 0.21.0 — 2026-12-24

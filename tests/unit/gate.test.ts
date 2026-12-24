@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect } from 'vitest';
 import { Gate, canonicalJson, formatTrustedTarget, isLocalDefaultGateway, isLoopbackAddress, parsePolicy, parseTrustedTarget, splitHostPort } from '../../src/online/gate';
-import { AuditLog, auditPathFor, isoWithOffset, supersedes, unfinishedActions } from '../../src/online/audit';
+import { AuditLog, auditPathFor, isoWithOffset, sameAuditTarget, supersedes, unfinishedActions } from '../../src/online/audit';
 import { formatPreview, formatTarget, actionLines, summaryLine } from '../../src/gate-preview';
 
 const target = { device: 'Device', node: '0001', gateway: 'Gateway-1', gatewayAddress: 'localhost:1217', application: 'Application', simulation: false };
@@ -226,6 +226,26 @@ describe('audit log', () => {
     expect(unfinishedActions(file).map((e) => e.id)).toEqual([ab]);
   });
 
+  it('sameAuditTarget compares gatewayAddress only when both lines have it', () => {
+    const base = { project: 'P', device: 'D', deviceType: 'T', gateway: 'Gateway-1', node: '0001', application: 'A', applicationGuid: 'G' };
+    expect(sameAuditTarget({ ...base, gatewayAddress: 'localhost:1217' }, { ...base, gatewayAddress: 'LOCALHOST:1217' })).toBe(true);
+    expect(sameAuditTarget({ ...base, gatewayAddress: 'localhost:1217' }, { ...base, gatewayAddress: '127.0.0.1:11217' })).toBe(false);
+    expect(sameAuditTarget(base, { ...base, gatewayAddress: '127.0.0.1:11217' })).toBe(true); // old line without the field
+    expect(sameAuditTarget({ ...base, gatewayAddress: 'localhost:1217' }, base)).toBe(true);
+    expect(sameAuditTarget(base, { ...base, node: '0002' })).toBe(false);
+  });
+
+  it('supersede() does not close a start behind another gateway address', () => {
+    const file = path.join(dir, 'e.online-audit.jsonl');
+    const log = new AuditLog(file, '0.22.0');
+    const dl = (addr: string) => ({ ...action, tool: 'download_to_device', target: { ...target, gatewayAddress: addr } });
+    const tunnel = log.start(dl('127.0.0.1:11217'));
+    const ok = log.start(dl('localhost:1217'));
+    log.finish(ok, dl('localhost:1217'), 'done');
+    expect(log.supersede(ok, dl('localhost:1217'))).toEqual([]);
+    expect(unfinishedActions(file).map((e) => e.id)).toEqual([tunnel]);
+  });
+
   it('start throws when the file cannot be written; finish reports it', () => {
     const bad = path.join(dir, 'no-such-dir', 'x.online-audit.jsonl');
     const log = new AuditLog(bad, '0.21.0');
@@ -268,9 +288,22 @@ describe('preview text', () => {
     expect(summaryLine('force_variable', info, { items: [{ path: 'a', old: 'INT#0', requested: '7' }] })).toBe('Gateway-1/0001 "Device": force a INT#0 -> 7');
     expect(summaryLine('release_force', info, { items: [{ path: 'a', old: 'INT#7' }], restore: true })).toBe('Gateway-1/0001 "Device": release a INT#7 -> restored');
     expect(summaryLine('start_stop_application', info, { action: 'stop', stateNow: 'run', stateAfter: 'stop' })).toBe('Gateway-1/0001 "Device": stop application "Application" run -> stop');
-    expect(summaryLine('download_to_device', { ...info, forced: null }, { mode: 'auto', bootApplication: true, forcesRemoved: null }))
-      .toBe('Gateway-1/0001 "Device": download application "Application" mode auto, boot application yes, forces removed: unknown');
-    expect(summaryLine('download_to_device', info, { mode: 'full', bootApplication: false, forcesRemoved: ['GVL.xPump'] })).toMatch(/boot application no, forces removed: GVL.xPump$/);
+    expect(summaryLine('download_to_device', { ...info, state: 'unknown', forced: null }, { mode: 'auto', restoreState: true, bootApplication: true, forcesRemoved: null }))
+      .toBe('Gateway-1/0001 "Device": download application "Application" mode auto, stops: only if an online change is not possible, ' +
+        'restarted afterwards: if it was running, boot application yes, forces removed: unknown');
+    expect(summaryLine('download_to_device', info, { mode: 'full', restoreState: true, bootApplication: false, forcesRemoved: ['GVL.xPump'] }))
+      .toBe('Gateway-1/0001 "Device": download application "Application" mode full, stops: yes, restarted afterwards: yes, boot application no, forces removed: GVL.xPump');
+    expect(summaryLine('download_to_device', { ...info, state: 'stop' }, { mode: 'online_change', restoreState: true, bootApplication: true, forcesRemoved: [] }))
+      .toMatch(/mode online_change, stops: no, restarted afterwards: no \(state stop\), boot application yes, forces removed: none$/);
+    expect(summaryLine('download_to_device', info, { mode: 'full', restoreState: false, bootApplication: true, forcesRemoved: [] }))
+      .toMatch(/stops: yes, restarted afterwards: no \(restoreState=false\),/);
+  });
+
+  it('control characters of a value read from the PLC become spaces in the summary', () => {
+    const s = summaryLine('write_variable', info, { items: [{ path: 'GVL.sText', old: "'a\r\nb\tc'", requested: "'x'" }] });
+    expect(s).toBe(`Gateway-1/0001 "Device": write GVL.sText 'a  b c' -> 'x'`);
+    expect(s).not.toMatch(/[\u0000-\u001f]/);
+    expect(summaryLine('release_force', info, { items: [{ path: 'a', old: '1\u0000' }] })).toBe('Gateway-1/0001 "Device": release a 1  -> kept');
   });
 
   it('release marks variables not forced by this session; start/stop shows the states', () => {

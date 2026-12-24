@@ -29,14 +29,18 @@ export interface AuditEntry {
   supersededBy?: string;
 }
 
-/** Target keys that decide "the same target" for superseding (gatewayAddress is newer than some lines). */
+/** Target keys that decide "the same target" for superseding (plus gatewayAddress when both lines have it). */
 const TARGET_KEYS = ['project', 'device', 'deviceType', 'gateway', 'node', 'application', 'applicationGuid'];
 
 export function sameAuditTarget(a: unknown, b: unknown): boolean {
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
   const x = a as Record<string, unknown>;
   const y = b as Record<string, unknown>;
-  return TARGET_KEYS.every((k) => String(x[k] ?? '') === String(y[k] ?? ''));
+  if (!TARGET_KEYS.every((k) => String(x[k] ?? '') === String(y[k] ?? ''))) return false;
+  // gatewayAddress since 0.22.0: compared when both lines have it.
+  const ga = x.gatewayAddress;
+  const gb = y.gatewayAddress;
+  return !ga || !gb || String(ga).toLowerCase() === String(gb).toLowerCase();
 }
 
 /** Variables of a write / force / release (parameters.items[].path, .paths, .all); null for other tools. */
