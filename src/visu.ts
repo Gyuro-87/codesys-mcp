@@ -552,11 +552,18 @@ export function formatVisualization(raw: RawVisualization, includeDefaults: bool
   return `Visualization ${raw.path}: ${raw.elements.length} element(s)\n${JSON.stringify(visualizationBody(raw, includeDefaults), null, 2)}`;
 }
 
-interface Change { field: string; old: unknown; new: unknown }
+/** warning: CODESYS stored another value than asked, or changed a field not asked for (scale end re-rounding). */
+interface Change { field: string; old: unknown; new: unknown; warning?: string }
 
 function fmtChange(c: Change): string {
   const o = c.old === null || c.old === undefined ? '' : `${JSON.stringify(c.old)} -> `;
-  return `${c.field}: ${o}${JSON.stringify(c.new)}`;
+  return `${c.field}: ${o}${JSON.stringify(c.new)}${c.warning ? `  WARNING: ${c.warning}` : ''}`;
+}
+
+/** One summary line when any change carries a warning, so it is not lost in a long list. */
+function warningSummary(groups: Array<{ changes: Change[] }>): string[] {
+  const n = groups.reduce((k, g) => k + g.changes.filter((c) => c.warning).length, 0);
+  return n ? [`WARNING: ${n} value(s) differ from the request; see the lines marked WARNING (the stored value is shown).`] : [];
 }
 
 function header(path: string, dryRun: boolean, saved: boolean, backup?: string | null): string[] {
@@ -580,7 +587,7 @@ export function formatAddResult(r: AddResult): string {
     lines.push(`${r.dryRun ? 'Would add' : 'Added'} ${a.label}${a.uid ? ` uid=${a.uid}` : ''}${a.name ? ` name=${a.name}` : ''}`);
     for (const c of a.changes) lines.push(`  ${fmtChange(c)}`);
   }
-  return [...lines, ...footer(r.compileRecommended)].join('\n');
+  return [...lines, ...warningSummary(r.added), ...footer(r.compileRecommended)].join('\n');
 }
 
 export interface UpdateResult {
@@ -594,7 +601,7 @@ export function formatUpdateResult(r: UpdateResult): string {
     lines.push(`${u.element} (uid=${u.uid}): ${u.changes.length ? '' : 'unchanged'}`);
     for (const c of u.changes) lines.push(`  ${fmtChange(c)}`);
   }
-  return [...lines, ...footer(r.compileRecommended)].join('\n');
+  return [...lines, ...warningSummary(r.updated), ...footer(r.compileRecommended)].join('\n');
 }
 
 export interface DeleteResult {

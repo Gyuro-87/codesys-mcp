@@ -488,6 +488,49 @@ VU_SCALE_START = u"Scale.Scale start"
 VU_SCALE_END = u"Scale.Scale end"
 
 
+VU_SCALE_WATCH = (u"Scale.Main scale", u"Scale.Subscale", u"Scale.Scale start", u"Scale.Scale end")
+
+
+def vu_scale_effects(requested, before, after):
+    """Scale values CODESYS changed on its own: meter and bar display re-round
+    the end to start + n * main scale on every scale write. requested: the
+    props of the call; before / after: {path: number} around all writes.
+    Returns [(path, old, new, warning)] for a value not asked for that changed,
+    and for an asked number stored differently. Plain Python (unit-tested)."""
+    def num(v):
+        if isinstance(v, bool):
+            return None
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    def same(a, b):
+        return abs(a - b) <= 1e-6 * max(1.0, abs(b))  # values are .NET Single
+
+    out = []
+    for path in sorted(after):
+        now = num(after[path])
+        old = num(before.get(path))
+        if now is None:
+            continue
+        if path in requested:
+            want = num(requested[path])
+            if want is not None and not same(now, want):
+                out.append((path, old, now, u"CODESYS stored %g instead of the requested %g" % (now, want)))
+        elif old is not None and not same(now, old):
+            out.append((path, old, now, u"changed by CODESYS, not requested"))
+    return out
+
+
+def vu_change_dict(c):
+    """(path, old, new[, warning]) -> the change entry of RESULT_JSON."""
+    d = {u"field": c[0], u"old": c[1], u"new": c[2]}
+    if len(c) > 3 and c[3]:
+        d[u"warning"] = c[3]
+    return d
+
+
 def vu_scale_plan(cur_start, cur_end, props, paths, label):
     """Pure part of vu_scale_order (no CODESYS objects; unit-tested): a limit
     missing from props is compared with the element's current value. Raises
@@ -540,9 +583,10 @@ def vu_set_props(elem, props, label, visu=None):
     changes = []
     # Values before the first write: writing the start or the main scale
     # re-rounds the end at once, and the change list must show the start state.
+    # All scale values, also those not in props: CODESYS re-rounds the end.
     initial = {}
-    for path in (u"Scale.Main scale", VU_SCALE_START, VU_SCALE_END):
-        if path in props:
+    if any(p in props for p in VU_SCALE_WATCH):
+        for path in VU_SCALE_WATCH:
             try:
                 initial[path] = vu_value(elem.get_property(path))
             except Exception:
@@ -614,6 +658,19 @@ def vu_set_props(elem, props, label, visu=None):
             except Exception:
                 value = float(value)
         changes.append((path, initial.get(path, old), value))
+    if initial:
+        final = {}
+        for path in initial:
+            try:
+                final[path] = vu_value(elem.get_property(path))
+            except Exception:
+                pass
+        for path, old, now, warning in vu_scale_effects(props, initial, final):
+            idx = [i for i, c in enumerate(changes) if c[0] == path]
+            if idx:
+                changes[idx[0]] = (path, changes[idx[0]][1], now, warning)
+            else:
+                changes.append((path, old, now, warning))
     return changes
 
 

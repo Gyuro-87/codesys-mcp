@@ -128,9 +128,12 @@ An element that fails its probe is left out of the release; the others ship.
   `vu_scale_plan` writes `Scale.Main scale` first, then start / end in the safe order; the change list shows the value
   before the first write as "old". Unit test: `tests/unit/scale-plan.test.ts` (runs the Python function with CPython,
   skipped without Python). The single-limit check compares with the current other limit (update) or the catalog
-  default (add).
+  default (add). The reply warns about every scale value CODESYS stored differently from the request or changed
+  without being asked (`vu_scale_effects`): live, main scale 25 -> 30 alone gave `Scale.Scale end: 100 -> 120  WARNING:
+  changed by CODESYS, not requested`, main scale 30 with end 100 gave `WARNING: CODESYS stored 120 instead of the
+  requested 100`.
 - **Scale limits and variables:** not possible (constants). Listed in the README limits.
-- **E4 (empty project `VisuE4`, Control Win V3 x64 3.5.20.50):** no missing-library error can occur through the tools.
+- **E4 (new empty test project, Control Win V3 x64 3.5.20.50):** no missing-library error can occur through the tools.
   The first visualization of an application makes CODESYS add every visualization library, `VisuElemMeter`,
   `VisuElemsSpecialControls` and `VisuElemsWinControls` included; the six types compile with 0 errors (warnings
   "Missing element configuration" only while unbound). With `VisuElemMeter` removed from both library managers, adding
@@ -151,7 +154,7 @@ An element that fails its probe is left out of the release; the others ship.
 | N8 | Unknown property path | Error with suggestions, nothing changed |
 | N9 | Add a `TextField`, `CheckBox`, `ComboBox`, `WebBrowser` | Same result as in 0.17.0 (regression for 1.3) |
 
-**Smoke result (2026-12-24, project `VisuE4`, visualization `VIS_Smoke`, variables in `PLC_PRG`, download and run on
+**Smoke result (2026-12-24, new empty test project, visualization `VIS_Smoke`, variables in `PLC_PRG`, download and run on
 the local Control Win 127.0.0.1, WebVisu read with headless Edge):**
 
 | # | Result |
@@ -160,7 +163,7 @@ the local Control Win 127.0.0.1, WebVisu read with headless Edge):**
 | N2 | Pass: 0 errors, no warning from `VIS_Smoke` |
 | N3 | Pass: the second element of each type has its own limits, the first keeps the defaults |
 | N4 | Pass: needles and bars follow `write_variable` (40 / 60 / 75 / 30); the 90 / 180 / 360 meters differ, changed scales (-50..150, 0..200, 10..90, 0..50) are drawn |
-| N5 | Pass with a note: spin box up arrow +1 / +2 per click, `read_variable` follows and stops at the maximum; slider display follows the variable, and a click on the track sets it (`Move to click` = TRUE: 70 within 20..80.5). A drag with synthetic CDP mouse or touch events did not move the thumb; not seen as a tool defect (the thumb never received the drag), check by hand in a real browser |
+| N5 | Pass: spin box up arrow +1 / +2 per click, `read_variable` follows and stops at the maximum; slider display follows the variable, and a click on the track sets it (`Move to click` = TRUE: 70 within 20..80.5). A drag with synthetic CDP mouse or touch events did not move the thumb; dragging by hand in a real browser works (checked by the maintainer) |
 | N6 | Pass (spin box only): interval and maximum bound to `PLC_PRG.iSpinStep` / `iSpinMax`; raising the maximum 20 -> 30 and the step 2 -> 5 at runtime changed the clicks to +2 up to 21, then +5 to 26 |
 | N7 | Pass: `dryRun` lists only the given fields, the real run changes only them (`get_visualization`) |
 | N8 | Pass: unknown path refused with a suggestion where one exists, nothing changed; start >= end against the current end refused; a meter-only path on the spin box refused |

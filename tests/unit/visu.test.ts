@@ -233,6 +233,16 @@ describe('visu formatting', () => {
     expect(upd).toContain('Backup: C:/b.export');
     expect(upd).toContain('Position.X: 1 -> 2');
     expect(upd).toContain('Compile recommended');
+    expect(upd).not.toContain('WARNING');
+    const warned = formatUpdateResult({
+      path: 'A/VIS', dryRun: false, saved: true, backup: 'b', compileRecommended: true,
+      updated: [{ uid: 'u', element: 'm', changes: [
+        { field: 'Scale.Main scale', old: 25, new: 30 },
+        { field: 'Scale.Scale end', old: 100, new: 120, warning: 'changed by CODESYS, not requested' },
+      ] }],
+    });
+    expect(warned).toContain('Scale.Scale end: 100 -> 120  WARNING: changed by CODESYS, not requested');
+    expect(warned).toContain('WARNING: 1 value(s) differ from the request');
     const del = formatDeleteResult({
       path: 'A/VIS', dryRun: false, saved: true, backup: 'b', compileRecommended: true,
       removed: [{ uid: 'u', name: 'x', typeName: 'VisuFbCheckbox' }], remaining: 3,

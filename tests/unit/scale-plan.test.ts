@@ -55,3 +55,41 @@ describe.skipIf(!python)('vu_scale_plan (update: current values of the element)'
     expect(plan(0, 100, { [S]: 'GVL.rMin' }, [S])).toEqual([S]);
   });
 });
+
+const effectsStart = utils.indexOf('def vu_scale_effects(');
+const effectsSource = utils.slice(effectsStart, utils.indexOf('\ndef ', effectsStart + 1));
+
+type Effect = [string, number | null, number, string];
+function effects(requested: Record<string, unknown>, before: Record<string, number>, after: Record<string, number>): Effect[] {
+  const code = `${effectsSource}
+import json, sys
+a = json.loads(sys.stdin.read())
+print(json.dumps(vu_scale_effects(a["r"], a["b"], a["a"])))
+`;
+  const r = spawnSync(python!, ['-I', '-c', code], { input: JSON.stringify({ r: requested, b: before, a: after }), encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(r.stderr);
+  return JSON.parse(r.stdout);
+}
+
+const M = 'Scale.Main scale';
+
+describe.skipIf(!python)('vu_scale_effects (values CODESYS changed on its own)', () => {
+  it('warns about a field not asked for that changed (main scale alone re-rounds the end)', () => {
+    expect(effects({ [M]: 30 }, { [M]: 25, [S]: 0, [E]: 100 }, { [M]: 30, [S]: 0, [E]: 120 }))
+      .toEqual([[E, 100, 120, 'changed by CODESYS, not requested']]);
+  });
+
+  it('warns about an asked value stored differently (main scale and end together)', () => {
+    expect(effects({ [M]: 30, [E]: 100 }, { [M]: 25, [S]: 0, [E]: 100 }, { [M]: 30, [S]: 0, [E]: 120 }))
+      .toEqual([[E, 100, 120, 'CODESYS stored 120 instead of the requested 100']]);
+  });
+
+  it('stays silent when everything is stored as asked (Single precision tolerated)', () => {
+    expect(effects({ [M]: 50, [E]: 150 }, { [M]: 25, [E]: 100 }, { [M]: 50, [E]: 150 })).toEqual([]);
+    expect(effects({ [E]: 80.1 }, { [E]: 100 }, { [E]: 80.09999847 })).toEqual([]);
+  });
+
+  it('ignores non-numbers and booleans', () => {
+    expect(effects({ [E]: 'GVL.rMax', [S]: true }, { [E]: 100, [S]: 0 }, { [E]: 100, [S]: 0 })).toEqual([]);
+  });
+});

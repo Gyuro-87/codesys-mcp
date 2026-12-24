@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.0 — 2026-12-24
 
 Step 1 of `dev/SPEC_VISU_ELEMENTS.md`: meters, bar display, slider, spin box. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes E1-E4, smoke N1-N9 incl. WebVisu).
 
@@ -19,6 +19,7 @@ Step 1 of `dev/SPEC_VISU_ELEMENTS.md`: meters, bar display, slider, spin box. Li
 
 - A number is accepted for an expression property and written as a literal.
 - `update_visu_elements` checks a property against every element type that has it, not only the first one.
+- `add_visu_elements` / `update_visu_elements` warn when CODESYS stores a scale value other than the requested one, or changes one that was not requested (meter and bar display re-round the end: main scale 25 -> 30 on 0..100 stores the end as 120). The line shows the stored value and `WARNING: ...`; the reply ends with a summary line.
 - `Scale.Main scale` is written before the scale limits: meter and bar display re-round the end on every write, and a later main scale changed an end already written. The reply shows the value before the first write as the old value.
 - A single scale limit is checked against the element's other limit (update) or the catalog default (add).
 - `get_visualization` lists the label sizes that CODESYS recomputes after a scale change (`Label.Text height of labels`, `Label.Maximum text width of labels`) only with `includeDefaults`.

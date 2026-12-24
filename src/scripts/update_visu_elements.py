@@ -79,7 +79,7 @@ try:
                     changes += vu_apply_frame(primary_project, visu, e, u[u"frame"], label)
                 for a in u.get(u"addActions") or []:
                     changes.append(vu_add_action(primary_project, visu, e, a, label))
-                applied = [{u"field": c[0], u"old": c[1], u"new": c[2]} for c in changes]
+                applied = [vu_change_dict(c) for c in changes]
             results.append({u"uid": vu_uid(e), u"element": u.get(u"element"), u"changes": applied})
 
     if not dry and any(d for _, _, _, d in plan):

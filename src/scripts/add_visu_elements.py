@@ -76,7 +76,7 @@ try:
                 u"uid": vu_uid(e),
                 u"label": s.get(u"label"),
                 u"name": vu_value(e.get_property("Element name")),
-                u"changes": [{u"field": c[0], u"old": c[1], u"new": c[2]} for c in changes],
+                u"changes": [vu_change_dict(c) for c in changes],
                 u"index": idx,
             })
 
