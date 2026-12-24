@@ -1,6 +1,6 @@
 # Changelog
 
-## unreleased
+## 0.21.0 — 2026-12-24
 
 Step 2 of `dev/SPEC_ONLINE_SAFETY.md`: confirmation gate and audit log. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes G1-G5, acceptance S1-S11).
 

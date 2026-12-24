@@ -230,7 +230,7 @@ is one helper, `_online_target.py`, that reads the target and compares it before
 | G4 | Can the IP be derived from the node address or the scan data (e.g. the end of the node address = the last bytes of the IP), so that the chosen node can be checked against the requested IP (P7)? | `connect_to_device` with `ipAddress` fails with the node list and asks for `nodeAddress` whenever the node cannot be matched to the IP |
 | G5 | Download preview without a login (e.g. empty PLC): what can be read? | What cannot be read is shown as `unknown`. The preview never logs in by itself; the other gated tools need a login |
 
-**Results (2026-12-24, SP20 P5; read-only probes, no login, no download; VisuE4-type test project with Control Win V3
+**Results (2026-12-24, SP20 P5; read-only probes, no login, no download; a test project with Control Win V3
 x64, a throwaway project with Control for Raspberry Pi SL 4.14.0.0; the gateway scan also listed a Raspberry Pi on the
 network, which was not connected to):**
 
