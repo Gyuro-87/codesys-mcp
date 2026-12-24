@@ -230,6 +230,43 @@ is one helper, `_online_target.py`, that reads the target and compares it before
 | G4 | Can the IP be derived from the node address or the scan data (e.g. the end of the node address = the last bytes of the IP), so that the chosen node can be checked against the requested IP (P7)? | `connect_to_device` with `ipAddress` fails with the node list and asks for `nodeAddress` whenever the node cannot be matched to the IP |
 | G5 | Download preview without a login (e.g. empty PLC): what can be read? | What cannot be read is shown as `unknown`. The preview never logs in by itself; the other gated tools need a login |
 
+**Results (2026-12-24, SP20 P5; read-only probes, no login, no download; VisuE4-type test project with Control Win V3
+x64, a throwaway project with Control for Raspberry Pi SL 4.14.0.0; the gateway scan also listed a Raspberry Pi on the
+network, which was not connected to):**
+
+- **G1: identifiable offline.** Without a login a script reads: project path; device name, device GUID,
+  `get_device_identification()` (`type=4096, Id='0000 0004', Version='3.5.20.50'`), `get_address()` (node address,
+  `'0001'`; empty before the first connect), `get_gateway()` (GUID; gateway `Gateway-1`, `config_params`
+  `{0: 'localhost', 1: 1217}`); application name and GUID; `get_simulation_mode()`. The gateway scan gives per node
+  `device_name` (host name), `type_name`, `vendor_name`, `device_id` and `address`. The scan `device_id` encodes the
+  version as an integer: `Id='4', Version='50664498'` = `0x03051432` = 3.5.20.50, the same device as the project
+  (type 4096, id 4); the Raspberry Pi answered `type=4102, Id='16', Version='68091904'` (`0x040F0000` = 4.15.0.0). So
+  a node can be checked against the project device (type and id) before a login. No runtime identity beyond the scan
+  is readable without a login.
+- **G2: readable on both.** The getter is `get_simulation_mode()` (there is no `is_simulation_mode`; pitfall 11 came
+  from probing that name). Control Win V3 x64: `False`. Control for Raspberry Pi SL: `False`, after
+  `set_simulation_mode(True)` `True`, back `False`. A value that cannot be read stays `unknown` (3.2).
+- **G3: Claude Code ignores `destructiveHint`.** Per the Claude Code docs, `readOnlyHint` only lets read-only calls run
+  in parallel and `destructiveHint` / `openWorldHint` are not used for permissions. What forces a prompt: (a) an `ask`
+  rule in the settings, e.g. `"ask": ["mcp__codesys__write_variable", ...]` - rules are evaluated deny, then ask, then
+  allow, and an ask rule prompts even when an allow rule also matches; (b) a tool marked by the server with
+  `_meta["anthropic/requiresUserInteraction"]: true`, which prompts on every call, also in `auto` and
+  `bypassPermissions` mode, without a "don't ask again" option. The annotations are still set (other clients use them).
+- **G4: the IP cannot be derived from the node address.** The local runtime behind the `localhost` gateway has node
+  `0001` (no IP in it). A UDP node holds only the host part of the IP under the subnet mask plus driver bits: the
+  Raspberry Pi at 192.168.100.50/24 is `0301.3032` (low byte `0x32` = 50, `0x30` is not 100), the example in
+  CLAUDE.md 192.168.83.247 is `0301.B0F7` (`0xF7` = 247, `0xB0` is not 83). The mask is known only to the gateway,
+  so a match of the last byte is a hint, not a proof. Consequence (P7): `connect_to_device` with `ipAddress` and without
+  `nodeAddress` fails with the node list (name, type, address, and a mark where the last byte matches the IP), also when
+  the scan finds a single node (it is not necessarily the requested IP). In addition the chosen node's scan `device_id` (type, id) must match the project
+  device; a mismatch is an error (a Control Win project never logs in to a Raspberry Pi).
+- **G5: without a login almost nothing is known.** `create_online_application` works; `is_logged_in = False`,
+  `application_state` and `operation_state` are `none`, `get_forced_expressions()` and `get_prepared_expressions()`
+  return **empty lists** (not an error, so "no forces" cannot be told from "unknown" without a login), `read_value`
+  raises "Application not logged in." The download preview without a login therefore shows the offline target (G1) and
+  `state: unknown`, `forces: unknown`, and for `mode=auto` "online change if possible, else full download". It never
+  logs in by itself; the other gated tools refuse without a login.
+
 ### 3.8 Acceptance
 
 | # | Check | Expected |
