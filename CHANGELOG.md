@@ -9,6 +9,7 @@ Preparation of step 1 of `dev/SPEC_VISU_ELEMENTS.md` (meters, bar display, slide
 - Named templates (`TPL_<Type>`): template elements found by element name, for variants that share a CODESYS type name.
 - `dev/visu-probe-elements.py`: probes for the new element types and for removing input actions.
 - Property kind `number` for .NET `Single` values (scale limits of meter, bar display and slider). They were read as `complex` and could not be written; the value is now written as `System.Single` (a Python number is converted through text with the IDE culture, and `100.0` became 0 on a decimal-comma system).
+- A `number` write reports the stored value: meter and bar display round the scale end up to start + n * main scale (`150.5` -> `175` with main scale 25).
 - A scale start that is not less than the scale end is refused before writing (CODESYS answers it with a modal dialog that blocks the call); when both change, they are written in an order that never passes through such a state.
 - Spin box paths `Value range.Minimum value`, `Value range.Maximum value` and `Interval` (expressions under group nodes without display text, missed by the tree walk).
 

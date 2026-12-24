@@ -581,7 +581,14 @@ def vu_set_props(elem, props, label, visu=None):
                 elem.set_property(path, value)
         except Exception as e:
             raise ValueError("%s: cannot set '%s' = %r: %s" % (label, path, value, e))
-        changes.append((path, old, float(value) if isinstance(value, System.Single) else value))
+        if isinstance(value, System.Single):
+            # Meter and bar display round the scale end up to start + n *
+            # main scale (150.5 -> 175 with main scale 25); report what is stored.
+            try:
+                value = float(elem.get_property(path))
+            except Exception:
+                value = float(value)
+        changes.append((path, old, value))
     return changes
 
 

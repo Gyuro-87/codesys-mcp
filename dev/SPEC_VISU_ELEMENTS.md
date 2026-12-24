@@ -102,7 +102,9 @@ An element that fails its probe is left out of the release; the others ship.
   was `complex` and could not be written), `vu_set_props` writes `System.Single`, and start >= end is refused before
   writing (`validateScale` in `src/visu.ts` when both values are known, `vu_scale_order` in the script against the
   current values, also in `dryRun`); when both change, the order of the two writes avoids an intermediate start >= end.
-  Not yet live-verified.
+  Live-verified on meter, bar and slider copies (decimals, 0..100 -> -50..-10.25 -> 200..300, refusals, no dialog).
+  **Meter and bar display round the scale end up** to start + n * main scale (`150.5` -> `175` with main scale 25,
+  `-10.25` -> `0` from start `-50`); the slider stores the value as given. The change list reports the stored value.
 - **E2, spin box:** `Value range.Minimum value`, `Value range.Maximum value` (template: empty, no member) and `Interval`
   (template: `'1'`) are expressions; constants and variables both work through `set_property` and read back unchanged.
   A Python number is stored as a number, not as text, so 1.3 d (number -> literal string) is needed for them. No
