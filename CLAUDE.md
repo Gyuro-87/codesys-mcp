@@ -164,6 +164,10 @@ After TS edits: `/mcp` reconnect required (the host has the compiled JS in memor
 
 Release: pick the version by semver: any new feature (new tool, parameter or user-facing behavior) bumps the minor version (`0.7.x` -> `0.8.0`); only a fixes-only release bumps the patch. Bump `version` in `package.json` (and `package-lock.json`), move the CHANGELOG `unreleased` section to the version with its date, commit, then tag `vX.Y.Z` and push the commit and the tag to `mine`. The running server reports the version from `package.json`.
 
+- Release commit: `chore(release): X.Y.Z - <short summary>`.
+- Annotated tag: `git tag -a vX.Y.Z -m "X.Y.Z: <short summary>"` (the tag subject becomes the release title).
+- The GitHub Release is made by `.github/workflows/release.yml` from the CHANGELOG section `## X.Y.Z` when the tag is pushed (a manual run creates the missing releases of all version tags). After the push, check that the release exists.
+
 Smoke-test recipe for live verification: `dev/SMOKE_TEST.md`.
 
 ## Working preferences
