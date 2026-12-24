@@ -6506,6 +6506,11 @@
      "expression": true, 
      "kind": "expression", 
      "path": "Absolute movement.Scaling"
+    }, 
+    {
+     "expression": true, 
+     "kind": "expression", 
+     "path": "Page size"
     }
    ], 
    "source": "template", 

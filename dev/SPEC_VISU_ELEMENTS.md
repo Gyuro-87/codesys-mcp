@@ -1,7 +1,7 @@
 # Spec: visualization elements and input action editing (0.18.0 - 0.19.0)
 
-Status: **reviewed 2026-12-24** (decisions in the last section). Step 1: code written; templates made, probes E1-E3
-done (results in 1.4); catalog entries, E4 and the live smoke are open. Step 2: A1 no, A2 read part done; A2 write and
+Status: **reviewed 2026-12-24** (decisions in the last section). Step 1: **done 2026-12-24** (probes E1-E4 and
+smoke N1-N9 in 1.4 / 1.5, live on SP20 P5 with CODESYS Control Win V3 x64). Step 2: A1 no, A2 read part done; A2 write and
 A3-A5 open.
 Target: CODESYS V3.5 SP20 Patch 5. Based on 0.17.0.
 
@@ -117,7 +117,25 @@ An element that fails its probe is left out of the release; the others ship.
   `m_nIsotropicType`; bar `Label.Label`, `Label.Font.*`, `Colors.Use gradient color for bar`; spin box `Font.*`,
   `Text properties.Individual text properties.*`, most of `Color variables.*`; all: `Position.Angle`,
   `Absolute movement.Interior rotation`.
-- **E4:** open.
+- **E3, slider:** `Page size` (hidden member `m_prPageSize`, expression, default empty) collides with `Variable` in the
+  walk; added by hand like the spin box paths.
+- **Template text "Zeigerinstrument":** the three meter templates carried this German text in an orphan member
+  (no node in the description tree, so `get_property` cannot reach it). It was cleared in the templates through the
+  object manager (`GetObjectToModify` -> `VisualElemList` -> member `Value = ''`) and the catalog regenerated; the
+  template export no longer contains it.
+- **Scale write order:** meter and bar display re-round the end on every write of start, end or main scale, so a main
+  scale written after the end changes the end once more (seen in N1: end 100, main 20 -> 30 stored the end as 120).
+  `vu_scale_plan` writes `Scale.Main scale` first, then start / end in the safe order; the change list shows the value
+  before the first write as "old". Unit test: `tests/unit/scale-plan.test.ts` (runs the Python function with CPython,
+  skipped without Python). The single-limit check compares with the current other limit (update) or the catalog
+  default (add).
+- **Scale limits and variables:** not possible (constants). Listed in the README limits.
+- **E4 (empty project `VisuE4`, Control Win V3 x64 3.5.20.50):** no missing-library error can occur through the tools.
+  The first visualization of an application makes CODESYS add every visualization library, `VisuElemMeter`,
+  `VisuElemsSpecialControls` and `VisuElemsWinControls` included; the six types compile with 0 errors (warnings
+  "Missing element configuration" only while unbound). With `VisuElemMeter` removed from both library managers, adding
+  a meter made CODESYS add it back at once. Oddity: with the library removed and before that add, the compile reported
+  0 errors and 0 warnings, the visualization code was apparently skipped without a message.
 
 ### 1.5 Acceptance
 
@@ -133,7 +151,22 @@ An element that fails its probe is left out of the release; the others ship.
 | N8 | Unknown property path | Error with suggestions, nothing changed |
 | N9 | Add a `TextField`, `CheckBox`, `ComboBox`, `WebBrowser` | Same result as in 0.17.0 (regression for 1.3) |
 
-Unit tests: `tests/unit/named-templates.test.ts` (with an invented catalog).
+**Smoke result (2026-12-24, project `VisuE4`, visualization `VIS_Smoke`, variables in `PLC_PRG`, download and run on
+the local Control Win 127.0.0.1, WebVisu read with headless Edge):**
+
+| # | Result |
+|---|---|
+| N1 | Pass: 12 elements (two per type), all bound, backup path in the reply |
+| N2 | Pass: 0 errors, no warning from `VIS_Smoke` |
+| N3 | Pass: the second element of each type has its own limits, the first keeps the defaults |
+| N4 | Pass: needles and bars follow `write_variable` (40 / 60 / 75 / 30); the 90 / 180 / 360 meters differ, changed scales (-50..150, 0..200, 10..90, 0..50) are drawn |
+| N5 | Pass with a note: spin box up arrow +1 / +2 per click, `read_variable` follows and stops at the maximum; slider display follows the variable, and a click on the track sets it (`Move to click` = TRUE: 70 within 20..80.5). A drag with synthetic CDP mouse or touch events did not move the thumb; not seen as a tool defect (the thumb never received the drag), check by hand in a real browser |
+| N6 | Pass (spin box only): interval and maximum bound to `PLC_PRG.iSpinStep` / `iSpinMax`; raising the maximum 20 -> 30 and the step 2 -> 5 at runtime changed the clicks to +2 up to 21, then +5 to 26 |
+| N7 | Pass: `dryRun` lists only the given fields, the real run changes only them (`get_visualization`) |
+| N8 | Pass: unknown path refused with a suggestion where one exists, nothing changed; start >= end against the current end refused; a meter-only path on the spin box refused |
+| N9 | Pass: `TextField`, `CheckBox`, `ComboBox`, `WebBrowser` added and compiled. Note: a `ComboBox` without `Data array` fails to compile (`__TYPEOF needs exactly 1 operand`); bind it before compiling. Same template clearing as 0.17.0 |
+
+Unit tests: `tests/unit/named-templates.test.ts` (with an invented catalog), `tests/unit/scale-plan.test.ts`.
 
 ## Step 2 (0.19.0): removing and editing input actions
 

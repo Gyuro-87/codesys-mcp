@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Preparation of step 1 of `dev/SPEC_VISU_ELEMENTS.md` (meters, bar display, slider, spin box). The new element types are not in the catalog yet; not live-verified.
+Step 1 of `dev/SPEC_VISU_ELEMENTS.md`: meters, bar display, slider, spin box. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes E1-E4, smoke N1-N9 incl. WebVisu).
 
 ### Added
 
@@ -11,12 +11,18 @@ Preparation of step 1 of `dev/SPEC_VISU_ELEMENTS.md` (meters, bar display, slide
 - Property kind `number` for .NET `Single` values (scale limits of meter, bar display and slider). They were read as `complex` and could not be written; the value is now written as `System.Single` (a Python number is converted through text with the IDE culture, and `100.0` became 0 on a decimal-comma system).
 - A `number` write reports the stored value: meter and bar display round the scale end up to start + n * main scale (`150.5` -> `175` with main scale 25).
 - A scale start that is not less than the scale end is refused before writing (CODESYS answers it with a modal dialog that blocks the call); when both change, they are written in an order that never passes through such a state.
+- Element types `Meter90`, `Meter180`, `Meter360`, `BarDisplay`, `Slider`, `SpinBox` (catalog entries and templates).
+- Slider path `Page size` (hidden member, missed by the tree walk like the spin box paths).
 - Spin box paths `Value range.Minimum value`, `Value range.Maximum value` and `Interval` (expressions under group nodes without display text, missed by the tree walk).
 
 ### Changed
 
 - A number is accepted for an expression property and written as a literal.
 - `update_visu_elements` checks a property against every element type that has it, not only the first one.
+- `Scale.Main scale` is written before the scale limits: meter and bar display re-round the end on every write, and a later main scale changed an end already written. The reply shows the value before the first write as the old value.
+- A single scale limit is checked against the element's other limit (update) or the catalog default (add).
+- `get_visualization` lists the label sizes that CODESYS recomputes after a scale change (`Label.Text height of labels`, `Label.Maximum text width of labels`) only with `includeDefaults`.
+- The meter templates no longer carry the German default text "Zeigerinstrument" (an orphan member without a property path).
 - `dev/visu-catalog-gen.py` adds or refreshes only the named templates by default, keeps the other catalog entries and refreshes the template export. `FULL = True` walks all types as before.
 
 ## 0.17.0 — 2026-12-14

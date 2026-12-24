@@ -63,6 +63,7 @@ TYPE_EXTRA_PATHS = {
         "Value range.Maximum value",
         "Interval",
     ],
+    "VisuFbElemSlider": ["Page size"],
 }
 
 

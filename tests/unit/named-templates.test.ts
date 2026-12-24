@@ -85,6 +85,12 @@ describe('named templates', () => {
     expect(el.properties as object).not.toHaveProperty('Scale.Scale end');
   });
 
+  it('lists the recomputed label sizes only with includeDefaults', () => {
+    const r = raw({ typeName: 'T_Bar', elementName: 'Bar', properties: { 'Label.Text height of labels': 15, 'Label.Maximum text width of labels': 38 } });
+    expect(shapeElement(r, false).properties).toEqual({});
+    expect(shapeElement(r, true).properties).toHaveProperty('Label.Text height of labels', 15);
+  });
+
   it('accepts an update value that fits one of the types with that path', () => {
     const ok = prepareUpdates([{ element: 'a', props: { Mode: 'B', Limit: 5 } }]);
     expect(ok[0].props).toEqual({ Mode: 'B', Limit: 5 });

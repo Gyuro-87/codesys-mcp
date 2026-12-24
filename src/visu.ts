@@ -479,8 +479,10 @@ export interface RawVisualization {
 /** Reported as dedicated fields (or implied by 'type'), not under properties. */
 const HIDDEN_PATHS = new Set(['Position.X', 'Position.Y', 'Position.Width', 'Position.Height', 'Element name', 'Type of element']);
 
-/** Follow from the position (rotation center); only listed with includeDefaults. */
-const DERIVED_PATHS = new Set(['Center.X', 'Center.Y']);
+/** Follow from other properties (rotation center, scale labels); only listed with includeDefaults. */
+const DERIVED_PATHS = new Set(['Center.X', 'Center.Y',
+  // Meter / bar display: CODESYS recomputes them from the scale labels after a scale change.
+  'Label.Text height of labels', 'Label.Maximum text width of labels']);
 
 /** Placeholder CODESYS shows for an unset color toggle (= use the tap/toggle variable). */
 const TOGGLE_PLACEHOLDER = '<toggle/tap variable>';

@@ -198,6 +198,8 @@ VU_TYPE_EXTRA_PATHS = {
     # get_property does not know), the interval to 'Variable' (the main
     # variable wins). Probe 2026-12-24, SP20 P5.
     u"VisuFbElemSpinControl": (u"Value range.Minimum value", u"Value range.Maximum value", u"Interval"),
+    # Slider: m_prPageSize.Variable also collapses to 'Variable'.
+    u"VisuFbElemSlider": (u"Page size",),
 }
 
 
@@ -486,6 +488,33 @@ VU_SCALE_START = u"Scale.Scale start"
 VU_SCALE_END = u"Scale.Scale end"
 
 
+def vu_scale_plan(cur_start, cur_end, props, paths, label):
+    """Pure part of vu_scale_order (no CODESYS objects; unit-tested): a limit
+    missing from props is compared with the element's current value. Raises
+    on start >= end; returns paths with the two limits in a safe order."""
+    start_key, end_key = u"Scale.Scale start", u"Scale.Scale end"
+    new_start = props.get(start_key, cur_start)
+    new_end = props.get(end_key, cur_end)
+    try:
+        new_start, new_end = float(new_start), float(new_end)
+    except (TypeError, ValueError):
+        return paths  # not a number: the write reports it
+    if new_start >= new_end:
+        raise ValueError("%s: '%s' (%s) must be less than '%s' (%s)." % (
+            label, start_key, new_start, end_key, new_end))
+    if start_key in props and end_key in props:
+        paths = [p for p in paths if p not in (start_key, end_key)]
+        pair = [start_key, end_key] if new_start < float(cur_end) else [end_key, start_key]
+        paths = pair + paths
+    # Meter and bar display round the end up to start + n * main scale on
+    # every write: the main scale goes first, or a later main scale change
+    # would move an end that was already written (and reported).
+    main_key = u"Scale.Main scale"
+    if main_key in paths:
+        paths = [main_key] + [p for p in paths if p != main_key]
+    return paths
+
+
 def vu_scale_order(elem, props, paths, label):
     """Scale start / end (System.Single on meter, bar, slider): CODESYS opens
     a modal dialog when a write leaves start >= end, which blocks the call.
@@ -500,20 +529,7 @@ def vu_scale_order(elem, props, paths, label):
         return paths  # the type has no such pair; the write reports the path
     if not isinstance(cur_start, _VU_NET_FLOATS) or not isinstance(cur_end, _VU_NET_FLOATS):
         return paths
-    new_start = props.get(VU_SCALE_START, cur_start)
-    new_end = props.get(VU_SCALE_END, cur_end)
-    try:
-        new_start, new_end = float(new_start), float(new_end)
-    except (TypeError, ValueError):
-        return paths  # not a number: the write reports it
-    if new_start >= new_end:
-        raise ValueError("%s: '%s' (%s) must be less than '%s' (%s)." % (
-            label, VU_SCALE_START, new_start, VU_SCALE_END, new_end))
-    if VU_SCALE_START in props and VU_SCALE_END in props:
-        paths = [p for p in paths if p not in (VU_SCALE_START, VU_SCALE_END)]
-        pair = [VU_SCALE_START, VU_SCALE_END] if new_start < float(cur_end) else [VU_SCALE_END, VU_SCALE_START]
-        paths = pair + paths
-    return paths
+    return vu_scale_plan(float(cur_start), float(cur_end), props, paths, label)
 
 
 def vu_set_props(elem, props, label, visu=None):
@@ -522,6 +538,15 @@ def vu_set_props(elem, props, label, visu=None):
     written through the object manager (needs visu). Order: vu_prop_order,
     then vu_scale_order."""
     changes = []
+    # Values before the first write: writing the start or the main scale
+    # re-rounds the end at once, and the change list must show the start state.
+    initial = {}
+    for path in (u"Scale.Main scale", VU_SCALE_START, VU_SCALE_END):
+        if path in props:
+            try:
+                initial[path] = vu_value(elem.get_property(path))
+            except Exception:
+                pass
     for path in vu_scale_order(elem, props, vu_prop_order(props), label):
         value = props[path]
         if path in VU_LAZY_MEMBERS:
@@ -588,7 +613,7 @@ def vu_set_props(elem, props, label, visu=None):
                 value = float(elem.get_property(path))
             except Exception:
                 value = float(value)
-        changes.append((path, old, value))
+        changes.append((path, initial.get(path, old), value))
     return changes
 
 
