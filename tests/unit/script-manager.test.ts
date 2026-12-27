@@ -94,7 +94,7 @@ describe('ScriptManager', () => {
     );
     // ensure_project_open content should appear before open_project content
     const ensureIdx = result.indexOf('def ensure_project_open');
-    const openIdx = result.indexOf('Project Opened');
+    const openIdx = result.indexOf('SCRIPT_SUCCESS: Project opened');
     expect(ensureIdx).toBeGreaterThan(-1);
     expect(openIdx).toBeGreaterThan(-1);
     expect(ensureIdx).toBeLessThan(openIdx);

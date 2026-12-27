@@ -9,7 +9,7 @@ import * as os from 'os';
 import { spawn, ChildProcess } from 'child_process';
 import { v4 as uuidv4 } from 'uuid';
 import { LauncherConfig, LauncherStatus, CodesysState, IpcResult, ScriptExecutor } from './types';
-import { IpcClient, DEFAULT_IPC_CONFIG } from './ipc';
+import { IpcClient, DEFAULT_IPC_CONFIG, RunningCommand, LateResult } from './ipc';
 import { ScriptManager } from './script-manager';
 import { launcherLog } from './logger';
 import { checkPidIdentity, checkPidIdentityAsync } from './process-check';
@@ -24,7 +24,103 @@ const READY_TIMEOUT_MS = Number(process.env.CODESYS_MCP_READY_TIMEOUT_MS) > 0
   : 180_000;
 const READY_POLL_MS = 500;
 const SHUTDOWN_WAIT_MS = 5_000;
-const HEALTH_CHECK_INTERVAL_MS = 5_000;
+// No exit event when CODESYS is started outside our process tree: the health
+// check is what notices a dead CODESYS, so it runs more often than before.
+const HEALTH_CHECK_INTERVAL_MS = 2_000;
+const UNSAVED_CHECK_TIMEOUT_MS = 15_000;
+
+/**
+ * What shutdown() does with unsaved changes (0.23.0, spec 2.1):
+ * - refuse: nothing is closed when a project has unsaved changes (or the check gets no answer);
+ * - save: save them, then close; nothing is closed if a save fails;
+ * - discard: close without saving (also when the check gets no answer);
+ * - keep: the server stops by itself: CODESYS stays open when anything is unsaved or unknown.
+ */
+export type UnsavedMode = 'refuse' | 'save' | 'discard' | 'keep';
+
+export interface ShutdownOutcome {
+  /** CODESYS was closed. */
+  closed: boolean;
+  /** Projects with unsaved changes (before saving / discarding). */
+  unsaved: string[];
+  /** false: the unsaved check got no answer (busy, dialog, no watcher). */
+  checked: boolean;
+  /** Why CODESYS was not closed, or what was saved. */
+  note: string;
+}
+
+/** Answer of the unsaved check: 'UNSAVED_JSON: {"unsaved":[...],"saved":[...],"saveError":...}'. */
+export function parseUnsavedLine(output: string): { unsaved: string[]; saved: string[]; saveError: string | null; kept: boolean } | null {
+  const m = output.match(/^UNSAVED_JSON: (.+)$/m);
+  if (!m) return null;
+  try {
+    const j = JSON.parse(m[1]);
+    return {
+      unsaved: Array.isArray(j.unsaved) ? j.unsaved.map(String) : [],
+      saved: Array.isArray(j.saved) ? j.saved.map(String) : [],
+      saveError: j.saveError ? String(j.saveError) : null,
+      kept: !!j.kept,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * IronPython: list projects with unsaved changes; with SAVE save them first;
+ * with QUIT close everything and exit CODESYS, unless GUARD and something is
+ * unsaved (then 'kept'). ASCII only.
+ */
+export function unsavedScript(opts: { save: boolean; quit: boolean; guard: boolean }): string {
+  return `
+import sys, json
+import scriptengine as se
+SAVE = ${opts.save ? 'True' : 'False'}
+QUIT = ${opts.quit ? 'True' : 'False'}
+GUARD = ${opts.guard ? 'True' : 'False'}
+def _p(p):
+    try:
+        return p.path
+    except Exception:
+        return '?'
+unsaved = []
+for p in list(se.projects.all):
+    try:
+        d = p.dirty
+    except Exception:
+        d = True
+    if d:
+        unsaved.append(_p(p))
+saved = []
+save_error = None
+if SAVE:
+    for p in list(se.projects.all):
+        try:
+            if p.dirty:
+                p.save()
+                saved.append(_p(p))
+        except Exception as e:
+            save_error = '%s: %s' % (_p(p), e)
+            break
+kept = False
+if QUIT and (save_error is not None or (GUARD and unsaved and not SAVE)):
+    kept = True
+print('UNSAVED_JSON: ' + json.dumps({'unsaved': unsaved, 'saved': saved, 'saveError': save_error, 'kept': kept}, ensure_ascii=False))
+print('SCRIPT_SUCCESS')
+sys.stdout.flush()
+if QUIT and not kept:
+    for p in list(se.projects):
+        try:
+            p.close()
+        except Exception:
+            pass
+    try:
+        se.system.exit()
+    except Exception:
+        pass
+sys.exit(0)
+`;
+}
 
 export class CodesysLauncher implements ScriptExecutor {
   private config: LauncherConfig;
@@ -106,6 +202,7 @@ export class CodesysLauncher implements ScriptExecutor {
       this.ipcClient.setDialogProbe(() => this.findDialog());
       this.ipcClient.setDeathProbe(() => this.deathReason());
       await this.ipcClient.ensureDirectories();
+      await this.ipcClient.cleanStaleFiles();
       this.pid = chosen.pid;
       this.process = null; // we didn't spawn it; no ChildProcess handle
       this.startedAt = chosen.mtime;
@@ -252,37 +349,59 @@ export class CodesysLauncher implements ScriptExecutor {
 
     launcherLog.info(`Spawning: ${this.config.codesysPath} ${codesysArgs.join(' ')}`);
 
-    // Spawn CODESYS detached with UI visible
-    this.process = spawn(this.config.codesysPath, codesysArgs, {
-      detached: true,
-      shell: false,
-      windowsVerbatimArguments: true,
-      // Verbatim mode does not quote argv[0] either; the exe path has spaces.
-      argv0: `"${this.config.codesysPath}"`,
-      windowsHide: false,
-      stdio: 'ignore',
-      cwd: codesysDir,
-    });
-
-    this.pid = this.process.pid ?? null;
-    this.process.unref();
-
-    launcherLog.info(`CODESYS spawned with PID ${this.pid}`);
-
-    // Handle process exit
-    this.process.on('exit', (code) => {
-      launcherLog.warn(`CODESYS process exited with code ${code}`);
-      if (this.state !== 'stopping') {
-        this.lastError = `CODESYS exited unexpectedly (code ${code})`;
-        this.setState('error');
-      }
-      this.pid = null;
+    // Outside our process tree (probe L3): Claude Code ends the whole tree of
+    // the server on /mcp and on exit, which killed CODESYS with unsaved work.
+    // Started through a short-lived PowerShell, CODESYS has no living parent in
+    // the tree and survives; the next server adopts it.
+    const outside = process.platform === 'win32'
+      ? await spawnOutsideTree(this.config.codesysPath, codesysArgs, codesysDir)
+      : null;
+    if (outside !== null) {
       this.process = null;
-    });
+      this.pid = outside;
+      launcherLog.info(`CODESYS started outside the server's process tree, PID ${this.pid}`);
+    } else {
+      if (process.platform === 'win32') {
+        launcherLog.warn('Could not start CODESYS outside the process tree; it ends with the server (/mcp, exit).');
+      }
+      // Spawn CODESYS detached with UI visible
+      this.process = spawn(this.config.codesysPath, codesysArgs, {
+        detached: true,
+        shell: false,
+        windowsVerbatimArguments: true,
+        // Verbatim mode does not quote argv[0] either; the exe path has spaces.
+        argv0: `"${this.config.codesysPath}"`,
+        windowsHide: false,
+        stdio: 'ignore',
+        cwd: codesysDir,
+      });
+
+      this.pid = this.process.pid ?? null;
+      this.process.unref();
+
+      launcherLog.info(`CODESYS spawned with PID ${this.pid}`);
+
+      // Handle process exit
+      this.process.on('exit', (code) => {
+        launcherLog.warn(`CODESYS process exited with code ${code}`);
+        if (this.state !== 'stopping') {
+          this.lastError = `CODESYS exited unexpectedly (code ${code})`;
+          this.setState('error');
+        }
+        this.pid = null;
+        this.process = null;
+      });
+    }
 
     // Poll for ready.signal
     const readyStart = Date.now();
     while (Date.now() - readyStart < READY_TIMEOUT_MS) {
+      if (this.process === null && this.pid !== null && !this.isRunning()) {
+        this.lastError = `CODESYS (PID ${this.pid}) ended before the watcher was ready`;
+        this.pid = null;
+        this.setState('error');
+        throw new Error(this.lastError);
+      }
       if (await this.ipcClient.isReady()) {
         this.setState('ready');
         this.startedAt = Date.now();
@@ -299,43 +418,69 @@ export class CodesysLauncher implements ScriptExecutor {
     throw new Error(this.lastError);
   }
 
-  /** Graceful shutdown */
-  async shutdown(): Promise<void> {
-    if (this.state === 'stopped' || this.state === 'stopping') return;
+  /** Projects with unsaved changes, or null when the check gets no answer (busy, dialog, not ready). */
+  async unsavedProjects(timeoutMs = UNSAVED_CHECK_TIMEOUT_MS): Promise<string[] | null> {
+    if (this.state !== 'ready' || !this.ipcClient) return null;
+    try {
+      const r = await this.ipcClient.sendCommand(unsavedScript({ save: false, quit: false, guard: false }), timeoutMs);
+      return parseUnsavedLine(r.output)?.unsaved ?? null;
+    } catch (err) {
+      launcherLog.warn(`Unsaved check got no answer: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
+  }
+
+  /**
+   * Shutdown. With unsaved changes, `unsaved` decides (see UnsavedMode);
+   * 'discard' is the old behaviour (close everything without saving).
+   */
+  async shutdown(unsaved: UnsavedMode = 'discard'): Promise<ShutdownOutcome> {
+    if (this.state === 'stopped' || this.state === 'stopping') {
+      return { closed: true, unsaved: [], checked: true, note: 'CODESYS was not running.' };
+    }
+
+    // Close projects and quit CODESYS via script, after the unsaved check.
+    let quitSent = false;
+    let found: string[] = [];
+    let checked = false;
+    if (this.ipcClient && this.state === 'ready') {
+      try {
+        launcherLog.info(`Sending quit script (unsaved changes: ${unsaved})...`);
+        const r = await this.ipcClient.sendCommand(
+          unsavedScript({ save: unsaved === 'save', quit: true, guard: unsaved === 'refuse' || unsaved === 'keep' }),
+          UNSAVED_CHECK_TIMEOUT_MS
+        );
+        const ans = parseUnsavedLine(r.output);
+        if (ans) {
+          checked = true;
+          found = ans.unsaved;
+          if (ans.kept) {
+            const note = ans.saveError
+              ? `Saving failed (${ans.saveError}); nothing was closed.`
+              : `Unsaved changes in ${ans.unsaved.join(', ')}; CODESYS stays open.`;
+            launcherLog.warn(`Shutdown: ${note}`);
+            return { closed: false, unsaved: ans.unsaved, checked: true, note };
+          }
+          quitSent = true;
+        }
+      } catch (err) {
+        // No result: either CODESYS quit before the result was written, or
+        // the check got no answer (busy, dialog). The process tells which.
+        launcherLog.debug(`Quit script: ${err instanceof Error ? err.message : String(err)}`);
+        await this.sleep(1_000);
+        if (!this.isRunning()) {
+          quitSent = true;
+        }
+      }
+    }
+    if (!quitSent && unsaved !== 'discard' && this.isRunning()) {
+      const note = 'The unsaved-changes check got no answer (a script still runs or a dialog is open); CODESYS stays open.';
+      launcherLog.warn(`Shutdown: ${note}`);
+      return { closed: false, unsaved: found, checked, note };
+    }
 
     this.setState('stopping');
     this.stopHealthMonitor();
-
-    // Try to close projects and quit CODESYS gracefully via script
-    if (this.ipcClient && this.state !== 'error') {
-      try {
-        launcherLog.info('Sending quit script to close projects and exit CODESYS...');
-        await this.ipcClient.sendCommand(`
-import sys
-try:
-    import scriptengine as se
-    # Close all open projects without saving (save should be done before shutdown)
-    for p in list(se.projects):
-        try:
-            p.close()
-        except:
-            pass
-    print("Projects closed")
-except:
-    pass
-# Request CODESYS to quit
-try:
-    import scriptengine as se
-    se.system.exit()
-except:
-    pass
-print("SCRIPT_SUCCESS")
-sys.exit(0)
-`, 10_000);
-      } catch {
-        launcherLog.debug('Quit script timed out or failed (expected if CODESYS exits)');
-      }
-    }
 
     // Send terminate signal to watcher
     if (this.ipcClient) {
@@ -401,6 +546,25 @@ sys.exit(0)
     this.ipcClient = null;
     this.setState('stopped');
     launcherLog.info('Shutdown complete');
+    return {
+      closed: true, unsaved: found, checked,
+      note: unsaved === 'save' && found.length ? `Saved: ${found.join(', ')}.` :
+        found.length ? `Closed without saving: ${found.join(', ')}.` : '',
+    };
+  }
+
+  /** Command still running in CODESYS after its limit (0.23.0). */
+  getRunning(): RunningCommand | null {
+    return this.ipcClient?.getRunning() ?? null;
+  }
+
+  /** Late results not shown yet (each once). */
+  takeLateResults(): LateResult[] {
+    return this.ipcClient?.takeLateResults() ?? [];
+  }
+
+  onLateResult(requestId: string, listener: (r: IpcResult) => void): void {
+    this.ipcClient?.onLateResult(requestId, listener);
   }
 
   /** Execute a script through the IPC channel */
@@ -500,4 +664,38 @@ sys.exit(0)
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
+}
+
+/**
+ * Start CODESYS through a PowerShell that exits right away, so CODESYS is not
+ * in the server's process tree (a tree kill of the server leaves it alive).
+ * Returns the CODESYS PID, or null if that failed. Windows only.
+ */
+async function spawnOutsideTree(exe: string, args: string[], cwd: string): Promise<number | null> {
+  const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const ps =
+    `$p = Start-Process -FilePath ${q(exe)} -ArgumentList ${q(args.join(' '))} ` +
+    `-WorkingDirectory ${q(cwd)} -PassThru; [Console]::Out.Write($p.Id)`;
+  const encoded = Buffer.from(ps, 'utf16le').toString('base64');
+  return new Promise((resolve) => {
+    let out = '';
+    let child: ChildProcess;
+    try {
+      child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], {
+        stdio: ['ignore', 'pipe', 'ignore'],
+        windowsHide: true,
+      });
+    } catch {
+      resolve(null);
+      return;
+    }
+    const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } resolve(null); }, 30_000);
+    child.stdout?.on('data', (d) => { out += String(d); });
+    child.on('error', () => { clearTimeout(timer); resolve(null); });
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      const pid = Number(out.trim());
+      resolve(code === 0 && Number.isInteger(pid) && pid > 0 ? pid : null);
+    });
+  });
 }

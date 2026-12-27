@@ -40,6 +40,21 @@ def atomic_write(file_path, content):
     os.rename(tmp_path, file_path)
 
 
+def read_with_retry(path):
+    """Same retry as src/scripts/watcher.py: a just-renamed file can be locked for a moment."""
+    last = None
+    for _ in range(20):
+        try:
+            with open(path, "r") as f:
+                return f.read()
+        except (IOError, OSError) as e:
+            last = e
+            if getattr(e, 'errno', None) == 2:
+                raise
+            time.sleep(0.05)
+    raise last
+
+
 def process_command(commands_dir, results_dir, command_file):
     """Process a single .command.json file."""
     command_path = os.path.join(commands_dir, command_file)
@@ -51,16 +66,18 @@ def process_command(commands_dir, results_dir, command_file):
     error = ""
 
     try:
-        with open(command_path, "r") as f:
-            command_data = json.loads(f.read())
+        command_data = json.loads(read_with_retry(command_path))
 
         script_path = command_data.get("scriptPath", "")
 
         if not os.path.exists(script_path):
             raise IOError("Script file not found: %s" % script_path)
 
-        with open(script_path, "r") as f:
-            script_code = f.read()
+        # Same start marker as src/scripts/watcher.py (0.23.0).
+        with open(os.path.join(results_dir, "%s.started" % request_id), "w") as f:
+            f.write("%f" % time.time())
+
+        script_code = read_with_retry(script_path)
 
         # Capture stdout/stderr
         old_stdout = sys.stdout
@@ -134,6 +151,12 @@ def process_command(commands_dir, results_dir, command_file):
         atomic_write(result_path, json.dumps(result_data))
     except Exception as write_err:
         sys.stderr.write("ERROR writing result: %s\n" % write_err)
+    try:
+        started = os.path.join(results_dir, "%s.started" % request_id)
+        if os.path.exists(started):
+            os.remove(started)
+    except Exception:
+        pass
 
     # Clean up
     try:

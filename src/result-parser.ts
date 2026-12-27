@@ -49,3 +49,12 @@ export function parseResultJson<T = unknown>(output: string): ParseResult<T> {
     return { ok: false, error: `RESULT_JSON parse failed: ${msg}` };
   }
 }
+
+/**
+ * Reply text when a script succeeded but its result could not be read (0.23.0, R3).
+ * Never an empty "success": the caller must not take "nothing" for "all right".
+ */
+export function unreadableResultText(reason: string, changing: boolean): string {
+  return `The script ran, but its result could not be read: ${reason}` +
+    (changing ? ' The change may have been made; check it before trying again.' : '');
+}

@@ -8,6 +8,7 @@ import * as path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { IpcConfig, IpcResult, IpcCommand, RequestId } from './types';
 import { ipcLog } from './logger';
+import { currentTool } from './call-context';
 
 /** Default IPC configuration */
 export const DEFAULT_IPC_CONFIG: Omit<IpcConfig, 'baseDir'> = {
@@ -71,6 +72,61 @@ export const DIALOG_PENDING_NOTE =
 /** Start of the error thrown when CODESYS ends while a command waits for its result. */
 export const CODESYS_GONE_PREFIX = 'CODESYS stopped while the command was running: ';
 
+/** A command whose time limit ran out while CODESYS still runs it (0.23.0, spec 2.2). */
+export interface RunningCommand {
+  requestId: string;
+  /** Tool that sent it ('server' for internal calls, or a call of an earlier server session). */
+  tool: string;
+  startedAt: number;
+  /** The limit that ran out (0 when unknown: adopted from an earlier server). */
+  timeoutMs: number;
+}
+
+/** How a command that outlived its limit ended; get_codesys_status shows each once. */
+export interface LateResult {
+  requestId: string;
+  tool: string;
+  startedAt: number;
+  finishedAt: number;
+  /** null: CODESYS ended before the result came, outcome unknown. */
+  success: boolean | null;
+  result: IpcResult | null;
+  note?: string;
+}
+
+/** Thrown when the time limit ran out while CODESYS still runs the command. */
+export class StillRunningError extends Error {
+  constructor(public readonly running: RunningCommand, detail?: string) {
+    super(
+      `Still running in CODESYS after ${Math.round(running.timeoutMs / 1000)} s: ${running.tool} ` +
+      `(started ${clock(running.startedAt)}). Its outcome is unknown, it was not cancelled.` +
+      (detail ? ` ${detail}` : '') +
+      ' New calls are refused until it ends; get_codesys_status shows when it ends and how.'
+    );
+    this.name = 'StillRunningError';
+  }
+}
+
+/** Thrown at once for a new call while an earlier command still runs in CODESYS. */
+export class BusyError extends Error {
+  constructor(public readonly running: RunningCommand) {
+    super(
+      `Refused: CODESYS is still running ${running.tool} (started ${clock(running.startedAt)}, ` +
+      `${Math.round((Date.now() - running.startedAt) / 1000)} s ago). Nothing was run. ` +
+      'Wait until it ends (get_codesys_status shows it), or answer the dialog in the IDE if one is open.'
+    );
+    this.name = 'BusyError';
+  }
+}
+
+function clock(ms: number): string {
+  return new Date(ms).toLocaleTimeString('en-GB', { hour12: false });
+}
+
+/** Marker the watcher writes into results/ when it starts a command (0.23.0). */
+export const STARTED_SUFFIX = '.started';
+const LATE_POLL_MS = 1_000;
+
 export class IpcClient {
   private config: IpcConfig;
   /** Returns a 'CODESYS dialog is open: ...' message, or null. Set by the launcher. */
@@ -82,6 +138,11 @@ export class IpcClient {
   private mutex = new AsyncMutex();
   private commandsDir: string;
   private resultsDir: string;
+  /** Command still running in CODESYS after its limit ran out; new calls are refused meanwhile. */
+  private running: RunningCommand | null = null;
+  private late: LateResult[] = [];
+  private lateListeners = new Map<string, (r: IpcResult) => void>();
+  private lateTimer: ReturnType<typeof setInterval> | null = null;
 
   setDialogProbe(
     probe: (() => Promise<string | null>) | null,
@@ -126,14 +187,145 @@ export class IpcClient {
   /**
    * Send a command to the watcher and wait for result.
    * Serialized via async mutex — only one command in-flight at a time.
+   * Refused at once (BusyError) while an earlier command still runs in CODESYS.
    */
   async sendCommand(scriptContent: string, timeoutMs?: number): Promise<IpcResult> {
+    this.refuseIfBusy();
     await this.mutex.acquire();
     try {
+      this.refuseIfBusy();
       return await this._sendCommandInternal(scriptContent, timeoutMs);
     } finally {
       this.mutex.release();
     }
+  }
+
+  private refuseIfBusy(): void {
+    this.collectLate();
+    if (this.running) throw new BusyError(this.running);
+  }
+
+  /** The command still running in CODESYS after its limit, or null. */
+  getRunning(): RunningCommand | null {
+    this.collectLate();
+    return this.running;
+  }
+
+  /** Late results not shown yet; each is returned once. */
+  takeLateResults(): LateResult[] {
+    this.collectLate();
+    const l = this.late;
+    this.late = [];
+    return l;
+  }
+
+  /** Called with the result when the command `requestId` ends after its limit (not when CODESYS dies). */
+  onLateResult(requestId: string, listener: (r: IpcResult) => void): void {
+    this.lateListeners.set(requestId, listener);
+  }
+
+  /** Pick up the result of a command that outlived its limit: read, log, delete. */
+  collectLate(): void {
+    const r = this.running;
+    if (!r) return;
+    const resultPath = path.join(this.resultsDir, `${r.requestId}.result.json`);
+    if (fs.existsSync(resultPath)) {
+      let result: IpcResult;
+      try {
+        result = JSON.parse(fs.readFileSync(resultPath, 'utf-8'));
+      } catch {
+        return; // not complete yet: next time
+      }
+      this.removeQuietly(resultPath);
+      this.removeQuietly(path.join(this.resultsDir, r.requestId + STARTED_SUFFIX));
+      this.running = null;
+      this.stopLateTimer();
+      const success = !!result.success && (result.output ?? '').includes('SCRIPT_SUCCESS');
+      const finishedAt = typeof result.timestamp === 'number' ? Math.round(result.timestamp * 1000) : Date.now();
+      this.late.push({ requestId: r.requestId, tool: r.tool, startedAt: r.startedAt, finishedAt, success, result });
+      ipcLog.info(`Late result of ${r.tool} (${r.requestId}): success=${success} after ${Math.round((finishedAt - r.startedAt) / 1000)} s`);
+      const listener = this.lateListeners.get(r.requestId);
+      this.lateListeners.delete(r.requestId);
+      if (listener) {
+        try { listener(result); } catch (err) { ipcLog.warn(`Late result listener failed: ${err}`); }
+      }
+      return;
+    }
+    const death = this.deathProbe?.();
+    if (death) {
+      this.running = null;
+      this.stopLateTimer();
+      this.lateListeners.delete(r.requestId);
+      this.late.push({
+        requestId: r.requestId, tool: r.tool, startedAt: r.startedAt, finishedAt: Date.now(), success: null, result: null,
+        note: `CODESYS ended before the result came (${death}); the outcome is unknown`,
+      });
+    }
+  }
+
+  /**
+   * Session start: delete result files nobody waits for and commands that never
+   * started. A command an earlier server left running (marker without result)
+   * becomes the running command, so new calls wait for it instead of queueing.
+   */
+  async cleanStaleFiles(): Promise<RunningCommand | null> {
+    let entries: string[] = [];
+    try { entries = fs.readdirSync(this.resultsDir); } catch { return null; }
+    const results = new Set(entries.filter((f) => f.endsWith('.result.json')).map((f) => f.slice(0, -'.result.json'.length)));
+    let adopted: RunningCommand | null = null;
+    for (const f of entries) {
+      const full = path.join(this.resultsDir, f);
+      if (f.endsWith(STARTED_SUFFIX)) {
+        const id = f.slice(0, -STARTED_SUFFIX.length);
+        if (!results.has(id) && !adopted) {
+          let startedAt = Date.now();
+          try { startedAt = fs.statSync(full).mtimeMs; } catch { /* keep now */ }
+          adopted = { requestId: id, tool: 'a call of an earlier server session', startedAt, timeoutMs: 0 };
+          continue;
+        }
+      }
+      this.removeQuietly(full);
+    }
+    try {
+      for (const f of fs.readdirSync(this.commandsDir)) {
+        if (adopted && f.startsWith(adopted.requestId)) continue;
+        this.removeQuietly(path.join(this.commandsDir, f));
+      }
+    } catch { /* no commands dir */ }
+    if (adopted) {
+      this.running = adopted;
+      this.startLateTimer();
+      ipcLog.warn(`Session start: ${adopted.requestId} still runs in CODESYS; new calls wait for it`);
+    }
+    return adopted;
+  }
+
+  private startLateTimer(): void {
+    if (this.lateTimer) return;
+    this.lateTimer = setInterval(() => this.collectLate(), LATE_POLL_MS);
+    this.lateTimer.unref?.();
+  }
+
+  private stopLateTimer(): void {
+    if (this.lateTimer) {
+      clearInterval(this.lateTimer);
+      this.lateTimer = null;
+    }
+  }
+
+  private removeQuietly(p: string): void {
+    try { fs.unlinkSync(p); } catch { /* gone or locked */ }
+  }
+
+  /** The command started in CODESYS (watcher marker), or the watcher already took it. */
+  private hasStarted(requestId: string): boolean {
+    return fs.existsSync(path.join(this.resultsDir, requestId + STARTED_SUFFIX));
+  }
+
+  private markRunning(requestId: string, startTime: number, timeout: number): RunningCommand {
+    this.running = { requestId, tool: currentTool(), startedAt: startTime, timeoutMs: timeout };
+    this.startLateTimer();
+    return this.running;
   }
 
   private async _sendCommandInternal(
@@ -185,6 +377,7 @@ export class IpcClient {
               // Ignore cleanup errors
             }
           }
+          this.removeQuietly(path.join(this.resultsDir, requestId + STARTED_SUFFIX));
           ipcLog.debug(
             `Command ${requestId} completed: success=${result.success}`
           );
@@ -209,6 +402,8 @@ export class IpcClient {
         const dialog = await this.dialogProbe().catch(() => null);
         if (dialog && !fs.existsSync(resultPath)) {
           ipcLog.warn(`Command ${requestId}: ${dialog}`);
+          // The script waits on the dialog and runs on once it is answered.
+          this.markRunning(requestId, startTime, Date.now() - startTime);
           throw new Error(dialog + DIALOG_PENDING_NOTE);
         }
       }
@@ -218,13 +413,29 @@ export class IpcClient {
       pollInterval = Math.min(pollInterval * 2, this.config.maxPollIntervalMs);
     }
 
-    // Timeout — clean up command files
-    this._cleanupCommandFiles(requestId);
+    // The result may have arrived during the last sleep.
+    if (fs.existsSync(resultPath)) {
+      const result = await this._readResultWithRetry(resultPath, requestId);
+      if (result) {
+        if (this.config.deleteResultAfterRead) this.removeQuietly(resultPath);
+        this.removeQuietly(path.join(this.resultsDir, requestId + STARTED_SUFFIX));
+        return result;
+      }
+    }
 
     const dialog = this.dialogProbe ? await this.dialogProbe().catch(() => null) : null;
-    if (dialog) throw new Error(dialog + DIALOG_PENDING_NOTE);
+    if (this.hasStarted(requestId) || dialog) {
+      // The script runs on in CODESYS (R2): not a failure, the outcome is unknown.
+      const running = this.markRunning(requestId, startTime, timeout);
+      ipcLog.warn(`Command ${requestId} (${running.tool}) still running after ${timeout} ms`);
+      if (dialog) throw new Error(dialog + DIALOG_PENDING_NOTE);
+      throw new StillRunningError(running);
+    }
+
+    // Never started: the watcher did not take it. Withdraw it so it cannot run later.
+    this._cleanupCommandFiles(requestId);
     throw new Error(
-      `Command ${requestId} timed out after ${timeout}ms waiting for result`
+      `Command ${requestId} timed out after ${timeout}ms: CODESYS did not start it (the watcher is busy or not running). Nothing was run.`
     );
   }
 

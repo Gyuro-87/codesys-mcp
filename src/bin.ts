@@ -48,8 +48,8 @@ program
   .option('--trusted-target <gateway/node>', 'Gateway and node on which gated online actions run without confirmation, e.g. Gateway-1/0001 (gateway on this computer) or Gateway-1@host:port/node; repeatable',
     (v: string, prev: string[]) => [...prev, v], [] as string[])
   .option('--no-client-prompt', 'Do not mark confirm_online_action with _meta anthropic/requiresUserInteraction (rely on your own MCP client ask rules)')
-  .option('--keep-alive', 'Keep CODESYS running after server stops', false)
-  .option('--kill-existing-codesys', 'Kill any running CODESYS.exe before launching (dev convenience; off by default)', false)
+  .option('--keep-alive', 'Keep CODESYS open when the server stops (/mcp, client exit); by default it is closed only when nothing is unsaved', false)
+  .option('--kill-existing-codesys', 'Kill any running CODESYS.exe before launching. WARNING: unsaved work in those instances is lost (dev only)', false)
   .option('--timeout <ms>', 'Default command timeout in ms', '60000')
   .option('--verbose', 'Enable verbose logging')
   .option('--debug', 'Enable debug logging (more verbose)')

@@ -265,8 +265,21 @@ def resolve_device_address(primary_project, node_address=u'', ip_address=u'', ga
         target = nodes[choose_scan_node(nodes, node_address, ip_address, project_ident)]
     except ValueError as e:
         raise RuntimeError(e.message)
-    device.set_gateway_and_address(target_gw.name, target[u'address'])
-    print("DEBUG: resolve_device_address: '%s' -> node '%s'" % (target[u'name'], target[u'address']))
+    # Writing the address marks the project as changed even when it is the
+    # same (probe L1): then shutdown and open_project would see unsaved
+    # changes the user never made. Write only when gateway or node differ.
+    same = False
+    try:
+        cur_addr = unicode(device.get_address() or u'').strip().lower()
+        cur_gw = unicode(device.get_gateway() or u'').lower()
+        same = cur_addr == target[u'address'].strip().lower() and cur_gw == unicode(target_gw.guid).lower()
+    except Exception as e:
+        print("DEBUG: resolve_device_address: current address unreadable: %s" % e)
+    if same:
+        print("DEBUG: resolve_device_address: '%s' node '%s' is already set" % (target[u'name'], target[u'address']))
+    else:
+        device.set_gateway_and_address(target_gw.name, target[u'address'])
+        print("DEBUG: resolve_device_address: '%s' -> node '%s'" % (target[u'name'], target[u'address']))
     return target[u'address'], _kind_warning(project_ident, target)
 
 

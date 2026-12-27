@@ -1,19 +1,41 @@
 import sys, scriptengine as script_engine, os, traceback
 
+UNSAVED = "{UNSAVED}"
+
 try:
-    project = ensure_project_open(PROJECT_FILE_PATH)
-    # Get name from object if possible, otherwise use path basename
-    proj_name = "Unknown"
+    target = PROJECT_FILE_PATH.strip('"\'')
+    if not os.path.isfile(target):
+        raise RuntimeError("Project file not found: %s" % target)
+    primary = script_engine.projects.primary
+    previous = None
+    released = None
+    if primary is not None:
+        if ps_norm(primary.path) == ps_norm(target):
+            emit_result({u'opened': target, u'previous': None, u'already': True})
+            print("SCRIPT_SUCCESS: Project already open.")
+            sys.exit(0)
+        previous = primary.path
+        released = ps_release(primary, UNSAVED)
+        primary.close()
     try:
-        if project: proj_name = project.get_name() or os.path.basename(PROJECT_FILE_PATH)
-        else: proj_name = os.path.basename(PROJECT_FILE_PATH) + " (ensure_project_open returned None?)"
-    except Exception:
-        proj_name = os.path.basename(PROJECT_FILE_PATH) + " (name retrieval failed)"
-    print("Project Opened: %s" % proj_name)
-    print("SCRIPT_SUCCESS: Project opened successfully.")
+        ps_open(target)
+    except Exception as open_err:
+        back = None
+        if previous:
+            try:
+                ps_open(previous)
+                back = previous
+            except Exception as back_err:
+                print("DEBUG: reopening %s failed: %s" % (previous, back_err))
+        raise RuntimeError("Could not open '%s': %s.%s" % (
+            target, open_err,
+            (" '%s' is open again." % back) if back else (" No project is open now." if previous else "")))
+    emit_result({u'opened': target, u'previous': previous, u'released': released, u'already': False})
+    print("SCRIPT_SUCCESS: Project opened.")
     sys.exit(0)
+except SystemExit:
+    raise
 except Exception as e:
-    error_message = "Error opening project %s: %s" % (PROJECT_FILE_PATH, e)
-    print(error_message)
-    traceback.print_exc()
-    print("SCRIPT_ERROR: %s" % error_message); sys.exit(1)
+    print("Error: %s\n%s" % (e, traceback.format_exc()))
+    print("SCRIPT_ERROR: %s" % e)
+    sys.exit(1)

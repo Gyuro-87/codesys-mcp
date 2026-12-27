@@ -19,7 +19,7 @@ describe('E2E Script Preparation', () => {
     // Should contain ensure_project_open function
     expect(script).toContain('def ensure_project_open');
     // Should contain the actual open logic
-    expect(script).toContain('Project Opened');
+    expect(script).toContain('SCRIPT_SUCCESS: Project opened');
     // ScriptManager.interpolate Python-escapes backslashes so the path's
     // single \'s appear as \\ in the source (Python decodes back to single).
     expect(script).toContain('C:\\\\Projects\\\\Test.project');

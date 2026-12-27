@@ -18,7 +18,7 @@ IPC_BASE_DIR = "{IPC_BASE_DIR}"
 COMMANDS_DIR = os.path.join(IPC_BASE_DIR, "commands")
 RESULTS_DIR = os.path.join(IPC_BASE_DIR, "results")
 POLL_INTERVAL = 50  # milliseconds
-WATCHER_VERSION = "0.3.2"
+WATCHER_VERSION = "0.4.0"
 
 # --- Error capture file (written before anything else can fail) ---
 _ERROR_FILE = os.path.join(IPC_BASE_DIR, "watcher_error.txt")
@@ -134,8 +134,7 @@ try:
         # byte to one char, turning "\xc5\x91" (o with double acute) into
         # two garbage chars inside every string literal. Read raw bytes and
         # decode explicitly; cp1252 only as a fallback for foreign files.
-        with open(script_path, "rb") as f:
-            raw = f.read()
+        raw = _read_with_retry(script_path, True)
         if raw[:3] == '\xef\xbb\xbf':
             raw = raw[3:]
         try:
@@ -184,18 +183,34 @@ try:
         except Exception as rm_err:
             _log("Cleanup failed for %s: %s" % (request_id, rm_err))
 
+    def _read_with_retry(path, binary):
+        # A file renamed into place a moment ago can still be locked (sharing
+        # violation, Errno 13: rename settling, Defender, indexer). One try
+        # failed about 2 in 100 runs under CPU load (probe R6); retry ~1 s.
+        last = None
+        for attempt in range(20):
+            try:
+                with open(path, "rb" if binary else "r") as f:
+                    return f.read()
+            except (IOError, OSError) as e:
+                last = e
+                if getattr(e, 'errno', None) == 2:
+                    raise
+                time.sleep(0.05)
+        raise last
+
     def process_command(command_file):
         """Process a single command. File I/O on bg thread, exec on primary thread."""
         command_path = os.path.join(COMMANDS_DIR, command_file)
         request_id = command_file.replace(".command.json", "")
         result_path = os.path.join(RESULTS_DIR, "%s.result.json" % request_id)
+        started_path = os.path.join(RESULTS_DIR, "%s.started" % request_id)
 
         _log("Processing command: %s" % request_id)
 
         # Read command and script (file I/O - safe from bg thread)
         try:
-            with open(command_path, "r") as f:
-                command_data = json.loads(f.read())
+            command_data = json.loads(_read_with_retry(command_path, False))
             script_path = command_data.get("scriptPath", "")
             if not os.path.exists(script_path):
                 raise IOError("Script file not found: %s" % script_path)
@@ -213,6 +228,13 @@ try:
             # the same file again every poll and every later command waits.
             _remove_command_files(command_path, request_id)
             return
+
+        # Tell the server the command runs (it then waits instead of withdrawing it).
+        try:
+            with open(started_path, "w") as f:
+                f.write("%f" % time.time())
+        except Exception as mark_err:
+            _log("Could not write start marker: %s" % mark_err)
 
         # Cross-thread communication
         shared_result = [None]
@@ -294,22 +316,19 @@ try:
             }
             done_event.Set()
 
-        # Wait for completion (2 min default timeout for primary-thread exec)
-        done_event.WaitOne(120000)
+        # Wait until the script ends, however long it runs: the time limit is
+        # the server's. On SP20 P5 execute_on_primary_thread returns only when
+        # the script has ended (probe L4), so this wait is normally instant.
+        done_event.WaitOne()
 
         # Write result (file I/O - safe from bg thread)
-        if shared_result[0]:
-            atomic_write(result_path, _dumps(shared_result[0]))
-            _log("Result written: success=%s" % shared_result[0].get("success"))
-        else:
-            _log("ERROR: No result after timeout")
-            atomic_write(result_path, _dumps({
-                "requestId": request_id,
-                "success": False,
-                "output": "",
-                "error": "Timeout waiting for primary thread execution",
-                "timestamp": time.time(),
-            }))
+        atomic_write(result_path, _dumps(shared_result[0]))
+        _log("Result written: success=%s" % shared_result[0].get("success"))
+        try:
+            if os.path.exists(started_path):
+                os.remove(started_path)
+        except Exception:
+            pass
 
         # Cleanup command and script files
         _remove_command_files(command_path, request_id)

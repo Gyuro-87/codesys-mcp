@@ -10,10 +10,12 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { ServerConfig, IpcResult, ScriptExecutor, ExecutionState } from './types';
 import { CodesysLauncher } from './launcher';
+import { StillRunningError } from './ipc';
+import { tagToolHandlers } from './call-context';
 import { HeadlessExecutor } from './headless';
 import { ScriptManager } from './script-manager';
 import { ExecutorProxy, UnavailableExecutor } from './executor-proxy';
-import { parseResultJson } from './result-parser';
+import { parseResultJson, unreadableResultText } from './result-parser';
 import {
   PouTextResult, PouEdit, SectionName, applyEdits, unifiedDiff, encodePayload, formatPouCode, formatReplaceResult,
 } from './pou-edit';
@@ -80,23 +82,26 @@ function sanitizePouPath(pouPath: string): string {
   return pouPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
 }
 
+type PlainResponse = { content: Array<{ type: 'text'; text: string }>; isError: boolean };
+
 /** Format an IpcResult into an MCP tool response */
-function formatToolResponse(
-  result: IpcResult,
-  successMessage: string
-): { content: Array<{ type: 'text'; text: string }>; isError: boolean } {
+function formatToolResponse(result: IpcResult, successMessage: string): PlainResponse {
   const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-  return {
-    content: [
-      {
-        type: 'text' as const,
-        text: success
-          ? successMessage
-          : `Operation failed. Output:\n${result.output}${result.error ? '\nError: ' + result.error : ''}${credentialHint(result.output)}`,
-      },
-    ],
-    isError: !success,
-  };
+  if (!success) return failureResponse(result);
+  // An empty success text would read as "nothing, all right" (R3).
+  if (!successMessage) return unreadableResponse('the tool produced no reply text.', false);
+  return { content: [{ type: 'text' as const, text: successMessage }], isError: false };
+}
+
+/** Reply of a script that did not succeed: its output and error. */
+function failureResponse(result: IpcResult): PlainResponse {
+  const text = `Operation failed. Output:\n${result.output}${result.error ? '\nError: ' + result.error : ''}${credentialHint(result.output)}`;
+  return { content: [{ type: 'text' as const, text }], isError: true };
+}
+
+/** The script succeeded, but its RESULT_JSON could not be read (R3): an error, never an empty reply. */
+function unreadableResponse(reason: string, changing: boolean): PlainResponse {
+  return { content: [{ type: 'text' as const, text: unreadableResultText(reason, changing) }], isError: true };
 }
 
 /** Check if a file exists (async) */
@@ -222,6 +227,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   // Note: using 'as any' cast on server for tool() calls to work around
   // TS2589 deep type instantiation with MCP SDK generics + Zod.
   const s = server as any;
+  // Every handler runs with its tool name in context: a call that outlives its
+  // limit is reported as "still running: <tool>" (0.23.0).
+  tagToolHandlers(s);
 
   // Online gate and audit log (dev/SPEC_ONLINE_SAFETY.md step 2). Policy and
   // trusted targets come from the command line only; no tool changes them.
@@ -237,6 +245,23 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     return lines.length
       ? `Online actions with unknown outcome (audit 'start' without 'done' / 'failed'; check the PLC):\n${lines.join('\n')}`
       : null;
+  }
+
+  /** Status lines: a command still running after its limit, and late results (each shown once). */
+  function runningNote(): string | null {
+    if (!launcher) return null;
+    const at = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour12: false });
+    const lines: string[] = [];
+    const r = launcher.getRunning();
+    if (r) {
+      lines.push(`Still running in CODESYS: ${r.tool} since ${at(r.startedAt)} (${Math.round((Date.now() - r.startedAt) / 1000)} s); new calls are refused until it ends.`);
+    }
+    for (const l of launcher.takeLateResults()) {
+      const how = l.success === null ? `outcome unknown: ${l.note}` : l.success ? 'succeeded' : 'failed';
+      const err = l.success === false && l.result ? ` (${(l.result.error || l.result.output.match(/SCRIPT_ERROR: (.*)/)?.[1] || '').slice(0, 300)})` : '';
+      lines.push(`Late result: ${l.tool} started ${at(l.startedAt)} ${how}${err} after ${Math.round((l.finishedAt - l.startedAt) / 1000)} s.`);
+    }
+    return lines.length ? lines.join('\n') : null;
   }
 
   // ─── Management Tools ────────────────────────────────────────────────
@@ -271,8 +296,14 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'shutdown_codesys',
-    'Shut down the persistent CODESYS instance.',
-    async () => {
+    'Shut down the persistent CODESYS instance. Refused while a project has unsaved changes unless unsaved is save or discard.',
+    {
+      unsaved: z.enum(['save', 'discard']).optional().describe(
+        "Only needed when a project has unsaved changes: 'save' saves them first, 'discard' closes without saving. " +
+        'Without it the call is refused and names the projects.'
+      ),
+    },
+    async (args: { unsaved?: 'save' | 'discard' }) => {
       if (!launcher) {
         return {
           content: [{ type: 'text' as const, text: 'No persistent CODESYS instance to shut down.' }],
@@ -292,26 +323,30 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       } catch (err) {
         serverLog.debug(`forced check before shutdown failed: ${err instanceof Error ? err.message : String(err)}`);
       }
-      // Swap the executor BEFORE awaiting shutdown - if shutdown throws
-      // mid-flight, we don't want the proxy still pointing at a dead launcher.
+      let outcome;
+      try {
+        outcome = await launcher.shutdown(args.unsaved ?? 'refuse');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return { content: [{ type: 'text' as const, text: `Shutdown failed: ${msg}` }], isError: true };
+      }
+      if (!outcome.closed) {
+        const how = outcome.checked
+          ? `Refused: unsaved changes in ${outcome.unsaved.join(', ')}. Nothing was closed. ` +
+            "Call again with unsaved: 'save' (save, then close) or 'discard' (close without saving)."
+          : `Refused: ${outcome.note} Call again with unsaved: 'discard' to close it anyway (unsaved changes are lost).`;
+        return { content: [{ type: 'text' as const, text: outcome.note.startsWith('Saving failed') ? `Refused: ${outcome.note}` : how }], isError: true };
+      }
+      // CODESYS is gone: route later calls to the fallback.
       executor.swapNow(fallbackExecutor(NOT_LAUNCHED));
       executionMode = fallbackState();
       // Lazy mode: the next tool call that needs CODESYS starts it again
       // (persistent), instead of spawning headless instances.
       if (config.lazyLaunch) executor.setLazyStarter(startPersistentInBackground);
-      try {
-        await launcher.shutdown();
-        return {
-          content: [{ type: 'text' as const, text: `CODESYS shut down successfully.${forcedNote}` }],
-          isError: false,
-        };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        return {
-          content: [{ type: 'text' as const, text: `Shutdown failed: ${msg}` }],
-          isError: true,
-        };
-      }
+      return {
+        content: [{ type: 'text' as const, text: `CODESYS shut down successfully.${outcome.note ? ' ' + outcome.note : ''}${forcedNote}` }],
+        isError: false,
+      };
     }
   );
 
@@ -364,6 +399,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         deviceCredentialStatus(),
         `Online policy: ${gate.policy}; trusted targets: ${gate.trustedTargets.map(formatTrustedTarget).join(', ') || 'none'}; client prompt on confirm_online_action: ${config.clientPrompt ? 'on' : 'off'}`,
         unfinishedNote(auditFiles),
+        runningNote(),
         status.lastError ? `Last Error: ${status.lastError}` : null,
         launcher && status.pid !== null ? `Dialog: ${(await launcher.findDialog()) ?? 'none'}` : null,
       ].filter(Boolean).join('\n');
@@ -376,21 +412,62 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   // ─── Project Tools ───────────────────────────────────────────────────
 
+  const zUnsaved = z.enum(['save', 'discard']).optional().describe(
+    "Only when the open project has unsaved changes: 'save' saves it first, 'discard' closes it without saving. Without it the call is refused."
+  );
+  const PROJECT_SWITCH_HELPERS = ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_project_switch'];
+
   s.tool(
     'open_project',
-    'Opens an existing CODESYS project file.',
+    'Opens a project file. Closes another open project first, unless it has unsaved changes (see unsaved) or is logged in to a PLC.',
     {
       filePath: z.string().describe("Path to the project file (e.g., 'C:/Projects/MyPLC.project')."),
+      unsaved: zUnsaved,
     },
-    async (args: { filePath: string }) => {
+    async (args: { filePath: string; unsaved?: 'save' | 'discard' }) => {
       const escaped = resolvePath(args.filePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
-        'open_project', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open']
+        'open_project', { PROJECT_FILE_PATH: escaped, UNSAVED: args.unsaved ?? '' }, PROJECT_SWITCH_HELPERS
       );
-      const result = await executor.executeScript(script);
-      return formatToolResponse(result, `Project opened: ${args.filePath}`);
+      const result = await executor.executeScript(script, 120_000);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return textResponse(projectSwitchError(result), true);
+      const parsed = parseResultJson<{ opened: string; previous: string | null; released?: string; already: boolean }>(result.output);
+      if (!parsed.ok) return unreadableResponse(parsed.error, true);
+      const r = parsed.data;
+      if (r.already) return textResponse(`Project already open: ${r.opened}`, false);
+      const prev = r.previous
+        ? ` Closed ${r.previous}${r.released === 'saved' ? ' (saved first)' : r.released === 'discarded' ? ' (unsaved changes discarded)' : ''}.`
+        : '';
+      return textResponse(`Project opened: ${r.opened}.${prev}`, false);
     }
   );
+
+  s.tool(
+    'close_project',
+    'Closes the open project (projectFilePath must name it). Refused with unsaved changes (see unsaved) or a PLC login.',
+    {
+      projectFilePath: z.string().describe('Path of the open project.'),
+      unsaved: zUnsaved,
+    },
+    async (args: { projectFilePath: string; unsaved?: 'save' | 'discard' }) => {
+      const escaped = resolvePath(args.projectFilePath, workspaceDir);
+      const script = scriptManager.prepareScriptWithHelpers(
+        'close_project', { PROJECT_FILE_PATH: escaped, UNSAVED: args.unsaved ?? '' }, PROJECT_SWITCH_HELPERS
+      );
+      const result = await executor.executeScript(script, 60_000);
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return textResponse(projectSwitchError(result), true);
+      const parsed = parseResultJson<{ closed: string; released: string }>(result.output);
+      if (!parsed.ok) return unreadableResponse(parsed.error, true);
+      const r = parsed.data;
+      return textResponse(`Project closed: ${r.closed}${r.released === 'saved' ? ' (saved first)' : r.released === 'discarded' ? ' (unsaved changes discarded)' : ''}.`, false);
+    }
+  );
+
+  /** The SCRIPT_ERROR line of open_project / close_project, without the internal prefixes. */
+  function projectSwitchError(result: IpcResult): string {
+    const m = result.output.match(/SCRIPT_ERROR: (.*)/);
+    return m ? m[1].replace(/^(PROJECT_UNSAVED|PROJECT_LOGGED_IN|PROJECT_MISMATCH): /, '') : failureResponse(result).content[0].text;
+  }
 
   s.tool(
     'create_project',
@@ -448,7 +525,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           };
         }
         const parsed = parseResultJson<DeviceProjectResult>(result.output);
-        if (!parsed.ok) return formatToolResponse(result, `Project created: ${absPath} (result details unreadable: ${parsed.error})`);
+        if (!parsed.ok) return unreadableResponse(`${parsed.error} (the project ${absPath} may have been created)`, true);
         return { content: [{ type: 'text' as const, text: formatDeviceProjectResult(parsed.data) }], isError: false };
       }
 
@@ -527,14 +604,14 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script, 60_000);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson<{
         templates: Array<{ name: string | null; path: string | null; source: string }>;
         count: number;
         api_attempts: string[];
         filesystem_hits: number;
       }>(result.output);
-      if (!parsed.ok) return formatToolResponse(result, '');
+      if (!parsed.ok) return unreadableResponse(parsed.error, false);
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(parsed.data, null, 2) }],
         isError: false,
@@ -662,9 +739,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['_text_utils', 'require_project_open', 'find_object_by_path', '_pou_text_utils']
       );
       const result = await executor.executeScript(script);
-      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<PouTextResult>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
       const text = formatPouCode(parsed.data, {
         section: args.section ?? 'both',
         startLine: args.startLine,
@@ -698,7 +775,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_pou_text_utils']
       );
       const read = await executor.executeScript(readScript);
-      if (!(read.success && read.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(read, '');
+      if (!(read.success && read.output.includes('SCRIPT_SUCCESS'))) return failureResponse(read);
       const parsed = parseResultJson<PouTextResult>(read.output);
       if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the read result: ${parsed.error}` }], isError: true };
       const cur = parsed.data;
@@ -728,7 +805,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_pou_text_utils']
       );
       const write = await executor.executeScript(writeScript);
-      if (!(write.success && write.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(write, '');
+      if (!(write.success && write.output.includes('SCRIPT_SUCCESS'))) return failureResponse(write);
       const wr = parseResultJson<{ written: string[]; saved: boolean }>(write.output);
       const saved = wr.ok ? wr.data.saved : true;
       return { content: [{ type: 'text' as const, text: formatReplaceResult(pouPath, applied.changes, diffs, false, saved) }], isError: false };
@@ -784,9 +861,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_pou_text_utils', '_task_utils', '_backup_utils']
       );
       const result = await executor.executeScript(script);
-      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<ComposeResult>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
       let text = formatComposeResult(parsed.data);
       if (!parsed.data.dryRun) {
         const summary = await readMessagesSettled(escaped);
@@ -819,9 +896,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['_text_utils', 'require_project_open', 'find_object_by_path', '_pou_text_utils']
       );
       const result = await executor.executeScript(script);
-      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<{ root: string; nodes: BrowseNode[] }>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
       const text = formatBrowse(parsed.data.root, parsed.data.nodes, { glob: args.glob, maxResults: args.maxResults ?? 500, includeMembers: args.includeMembers });
       return { content: [{ type: 'text' as const, text }], isError: false };
     }
@@ -974,7 +1051,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         'get_compile_messages', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open', '_message_store']
       );
       const result = await executor.executeScript(script);
-      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       let summary = parseCompileOutput(result.output);
       if (args.waitForPrecompile !== false && summary.parsed) summary = await readMessagesSettled(escaped, summary);
       const scoped = args.objectPath ? filterByObject(summary, sanitizePouPath(args.objectPath)) : summary;
@@ -1099,7 +1176,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson<{ textlists: TextListSummary[] }>(result.output);
       if (!parsed.ok) {
         return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
@@ -1126,7 +1203,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson<TextListContent>(result.output);
       if (!parsed.ok) {
         return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
@@ -1184,7 +1261,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script, 120_000);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson<SetTextListResult>(result.output);
       if (!parsed.ok) {
         return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
@@ -1238,7 +1315,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   const runVisu = async <T>(script: string, fmt: (data: T) => string, timeoutMs = 120_000) => {
     const result = await executor.executeScript(script, timeoutMs);
     const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-    if (!success) return formatToolResponse(result, '');
+    if (!success) return failureResponse(result);
     const parsed = parseResultJson<T>(result.output);
     if (!parsed.ok) return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
     return { content: [{ type: 'text' as const, text: fmt(parsed.data) }], isError: false };
@@ -1572,9 +1649,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_pou_text_utils', '_task_utils', '_refactor_utils']
     );
     const result = await executor.executeScript(script, 120_000);
-    if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+    if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
     const parsed = parseResultJson<RefactorResult>(result.output);
-    if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+    if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
     return { content: [{ type: 'text' as const, text: formatRefactorResult(parsed.data) }], isError: false };
   }
 
@@ -1593,7 +1670,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
       if (!success) {
-        return formatToolResponse(result, '');
+        return failureResponse(result);
       }
 
       // Parse the JSON output
@@ -1649,9 +1726,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   const collectMirror = async (projectFile: string, scope: string | undefined, includeNonText: boolean): Promise<Collected | string> => {
     const script = scriptManager.prepareScriptWithHelpers('mirror_collect', collectParams(projectFile, scope, includeNonText), COLLECT_HELPERS);
     const result = await executor.executeScript(script, 300_000);
-    if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '').content[0].text;
+    if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result).content[0].text;
     const parsed = parseResultJson<RawMirror>(result.output);
-    if (!parsed.ok) return `Could not parse the result: ${parsed.error}`;
+    if (!parsed.ok) return unreadableResultText(parsed.error, false);
     return fromCollected(parsed.data, scope, {
       tool: `codesys-mcp ${SERVER_VERSION}`, codesysVersion: config.profileName, includeNonText,
     });
@@ -1781,7 +1858,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           ['_text_utils', 'require_project_open', '_pou_text_utils', '_visu_utils', '_mirror_utils', '_backup_utils']
         );
         const result = await executor.executeScript(script, 600_000);
-        if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+        if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
         const parsed = parseResultJson<ImportResult>(result.output);
         if (!parsed.ok) return mirrorReply(`The import was applied, but its result could not be parsed: ${parsed.error}`, true);
         let text = formatImport(plan, labels, false, body, parsed.data);
@@ -1817,7 +1894,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           ['_text_utils', 'require_project_open', 'find_object_by_path', '_pou_text_utils', '_visu_utils', '_mirror_utils']
         );
         const result = await executor.executeScript(script, 300_000);
-        if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+        if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
         const parsed = parseResultJson<ExportXmlResult>(result.output);
         if (!parsed.ok) return mirrorReply(`Could not parse the result: ${parsed.error}`, true);
         fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1865,7 +1942,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           ['_text_utils', 'require_project_open', 'find_object_by_path', '_pou_text_utils', '_visu_utils', '_mirror_utils', '_backup_utils']
         );
         const result = await executor.executeScript(script, 600_000);
-        if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+        if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
         const parsed = parseResultJson<ImportXmlResult>(result.output);
         if (!parsed.ok) return mirrorReply(`Could not parse the result: ${parsed.error}`, true);
         const r = parsed.data;
@@ -1915,14 +1992,14 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script, 120_000);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson<{
         hits: Array<{ path: string; section: string; line: number; col: number; text: string; match: string }>;
         count: number;
         truncated: boolean;
         pattern: string;
       }>(result.output);
-      if (!parsed.ok) return formatToolResponse(result, '');
+      if (!parsed.ok) return unreadableResponse(parsed.error, false);
       const { hits, count, truncated } = parsed.data;
       if (count === 0) {
         return {
@@ -1986,7 +2063,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script, 10_000);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       return {
         content: [{ type: 'text' as const, text: `Default credentials set (user='${args.username}').` }],
         isError: false,
@@ -2011,7 +2088,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script, 30_000);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       if (args.verbose === true) {
         return { content: [{ type: 'text' as const, text: result.output }], isError: false };
       }
@@ -2062,7 +2139,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
       if (!success) {
-        return formatToolResponse(result, '');
+        return failureResponse(result);
       }
 
       // Parse state from output
@@ -2110,7 +2187,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
       if (!success) {
-        return formatToolResponse(result, '');
+        return failureResponse(result);
       }
 
       // Parse the structured RESULT_JSON block; multi-line struct values
@@ -2118,7 +2195,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       // truncated at the first newline).
       const parsed = parseResultJson<{ variable: string; value: string | null; type: string | null; raw: string | null; application: string }>(result.output);
       if (!parsed.ok) {
-        return formatToolResponse(result, '');
+        return unreadableResponse(parsed.error, false);
       }
       const text = `${parsed.data.variable} = ${parsed.data.value ?? 'N/A'} (${parsed.data.type ?? 'unknown'})`;
       return {
@@ -2159,7 +2236,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   function failureText(result: IpcResult): string {
     const reason = scriptErrorReason(result.output);
-    return reason ? `${reason}${credentialHint(result.output)}` : formatToolResponse(result, '').content[0].text;
+    return reason ? `${reason}${credentialHint(result.output)}` : failureResponse(result).content[0].text;
   }
 
   async function gatePreview(spec: GatedSpec): Promise<{ info: GateInfo; preview: PreviewData } | { error: ToolResponse }> {
@@ -2171,7 +2248,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     }
     if (!(r.success && r.output.includes('SCRIPT_SUCCESS'))) return { error: textResponse(failureText(r), true) };
     const parsed = parseResultJson<{ gate: GateInfo; preview: PreviewData }>(r.output);
-    if (!parsed.ok || !parsed.data.gate) return { error: formatToolResponse(r, '') };
+    if (!parsed.ok || !parsed.data.gate) return { error: unreadableResponse(parsed.ok ? 'the preview has no gate block.' : parsed.error, false) };
     return { info: parsed.data.gate, preview: parsed.data.preview };
   }
 
@@ -2232,6 +2309,17 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       // CODESYS died or the call timed out while the action ran: the outcome
       // is unknown, so the audit `start` stays open (status lists it).
       const msg = err instanceof Error ? err.message : String(err);
+      if (err instanceof StillRunningError && launcher) {
+        // The late result closes the audit line when it arrives (spec 2.2).
+        launcher.onLateResult(err.running.requestId, (late) => {
+          const lateRefused = late.output.match(/GATE_REFUSED: (.+?)\.?$/m)?.[1];
+          if (lateRefused) { audit.finish(id, action, 'refused', undefined, lateRefused); return; }
+          const f = spec.finish(late);
+          const auditError = audit.finish(id, action, f.isError ? 'failed' : 'done', f.after, f.isError ? f.text.slice(0, 2000) : undefined);
+          if (!f.isError && !auditError) audit.supersede(id, action);
+        });
+        return textResponse(`${formatTarget(info)}\n${msg}\nThe audit log keeps action ${id} open until the result arrives (${audit.file}).`, true);
+      }
       return textResponse(`${formatTarget(info)}\n${msg}\nOutcome unknown: check the PLC. The audit log keeps action ${id} open (${audit.file}).`, true);
     }
     const refused = result.output.match(/GATE_REFUSED: (.+?)\.?$/m)?.[1];
@@ -2282,7 +2370,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       finish: (result) => {
         if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return { text: failureText(result), isError: true };
         const parsed = parseResultJson<OnlineResult>(result.output);
-        if (!parsed.ok) return { text: formatToolResponse(result, '').content[0].text, isError: true };
+        if (!parsed.ok) return { text: unreadableResponse(parsed.error, true).content[0].text, isError: true };
         const r = parsed.data;
         if (r.action === 'force') for (const i of r.items ?? []) sessionForced.add(i.path.toLowerCase());
         if (r.action === 'release') for (const i of r.items ?? []) sessionForced.delete(i.path.toLowerCase());
@@ -2370,7 +2458,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       ), 60_000);
       if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return textResponse(failureText(result), true);
       const parsed = parseResultJson<OnlineResult>(result.output);
-      if (!parsed.ok) return formatToolResponse(result, '');
+      if (!parsed.ok) return unreadableResponse(parsed.error, false);
       const { text, isError } = formatOnlineResult(parsed.data);
       return textResponse(text, isError);
     }
@@ -2475,7 +2563,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
       if (!success) {
-        return formatToolResponse(result, '');
+        return failureResponse(result);
       }
 
       // Parse libraries JSON
@@ -2530,7 +2618,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script, 60_000);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson<{
         devices: Array<{ name: string | null; vendor: string | null; device_type: number; device_id: string; version: string; description: string | null; order_number: string | null; categories: number[] }>;
         count: number;
@@ -2538,7 +2626,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         total_in_repo: number;
         unreadable_entries: number;
       }>(result.output);
-      if (!parsed.ok) return formatToolResponse(result, '');
+      if (!parsed.ok) return unreadableResponse(parsed.error, false);
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(parsed.data, null, 2) }],
         isError: false,
@@ -2603,9 +2691,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script, 30_000);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson(result.output);
-      if (!parsed.ok) return formatToolResponse(result, '');
+      if (!parsed.ok) return unreadableResponse(parsed.error, false);
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(parsed.data, null, 2) }],
         isError: false,
@@ -2725,13 +2813,13 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script, 120_000);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson<{
         hits: Array<{ path: string; section: string; line: number; col: number; text: string }>;
         count: number;
         truncated: boolean;
       }>(result.output);
-      if (!parsed.ok) return formatToolResponse(result, '');
+      if (!parsed.ok) return unreadableResponse(parsed.error, false);
       const { hits, count, truncated } = parsed.data;
       if (count === 0) {
         return {
@@ -2783,7 +2871,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script, 120_000);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson<{
         old_name: string;
         new_name: string;
@@ -2792,7 +2880,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         total_matches: number;
         applied_count: number;
       }>(result.output);
-      if (!parsed.ok) return formatToolResponse(result, '');
+      if (!parsed.ok) return unreadableResponse(parsed.error, true);
       const { dry_run, total_matches, applied_count, changes } = parsed.data;
       if (total_matches === 0) {
         return {
@@ -2849,7 +2937,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const callTimeoutMs = clampedDuration + 30_000;
       const result = await executor.executeScript(script, callTimeoutMs);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson<{
         variables: string[];
         sample_count: number;
@@ -2859,7 +2947,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         application: string;
         samples: Array<{ t_ms: number; values: Record<string, string | null> }>;
       }>(result.output);
-      if (!parsed.ok) return formatToolResponse(result, '');
+      if (!parsed.ok) return unreadableResponse(parsed.error, false);
       // Caller wants the full timeseries - return it as JSON in the message
       // body (not summarised) so plotting tools downstream can parse it.
       return {
@@ -2904,15 +2992,14 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       );
       const result = await executor.executeScript(script, 120_000);
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
-      if (!success) return formatToolResponse(result, '');
+      if (!success) return failureResponse(result);
       const parsed = parseResultJson<{ archive_path: string; size_bytes: number; comment: string | null }>(result.output);
-      const sizeKb = parsed.ok ? Math.round(parsed.data.size_bytes / 1024) : 0;
+      if (!parsed.ok) return unreadableResponse(parsed.error, true);
+      const sizeKb = Math.round(parsed.data.size_bytes / 1024);
       return {
         content: [{
           type: 'text' as const,
-          text: parsed.ok
-            ? `Archive saved to ${parsed.data.archive_path} (${sizeKb} KB).${parsed.data.comment ? ` Comment: "${parsed.data.comment}".` : ''}`
-            : `Archive saved (output details unavailable).`,
+          text: `Archive saved to ${parsed.data.archive_path} (${sizeKb} KB).${parsed.data.comment ? ` Comment: "${parsed.data.comment}".` : ''}`,
         }],
         isError: false,
       };
@@ -2972,9 +3059,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_libman_utils']
       );
       const result = await executor.executeScript(script);
-      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<{ libraryManager: string; removed: string; dryRun: boolean }>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
       const d = parsed.data;
       const text = d.dryRun
         ? `Dry run: reference '${d.removed}' found in the Library Manager of ${d.libraryManager}; nothing changed.`
@@ -3004,9 +3091,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['_text_utils', 'require_project_open', '_pou_text_utils', '_lib_utils']
       );
       const result = await executor.executeScript(script, args.scope === 'installed' ? 120_000 : undefined);
-      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<SearchResult>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
       return { content: [{ type: 'text' as const, text: formatSearch(parsed.data, args.maxResults ?? 50) }], isError: false };
     }
   );
@@ -3030,9 +3117,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['_text_utils', 'require_project_open', '_pou_text_utils', '_lib_utils']
       );
       const result = await executor.executeScript(script, 120_000);
-      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<LibraryInfoResult>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
       return { content: [{ type: 'text' as const, text: formatLibraryInfo(parsed.data, args.includeHidden ?? false) }], isError: false };
     }
   );
@@ -3054,9 +3141,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['_text_utils', 'require_project_open', 'find_object_by_path', '_task_utils']
       );
       const result = await executor.executeScript(script);
-      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<TaskListResult>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
       return { content: [{ type: 'text' as const, text: formatTaskList(parsed.data) }], isError: false };
     }
   );
@@ -3104,9 +3191,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         ['_text_utils', 'ensure_project_open', 'find_object_by_path', '_pou_text_utils', '_task_utils']
       );
       const result = await executor.executeScript(script);
-      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return formatToolResponse(result, '');
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<ConfigureTaskResult>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `Could not parse the result: ${parsed.error}` }], isError: true };
+      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
       return { content: [{ type: 'text' as const, text: formatConfigureTaskResult(parsed.data) }], isError: false };
     }
   );
@@ -3313,20 +3400,33 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   // ─── Graceful Shutdown ───────────────────────────────────────────────
 
-  const shutdown = async () => {
-    serverLog.info('Shutdown signal received');
-    if (launcher) {
+  // The server stops by itself (spec 2.1, probe L3): signal, or the client
+  // closed stdin (/mcp and exit of Claude Code close stdin first; on Windows
+  // the following signal is a hard kill, so stdin is the only notice we get).
+  // CODESYS is closed only when nothing is unsaved; otherwise, and with
+  // --keep-alive, it stays open and the next server adopts it.
+  let stopping = false;
+  const shutdown = async (why: string) => {
+    if (stopping) return;
+    stopping = true;
+    serverLog.info(`Server stopping (${why})`);
+    if (launcher && !config.keepAlive) {
       try {
-        await launcher.shutdown();
+        const out = await launcher.shutdown('keep');
+        serverLog.info(out.closed ? 'CODESYS closed.' : `CODESYS stays open: ${out.note}`);
       } catch {
-        serverLog.warn('Launcher shutdown failed during signal handler');
+        serverLog.warn('Launcher shutdown failed during server stop');
       }
+    } else if (launcher) {
+      serverLog.info('--keep-alive: CODESYS stays open.');
     }
     process.exit(0);
   };
 
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', () => { void shutdown('SIGINT'); });
+  process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+  process.stdin.on('end', () => { void shutdown('stdin closed'); });
+  process.stdin.on('close', () => { void shutdown('stdin closed'); });
   process.on('unhandledRejection', (reason) => {
     serverLog.error(`Unhandled rejection: ${reason}`);
   });
