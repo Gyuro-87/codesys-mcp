@@ -10,8 +10,14 @@ def ps_norm(path_str):
 
 
 def ps_logged_in_apps(project):
-    """Names of the applications of `project` that are logged in to a PLC."""
-    names = []
+    """Applications of `project` that are (or may be) logged in to a PLC.
+
+    Returns (logged, unknown): names of logged-in applications, and
+    'name: error' for each application whose login state could not be read.
+    An unreadable state counts as logged in: closing would end the login.
+    """
+    logged = []
+    unknown = []
     apps = []
     try:
         for child in project.get_children(True):
@@ -20,16 +26,22 @@ def ps_logged_in_apps(project):
                     apps.append(child)
             except Exception:
                 pass
-    except Exception:
-        pass
+    except Exception as e:
+        unknown.append("(applications not readable): %s" % e)
     for app in apps:
+        try:
+            name = app.get_name()
+        except Exception:
+            name = '?'
         try:
             oa = with_executor(script_engine.online.create_online_application, app)
             if oa is not None and bool(with_executor(lambda: oa.is_logged_in)):
-                names.append(app.get_name())
+                logged.append(name)
         except Exception as e:
-            print("DEBUG: login check of %s: %s" % (app.get_name(), e))
-    return names
+            first = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
+            print("DEBUG: login check of %s: %s" % (name, e))
+            unknown.append("%s: %s" % (name, first))
+    return logged, unknown
 
 
 def ps_release(project, unsaved):
@@ -39,11 +51,15 @@ def ps_release(project, unsaved):
     it has unsaved changes and `unsaved` is empty, or when it is logged in.
     """
     path = project.path
-    logged = ps_logged_in_apps(project)
+    logged, unknown = ps_logged_in_apps(project)
     if logged:
         raise RuntimeError(
             "PROJECT_LOGGED_IN: '%s' is logged in to a PLC (application %s). Call disconnect_from_device first; "
             "nothing was closed." % (path, ', '.join(logged)))
+    if unknown:
+        raise RuntimeError(
+            "PROJECT_LOGGED_IN: could not check whether '%s' is logged in to a PLC (%s), so it counts as logged in. "
+            "Call disconnect_from_device first, or log out in the IDE; nothing was closed." % (path, '; '.join(unknown)))
     try:
         dirty = bool(project.dirty)
     except Exception:

@@ -157,7 +157,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (381 currently; codesys-detect registry parsing fails off Windows)
+# All tests (390 currently; codesys-detect registry parsing fails off Windows)
 npm test
 
 # Type check only
@@ -198,6 +198,8 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - **`generate_boot_application`** - currently only a fallback inside `download_to_device`, not standalone (already on README roadmap).
 - **Value-change subscription** - polling at 10ms floor misses fast events.
 - **Debugger primitives** - breakpoints, single-cycle step, force values, call-stack readback. Significant scripting-API surface, non-trivial to wire across the file-IPC channel.
+- **Audit line of a gated action that outlives a server restart stays open** (0.23.0 known limitation): the next server reports the late result in `get_codesys_status`, but `onLateResult` (which writes `done` / `failed`) lives in the server that started the action. Closing it would need the audit action id in the command / start marker.
+- **`connect_to_device` hint on "No connection to the device"** says it looks like an authentication failure (seen 2026-12-28 with the runtime stopped). Make the hint depend on the error.
 - **Unfinished audit actions close only by a later success.** A `start` without an end is superseded when the same tool succeeds on the same target (0.22.0); an action that is never repeated stays listed. A manual acknowledgement (after checking the PLC) is open.
 
 ## Pointer files in this repo

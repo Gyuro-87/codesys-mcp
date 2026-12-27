@@ -35,7 +35,9 @@ class App(object):
     def __init__(self, name, logged): self.name = name; self.logged = logged
     def get_name(self): return self.name
 class OA(object):
-    def __init__(self, app): self.is_logged_in = app.logged
+    def __init__(self, app):
+        if app.logged == 'raise': raise RuntimeError('Stack empty.\\n   at OnlineManager')
+        self.is_logged_in = app.logged
 PROJECTS = []
 class Projects(object):
     primary = None
@@ -75,7 +77,7 @@ function runPython(body: string): string {
 }
 
 /** Run unsavedScript in-process: sys.exit is caught so LOG is printed. */
-function runUnsaved(setup: string, opts: { save: boolean; quit: boolean; guard: boolean }): { out: string; log: string } {
+function runUnsaved(setup: string, opts: { save: boolean; quit: boolean; guard: boolean; answerFile?: string }): { out: string; log: string } {
   const script = unsavedScript(opts).replace(/\nsys\.exit\(0\)\n?$/, '\n');
   const out = runPython(`${setup}\n${script}`);
   return { out, log: out.match(/^LOG=(.*)$/m)?.[1] ?? '' };
@@ -125,6 +127,14 @@ describe('shutdown: unsaved check and quit script (spec 2.1)', () => {
     for (const o of [true, false]) expect(/^[\x00-\x7f]*$/.test(unsavedScript({ save: o, quit: o, guard: o }))).toBe(true);
   });
 
+  it('the answer also goes to a file before CODESYS is closed (the result never comes when the script quits)', () => {
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-ans-')), 'shutdown-answer.json');
+    const { out, log } = runUnsaved(`PROJECTS.extend([Proj('C:/a.project', dirty=True)])`, { save: true, quit: true, guard: false, answerFile: f });
+    expect(log).toBe('save C:/a.project|close C:/a.project|exit');
+    expect(JSON.parse(fs.readFileSync(f, 'utf8'))).toEqual({ unsaved: ['C:/a.project'], saved: ['C:/a.project'], saveError: null, kept: false });
+    expect(parseUnsavedLine(out)?.saved).toEqual(['C:/a.project']);
+  });
+
   it('parseUnsavedLine: null without the line or with bad JSON', () => {
     expect(parseUnsavedLine('SCRIPT_SUCCESS')).toBeNull();
     expect(parseUnsavedLine('UNSAVED_JSON: {bad')).toBeNull();
@@ -166,6 +176,17 @@ describe('project switching (spec 2.4)', () => {
     const out = openProject(primaryA(", apps=[App('Application', True)]"), B, 'discard');
     expect(out).toMatch(/SCRIPT_ERROR: PROJECT_LOGGED_IN: .*application Application\).*disconnect_from_device/);
     expect(out).toMatch(/LOG=$/m);
+  });
+
+  it('open_project: a login state that cannot be read counts as logged in, and the error says so', () => {
+    const out = openProject(primaryA(", apps=[App('Application', 'raise')]"), B, 'discard');
+    expect(out).toMatch(/SCRIPT_ERROR: PROJECT_LOGGED_IN: could not check whether '.*A\.project' is logged in to a PLC \(Application: Stack empty\.\), so it counts as logged in\..*nothing was closed/);
+    expect(out).toMatch(/LOG=$/m);
+    // close_project follows the same rule
+    const close = fs.readFileSync(path.join(SCRIPTS, 'close_project.py'), 'utf8').replace(/^PROJECT_FILE_PATH = .*$/m, '').replace('{UNSAVED}', '');
+    const closed = runPython(`${helpers.replace('{PROJECT_FILE_PATH}', A)}\n${primaryA(", apps=[App('Application', 'raise')]")}\ntry:\n${close.split('\n').map((l) => '    ' + l).join('\n')}\nexcept SystemExit:\n    pass`);
+    expect(closed).toMatch(/SCRIPT_ERROR: PROJECT_LOGGED_IN: could not check/);
+    expect(closed).toMatch(/LOG=$/m);
   });
 
   it('open_project: a file that cannot be opened brings the previous project back', () => {
@@ -211,6 +232,63 @@ describe('unreadable results (R3)', () => {
       for (const m of text.matchAll(/if \(!parsed\.ok[^)]*\)\s*(?:\{\s*)?return ([^;]+);/g)) {
         expect(m[1], `${f}: ${m[0]}`).toMatch(/unreadableResponse|unreadableResultText|isError: true|, true\)$/);
       }
+    }
+  });
+});
+
+/** Tools that change the project or files; an unreadable result must say the change may have been made. */
+const MUTATING_TOOLS = [
+  'open_project', 'close_project', 'create_project', 'create_or_replace_pou', 'replace_in_pou',
+  'set_textlist', 'set_start_visualization', 'create_visualization', 'set_visualization_interface',
+  'add_visu_elements', 'update_visu_elements', 'delete_visu_elements', 'rename_object', 'rename_variable',
+  'import_source_mirror', 'import_plcopen_xml', 'rename_symbol', 'create_project_archive', 'remove_library',
+  'configure_task',
+];
+
+/** Handler source of each tool registered in server.ts (from its registration to the next one). */
+function toolBlocks(): Map<string, string> {
+  const src = fs.readFileSync(path.join(SRC, 'server.ts'), 'utf8');
+  const starts = [...src.matchAll(/s\.(?:tool|registerTool)\(\s*'([a-z_]+)'/g)].map((m) => ({ name: m[1], at: m.index! }));
+  const blocks = new Map<string, string>();
+  starts.forEach((st, i) => blocks.set(st.name, src.slice(st.at, i + 1 < starts.length ? starts[i + 1].at : src.length)));
+  return blocks;
+}
+
+/** Body of a helper function / arrow const in server.ts. */
+function helperBody(name: string): string {
+  const src = fs.readFileSync(path.join(SRC, 'server.ts'), 'utf8');
+  const at = src.search(new RegExp(`(?:function ${name}\\b|const ${name} = )`));
+  expect(at, name).toBeGreaterThan(0);
+  return src.slice(at, src.indexOf('\n  }', at) + 4);
+}
+
+describe('unreadable results of changing tools', () => {
+  const NEVER_CHANGING = /unreadable(?:Response|ResultText)\([^;]*?,\s*false\s*\)/;
+  const RAW_PARSE_ERROR = /text: parsed\.error \}|`Could not parse the result/;
+
+  it('no changing tool answers an unreadable result as if nothing could have changed', () => {
+    const blocks = toolBlocks();
+    for (const t of MUTATING_TOOLS) {
+      const b = blocks.get(t);
+      expect(b, `tool ${t} not found in server.ts`).toBeDefined();
+      expect(b!, t).not.toMatch(NEVER_CHANGING);
+      expect(b!, t).not.toMatch(RAW_PARSE_ERROR);
+    }
+    // shared helpers of changing tools
+    for (const h of ['runVisu', 'runRefactorRename']) {
+      expect(helperBody(h), h).not.toMatch(NEVER_CHANGING);
+      expect(helperBody(h), h).not.toMatch(RAW_PARSE_ERROR);
+    }
+  });
+
+  it('a dry run may say nothing was changed: the flag follows dryRun', () => {
+    const blocks = toolBlocks();
+    for (const t of ['create_or_replace_pou', 'remove_library', 'configure_task', 'set_textlist']) {
+      expect(blocks.get(t)!, t).toMatch(/unreadableResponse\(parsed\.error, !args\.dryRun\)/);
+    }
+    expect(helperBody('runRefactorRename')).toMatch(/unreadableResponse\(parsed\.error, !payload\.dryRun\)/);
+    for (const t of ['set_start_visualization', 'create_visualization', 'add_visu_elements', 'update_visu_elements', 'delete_visu_elements']) {
+      expect(blocks.get(t)!, t).toMatch(/!args\.dryRun\s*\)/);
     }
   });
 });

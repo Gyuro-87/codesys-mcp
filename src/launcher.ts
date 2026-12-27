@@ -9,7 +9,7 @@ import * as os from 'os';
 import { spawn, ChildProcess } from 'child_process';
 import { v4 as uuidv4 } from 'uuid';
 import { LauncherConfig, LauncherStatus, CodesysState, IpcResult, ScriptExecutor } from './types';
-import { IpcClient, DEFAULT_IPC_CONFIG, RunningCommand, LateResult, BusyError } from './ipc';
+import { IpcClient, DEFAULT_IPC_CONFIG, RunningCommand, LateResult, BusyError, StillRunningError, DialogPendingError, DIALOG_PENDING_NOTE } from './ipc';
 import { ScriptManager } from './script-manager';
 import { launcherLog } from './logger';
 import { checkPidIdentity, checkPidIdentityAsync } from './process-check';
@@ -30,6 +30,8 @@ const SHUTDOWN_WAIT_MS = 5_000;
 // check is what notices a dead CODESYS, so it runs more often than before.
 const HEALTH_CHECK_INTERVAL_MS = 2_000;
 const UNSAVED_CHECK_TIMEOUT_MS = 15_000;
+/** shutdown_codesys(unsaved: 'save'): saving a big project takes longer than the check. */
+export const SAVE_TIMEOUT_MS = 120_000;
 
 /**
  * What shutdown() does with unsaved changes (0.23.0, spec 2.1):
@@ -49,6 +51,8 @@ export interface ShutdownOutcome {
   checked: boolean;
   /** Why CODESYS was not closed, or what was saved. */
   note: string;
+  /** 'save': saving still runs in CODESYS after its limit; the script closes CODESYS when it ends. */
+  pending?: 'save';
 }
 
 /** Answer of the unsaved check: 'UNSAVED_JSON: {"unsaved":[...],"saved":[...],"saveError":...}'. */
@@ -73,7 +77,10 @@ export function parseUnsavedLine(output: string): { unsaved: string[]; saved: st
  * with QUIT close everything and exit CODESYS, unless GUARD and something is
  * unsaved (then 'kept'). ASCII only.
  */
-export function unsavedScript(opts: { save: boolean; quit: boolean; guard: boolean }): string {
+export function unsavedScript(opts: { save: boolean; quit: boolean; guard: boolean; answerFile?: string }): string {
+  // The answer also goes to a file: when the script quits CODESYS, the watcher
+  // never writes the result, and the server still has to say what was saved.
+  const answerFile = opts.answerFile ? `u${JSON.stringify(opts.answerFile)}` : 'None';
   return `
 import sys, json
 import scriptengine as se
@@ -107,7 +114,17 @@ if SAVE:
 kept = False
 if QUIT and (save_error is not None or (GUARD and unsaved and not SAVE)):
     kept = True
-print('UNSAVED_JSON: ' + json.dumps({'unsaved': unsaved, 'saved': saved, 'saveError': save_error, 'kept': kept}, ensure_ascii=False))
+ANSWER = json.dumps({'unsaved': unsaved, 'saved': saved, 'saveError': save_error, 'kept': kept}, ensure_ascii=False)
+ANSWER_FILE = ${answerFile}
+if ANSWER_FILE:
+    try:
+        import io
+        f = io.open(ANSWER_FILE, 'w', encoding='utf-8')
+        f.write(u'' + ANSWER)
+        f.close()
+    except Exception:
+        pass
+print('UNSAVED_JSON: ' + ANSWER)
 print('SCRIPT_SUCCESS')
 sys.stdout.flush()
 if QUIT and not kept:
@@ -122,6 +139,15 @@ if QUIT and not kept:
         pass
 sys.exit(0)
 `;
+}
+
+/** Answer file of the shutdown script (same shape as the UNSAVED_JSON line), or null. */
+function readUnsavedAnswer(file: string): ReturnType<typeof parseUnsavedLine> {
+  try {
+    return parseUnsavedLine('UNSAVED_JSON: ' + fs.readFileSync(file, 'utf-8'));
+  } catch {
+    return null;
+  }
 }
 
 export class CodesysLauncher implements ScriptExecutor {
@@ -460,12 +486,14 @@ export class CodesysLauncher implements ScriptExecutor {
     let quitSent = false;
     let found: string[] = [];
     let checked = false;
+    const answerFile = this.ipcDir ? path.join(this.ipcDir, 'shutdown-answer.json') : undefined;
+    if (answerFile) { try { fs.unlinkSync(answerFile); } catch { /* none */ } }
     if (this.ipcClient && this.state === 'ready') {
       try {
         launcherLog.info(`Sending quit script (unsaved changes: ${unsaved})...`);
         const r = await this.ipcClient.sendCommand(
-          unsavedScript({ save: unsaved === 'save', quit: true, guard: unsaved === 'refuse' || unsaved === 'keep' }),
-          UNSAVED_CHECK_TIMEOUT_MS
+          unsavedScript({ save: unsaved === 'save', quit: true, guard: unsaved === 'refuse' || unsaved === 'keep', answerFile }),
+          unsaved === 'save' ? SAVE_TIMEOUT_MS : UNSAVED_CHECK_TIMEOUT_MS
         );
         const ans = parseUnsavedLine(r.output);
         if (ans) {
@@ -485,12 +513,30 @@ export class CodesysLauncher implements ScriptExecutor {
         // No result: either CODESYS quit before the result was written, or
         // the check got no answer (busy, dialog). The process tells which.
         launcherLog.debug(`Quit script: ${err instanceof Error ? err.message : String(err)}`);
+        // Saving outlived its limit: the script goes on and closes CODESYS when
+        // saving ends (nothing is closed if saving fails). Not "stays open".
+        if (unsaved === 'save' && err instanceof StillRunningError) {
+          clearStopMarker();
+          const secs = Math.round(SAVE_TIMEOUT_MS / 1000);
+          const note = err instanceof DialogPendingError
+            ? `Saving waits for a dialog in CODESYS (${err.message.replace(DIALOG_PENDING_NOTE, '')}). Once it is answered, saving goes on, then CODESYS closes the projects and quits by itself; if saving fails, nothing is closed.`
+            : `Saving is still running in CODESYS after ${secs} s. When it ends, CODESYS closes the projects and quits by itself; if saving fails, nothing is closed.`;
+          launcherLog.warn(`Shutdown: ${note}`);
+          return { closed: false, unsaved: [], checked: false, note, pending: 'save' };
+        }
         // BusyError: nothing was sent, CODESYS still runs a script; no need to wait
         // (on /mcp the server is killed about a second after its stdin closes).
         if (!(err instanceof BusyError)) {
           await this.sleep(1_000);
           if (!this.isRunning()) {
             quitSent = true;
+            // CODESYS quit from the script before its result was written: the
+            // answer file still says what was found and saved.
+            const ans = answerFile ? readUnsavedAnswer(answerFile) : null;
+            if (ans) {
+              checked = true;
+              found = ans.unsaved;
+            }
           }
         }
       }

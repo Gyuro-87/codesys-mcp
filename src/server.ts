@@ -330,6 +330,12 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         const msg = err instanceof Error ? err.message : String(err);
         return { content: [{ type: 'text' as const, text: `Shutdown failed: ${msg}` }], isError: true };
       }
+      if (!outcome.closed && outcome.pending === 'save') {
+        return {
+          content: [{ type: 'text' as const, text: `Not closed yet: ${outcome.note} Do not call shutdown_codesys again; get_codesys_status shows when saving has ended and how.${forcedNote}` }],
+          isError: false,
+        };
+      }
       if (!outcome.closed) {
         const how = outcome.checked
           ? `Refused: unsaved changes in ${outcome.unsaved.join(', ')}. Nothing was closed. ` +
@@ -807,7 +813,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const write = await executor.executeScript(writeScript);
       if (!(write.success && write.output.includes('SCRIPT_SUCCESS'))) return failureResponse(write);
       const wr = parseResultJson<{ written: string[]; saved: boolean }>(write.output);
-      const saved = wr.ok ? wr.data.saved : true;
+      if (!wr.ok) return unreadableResponse(wr.error, true);
+      const saved = wr.data.saved;
       return { content: [{ type: 'text' as const, text: formatReplaceResult(pouPath, applied.changes, diffs, false, saved) }], isError: false };
     }
   );
@@ -863,7 +870,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const result = await executor.executeScript(script);
       if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<ComposeResult>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
+      if (!parsed.ok) return unreadableResponse(parsed.error, !args.dryRun);
       let text = formatComposeResult(parsed.data);
       if (!parsed.data.dryRun) {
         const summary = await readMessagesSettled(escaped);
@@ -1263,9 +1270,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
       if (!success) return failureResponse(result);
       const parsed = parseResultJson<SetTextListResult>(result.output);
-      if (!parsed.ok) {
-        return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
-      }
+      if (!parsed.ok) return unreadableResponse(parsed.error, !args.dryRun);
+      
       return { content: [{ type: 'text' as const, text: formatSetTextListResult(parsed.data) }], isError: false };
     }
   );
@@ -1311,13 +1317,13 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   }).optional().describe("Frame elements only.");
   const zDryRun = z.boolean().optional().describe("Report the planned changes without modifying or saving (default false).");
 
-  /** Run a prepared visu script, parse RESULT_JSON, format it. */
-  const runVisu = async <T>(script: string, fmt: (data: T) => string, timeoutMs = 120_000) => {
+  /** Run a prepared visu script, parse RESULT_JSON, format it. `changing`: the call may have changed the project. */
+  const runVisu = async <T>(script: string, fmt: (data: T) => string, changing = false, timeoutMs = 120_000) => {
     const result = await executor.executeScript(script, timeoutMs);
     const success = result.success && result.output.includes('SCRIPT_SUCCESS');
     if (!success) return failureResponse(result);
     const parsed = parseResultJson<T>(result.output);
-    if (!parsed.ok) return { content: [{ type: 'text' as const, text: parsed.error }], isError: true };
+    if (!parsed.ok) return unreadableResponse(parsed.error, changing);
     return { content: [{ type: 'text' as const, text: fmt(parsed.data) }], isError: false };
   };
   const validationError = (err: unknown) => {
@@ -1365,7 +1371,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
             dryRun: args.dryRun ?? false,
           }),
         }, VISU_HELPERS_RW),
-        formatStartResult
+        formatStartResult,
+        !args.dryRun
       )
   );
 
@@ -1401,7 +1408,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           VISU_PATH: sanitizePouPath(args.path),
           PAYLOAD_B64: encodeVisuPayload({ interface: args.interface ?? null, dryRun: args.dryRun ?? false }),
         }, VISU_HELPERS_RW),
-        formatCreateResult
+        formatCreateResult,
+        !args.dryRun
       );
     }
   );
@@ -1424,7 +1432,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           VISU_PATH: sanitizePouPath(args.path),
           PAYLOAD_B64: encodeVisuPayload({ declaration: args.declaration ?? null, dryRun: args.dryRun ?? false }),
         }, args.declaration === undefined ? VISU_HELPERS_RO : VISU_HELPERS_RW),
-        (d) => formatInterfaceResult(d, args.declaration === undefined)
+        (d) => formatInterfaceResult(d, args.declaration === undefined),
+        args.declaration !== undefined && !args.dryRun
       );
     }
   );
@@ -1459,7 +1468,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           PAYLOAD_B64: encodeVisuPayload({ elements, dryRun: args.dryRun ?? false }),
           TEMPLATE_FILE: VISU_TEMPLATE_FILE,
         }, VISU_HELPERS_RW),
-        formatAddResult
+        formatAddResult,
+        !args.dryRun
       );
     }
   );
@@ -1493,7 +1503,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           VISU_PATH: sanitizePouPath(args.path),
           PAYLOAD_B64: encodeVisuPayload({ updates, dryRun: args.dryRun ?? false }),
         }, VISU_HELPERS_RW),
-        formatUpdateResult
+        formatUpdateResult,
+        !args.dryRun
       );
     }
   );
@@ -1513,7 +1524,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         VISU_PATH: sanitizePouPath(args.path),
         PAYLOAD_B64: encodeVisuPayload({ elements: args.elements, dryRun: args.dryRun ?? false }),
       }, VISU_HELPERS_RW),
-      formatDeleteResult
+      formatDeleteResult,
+      !args.dryRun
     )
   );
 
@@ -1651,7 +1663,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     const result = await executor.executeScript(script, 120_000);
     if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
     const parsed = parseResultJson<RefactorResult>(result.output);
-    if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
+    if (!parsed.ok) return unreadableResponse(parsed.error, !payload.dryRun);
     return { content: [{ type: 'text' as const, text: formatRefactorResult(parsed.data) }], isError: false };
   }
 
@@ -1860,7 +1872,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         const result = await executor.executeScript(script, 600_000);
         if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
         const parsed = parseResultJson<ImportResult>(result.output);
-        if (!parsed.ok) return mirrorReply(`The import was applied, but its result could not be parsed: ${parsed.error}`, true);
+        if (!parsed.ok) return mirrorReply(unreadableResultText(parsed.error, true), true);
         let text = formatImport(plan, labels, false, body, parsed.data);
         if (args.compile ?? true) text += `\n\n${await compileReport(projectFile)}`;
         return mirrorReply(text);
@@ -1944,7 +1956,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         const result = await executor.executeScript(script, 600_000);
         if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
         const parsed = parseResultJson<ImportXmlResult>(result.output);
-        if (!parsed.ok) return mirrorReply(`Could not parse the result: ${parsed.error}`, true);
+        if (!parsed.ok) return mirrorReply(unreadableResultText(parsed.error, !dryRun), true);
         const r = parsed.data;
         let text = formatXmlImport(file, objects, mode, r);
         if (!dryRun && (args.compile ?? true) && (r.added.length || r.replaced.length)) text += `\n\n${await compileReport(projectFile)}`;
@@ -2880,7 +2892,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         total_matches: number;
         applied_count: number;
       }>(result.output);
-      if (!parsed.ok) return unreadableResponse(parsed.error, true);
+      if (!parsed.ok) return unreadableResponse(parsed.error, !dry);
       const { dry_run, total_matches, applied_count, changes } = parsed.data;
       if (total_matches === 0) {
         return {
@@ -3061,7 +3073,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const result = await executor.executeScript(script);
       if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<{ libraryManager: string; removed: string; dryRun: boolean }>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
+      if (!parsed.ok) return unreadableResponse(parsed.error, !args.dryRun);
       const d = parsed.data;
       const text = d.dryRun
         ? `Dry run: reference '${d.removed}' found in the Library Manager of ${d.libraryManager}; nothing changed.`
@@ -3193,7 +3205,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const result = await executor.executeScript(script);
       if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
       const parsed = parseResultJson<ConfigureTaskResult>(result.output);
-      if (!parsed.ok) return { content: [{ type: 'text' as const, text: `${unreadableResultText(parsed.error, false)}` }], isError: true };
+      if (!parsed.ok) return unreadableResponse(parsed.error, !args.dryRun);
       return { content: [{ type: 'text' as const, text: formatConfigureTaskResult(parsed.data) }], isError: false };
     }
   );
