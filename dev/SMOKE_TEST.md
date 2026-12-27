@@ -296,6 +296,8 @@ Throwaway copies of a test project; the local Control Win runtime only for the l
 | P3 | Unsaved hand edit, `/mcp` | CODESYS keeps running (same PID), the new server adopts it, the edit is still there |
 | P4 | `eval_python` `sleep(150)` with `timeoutMs` 200000 | Success after 150 s |
 | P5 | The same with 60000; another tool at 80 s; status at 160 s | "Still running ..." / "Refused: CODESYS is still running ..." at once / "Late result: ... succeeded after 150 s" once |
+| P3b | `eval_python` `sleep(300)` with `timeoutMs` 5000, then `/mcp` at once; a tool call; status after the end | One CODESYS; "Refused: CODESYS is still running eval_python ..."; "Late result: eval_python ... succeeded after 300 s" once |
+| P3c | Clean project, `/mcp`, then a tool call | The old CODESYS quits (no `<project>.~u`); exactly one new CODESYS |
 | P8 | `open_project` with the other project saved / unsaved / logged in | Switches and names both / refused (`unsaved`) / refused (disconnect first) |
 | P9 | `compile_project` with the path of a project that is not open | `the open project is X, the call asked for Y` at once |
 | P10 | `open_project` with a missing file, then with a corrupt file | Refused before closing / error, the previous project is open again |

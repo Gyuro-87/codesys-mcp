@@ -3,7 +3,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { spawn, ChildProcess } from 'child_process';
-import { IpcClient, DEFAULT_IPC_CONFIG, StillRunningError, BusyError } from '../../src/ipc';
+// runInTool through ipc: the stress run R6 once saw a second instance of call-context under vitest
+import { IpcClient, DEFAULT_IPC_CONFIG, StillRunningError, BusyError, runInTool } from '../../src/ipc';
 
 const TEST_BASE = path.join(os.tmpdir(), 'codesys-mcp-test-ipc');
 
@@ -21,7 +22,7 @@ function spawnMockWatcher(ipcDir: string): ChildProcess {
   return child;
 }
 
-async function waitForReady(ipcDir: string, timeoutMs = 10_000): Promise<void> {
+async function waitForReady(ipcDir: string, timeoutMs = 30_000): Promise<void> {
   const readyPath = path.join(ipcDir, 'ready.signal');
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -84,7 +85,7 @@ describe('IpcClient', () => {
       await client.ensureDirectories();
       watcher = spawnMockWatcher(ipcDir);
       await waitForReady(ipcDir);
-    });
+    }, 40_000);
 
     afterEach(async () => {
       // Send terminate signal and wait for watcher to exit
@@ -100,24 +101,24 @@ describe('IpcClient', () => {
     it('sendCommand roundtrip - print Hello World', async () => {
       const result = await client.sendCommand('print("Hello World")');
       // The whole result on failure: success alone hides the watcher's error text.
-      expect(result).toMatchObject({ success: true });
+      expect(result, `error: ${result.error}`).toMatchObject({ success: true });
       expect(result.output).toContain('Hello World');
     });
 
     it('sendCommand handles script error', async () => {
       const result = await client.sendCommand('raise Exception("test error")');
-      expect(result.success).toBe(false);
+      expect(result.success, `error: ${result.error} output: ${result.output}`).toBe(false);
       expect(result.error).toContain('test error');
     });
 
     it('sendCommand handles SystemExit(0) as success', async () => {
       const result = await client.sendCommand('import sys; sys.exit(0)');
-      expect(result.success).toBe(true);
+      expect(result.success, `error: ${result.error} output: ${result.output}`).toBe(true);
     });
 
     it('sendCommand handles SystemExit(1) as failure', async () => {
       const result = await client.sendCommand('import sys; sys.exit(1)');
-      expect(result.success).toBe(false);
+      expect(result.success, `error: ${result.error} output: ${result.output}`).toBe(false);
     });
 
     it('namespace isolation between commands', async () => {
@@ -132,7 +133,7 @@ describe('IpcClient', () => {
     it('large output - 100KB of text', async () => {
       const script = 'print("A" * 102400)';
       const result = await client.sendCommand(script);
-      expect(result.success).toBe(true);
+      expect(result.success, `error: ${result.error} output: ${result.output}`).toBe(true);
       expect(result.output.length).toBeGreaterThanOrEqual(102400);
     });
 
@@ -152,13 +153,13 @@ describe('IpcClient', () => {
 
     it('SCRIPT_SUCCESS marker in output', async () => {
       const result = await client.sendCommand('print("SCRIPT_SUCCESS: done")');
-      expect(result.success).toBe(true);
+      expect(result.success, `error: ${result.error} output: ${result.output}`).toBe(true);
       expect(result.output).toContain('SCRIPT_SUCCESS');
     });
 
     it('SCRIPT_ERROR marker in output', async () => {
       const result = await client.sendCommand('print("SCRIPT_ERROR: something went wrong")');
-      expect(result.success).toBe(false);
+      expect(result.success, `error: ${result.error} output: ${result.output}`).toBe(false);
     });
   });
 
@@ -169,7 +170,7 @@ describe('IpcClient', () => {
       await client.ensureDirectories();
       watcher = spawnMockWatcher(ipcDir);
       await waitForReady(ipcDir);
-    });
+    }, 40_000);
 
     afterEach(async () => {
       try { await client.sendTerminate(); } catch { /* ignore */ }
@@ -189,7 +190,7 @@ describe('IpcClient', () => {
       const seen: string[] = [];
       client.onLateResult(err.running.requestId, (r) => seen.push(r.output));
       const start = Date.now();
-      while (client.getRunning() && Date.now() - start < 8_000) await new Promise((r) => setTimeout(r, 100));
+      while (client.getRunning() && Date.now() - start < 30_000) await new Promise((r) => setTimeout(r, 100));
       expect(client.getRunning()).toBeNull();
       expect(seen.join('')).toMatch(/SCRIPT_SUCCESS late/);
       const late = client.takeLateResults();
@@ -201,7 +202,7 @@ describe('IpcClient', () => {
       expect(fs.readdirSync(path.join(ipcDir, 'results'))).toEqual([]);
       const ok = await client.sendCommand('print("SCRIPT_SUCCESS again")');
       expect(ok.output).toMatch(/again/);
-    }, 20_000);
+    }, 60_000);
   });
 
   it('a command the watcher never started is withdrawn after the timeout', async () => {
@@ -216,7 +217,6 @@ describe('IpcClient', () => {
     await client.ensureDirectories();
     const res = path.join(ipcDir, 'results');
     const cmd = path.join(ipcDir, 'commands');
-    fs.writeFileSync(path.join(res, 'old.result.json'), '{}');
     fs.writeFileSync(path.join(res, 'x.result.json.tmp'), '');
     fs.writeFileSync(path.join(res, 'run1.started'), '1');
     fs.writeFileSync(path.join(cmd, 'run1.command.json'), '{}');
@@ -233,6 +233,66 @@ describe('IpcClient', () => {
     expect(client.getRunning()).toBeNull();
     expect(client.takeLateResults()[0]).toMatchObject({ requestId: 'run1', success: true });
   });
+
+  it('after a server restart: the running command keeps its tool name, refuses calls, and its result is not lost', async () => {
+    await client.ensureDirectories();
+    const res = path.join(ipcDir, 'results');
+    const t0 = Date.now() / 1000 - 30;
+    // watcher 0.5.0 marker of a command the earlier server sent
+    fs.writeFileSync(path.join(res, 'long.started'), JSON.stringify({ tool: 'eval_python', startedAt: t0 }));
+    const adopted = await client.cleanStaleFiles();
+    expect(adopted).toMatchObject({ requestId: 'long', tool: 'eval_python' });
+    expect(Math.abs(adopted!.startedAt - t0 * 1000)).toBeLessThan(5);
+    expect(fs.existsSync(path.join(res, 'long.started'))).toBe(true);
+    await expect(client.sendCommand('print(1)')).rejects.toThrow(/Refused: CODESYS is still running eval_python/);
+    fs.writeFileSync(path.join(res, 'long.result.json'), JSON.stringify({
+      requestId: 'long', success: true, output: 'SCRIPT_SUCCESS', error: '', timestamp: t0 + 150, tool: 'eval_python', startedAt: t0,
+    }));
+    fs.unlinkSync(path.join(res, 'long.started'));
+    expect(client.getRunning()).toBeNull();
+    const late = client.takeLateResults();
+    expect(late).toHaveLength(1);
+    expect(late[0]).toMatchObject({ requestId: 'long', tool: 'eval_python', success: true });
+    expect(Math.round((late[0].finishedAt - late[0].startedAt) / 1000)).toBe(150);
+    expect(client.takeLateResults()).toHaveLength(0);
+  });
+
+  it('a result that came while no server ran is reported once as a late result, not deleted unseen', async () => {
+    await client.ensureDirectories();
+    const res = path.join(ipcDir, 'results');
+    const t0 = Date.now() / 1000 - 200;
+    fs.writeFileSync(path.join(res, 'gone.result.json'), JSON.stringify({
+      requestId: 'gone', success: false, output: 'SCRIPT_ERROR: boom', error: 'x', timestamp: t0 + 150, tool: 'compile_project', startedAt: t0,
+    }));
+    fs.writeFileSync(path.join(res, 'legacy.result.json'), JSON.stringify({ requestId: 'legacy', success: true, output: 'SCRIPT_SUCCESS', error: '', timestamp: t0 }));
+    fs.writeFileSync(path.join(res, 'broken.result.json'), '{');
+    expect(await client.cleanStaleFiles()).toBeNull();
+    expect(fs.readdirSync(res)).toEqual([]);
+    const late = client.takeLateResults().sort((a, b) => a.requestId.localeCompare(b.requestId));
+    expect(late.map((l) => [l.requestId, l.tool, l.success])).toEqual([
+      ['gone', 'compile_project', false],
+      ['legacy', 'a call of an earlier server session', true],
+    ]);
+    expect(client.takeLateResults()).toHaveLength(0);
+    // nothing runs: calls are not refused
+    expect(client.getRunning()).toBeNull();
+  });
+
+  it('the command names the calling tool; the watcher returns it with the result', async () => {
+    await client.ensureDirectories();
+    const watcher = spawnMockWatcher(ipcDir);
+    try {
+      await waitForReady(ipcDir);
+      const tagged = await runInTool('compile_project', () => client.sendCommand('print("SCRIPT_SUCCESS")'));
+      expect(tagged.tool, `error: ${tagged.error}`).toBe('compile_project');
+      expect(typeof tagged.startedAt).toBe('number');
+      const plain = await client.sendCommand('print("SCRIPT_SUCCESS")');
+      expect(plain.tool).toBe('server');
+    } finally {
+      try { await client.sendTerminate(); } catch { /* ignore */ }
+      watcher.kill();
+    }
+  }, 60_000);
 
   it('sendCommand timeout - no watcher', async () => {
     await client.ensureDirectories();

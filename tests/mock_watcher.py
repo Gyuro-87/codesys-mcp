@@ -74,8 +74,14 @@ def process_command(commands_dir, results_dir, command_file):
             raise IOError("Script file not found: %s" % script_path)
 
         # Same start marker as src/scripts/watcher.py (0.23.0).
-        with open(os.path.join(results_dir, "%s.started" % request_id), "w") as f:
-            f.write("%f" % time.time())
+        tool_name = command_data.get("tool") or ""
+        started_at = time.time()
+        # Best effort, as in the real watcher: a failed marker must not fail the command.
+        try:
+            with open(os.path.join(results_dir, "%s.started" % request_id), "w") as f:
+                f.write(json.dumps({"tool": tool_name, "startedAt": started_at}))
+        except Exception as mark_err:
+            sys.stderr.write("Could not write start marker: %s\n" % mark_err)
 
         script_code = read_with_retry(script_path)
 
@@ -147,6 +153,11 @@ def process_command(commands_dir, results_dir, command_file):
         "error": error,
         "timestamp": time.time(),
     }
+    try:
+        result_data["tool"] = tool_name
+        result_data["startedAt"] = started_at
+    except NameError:
+        pass  # failed before the marker
     try:
         atomic_write(result_path, json.dumps(result_data))
     except Exception as write_err:

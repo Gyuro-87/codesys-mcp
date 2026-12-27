@@ -133,7 +133,32 @@ function clock(ms: number): string {
 }
 
 /** Marker the watcher writes into results/ when it starts a command (0.23.0). */
+/** Re-exported so tests tag calls through the same module instance the IPC layer reads. */
+export { runInTool } from './call-context';
+
 export const STARTED_SUFFIX = '.started';
+const EARLIER_SESSION_TOOL = 'a call of an earlier server session';
+
+/** Start marker: JSON {tool, startedAt (s)} from watcher 0.5.0, a bare float (s) from 0.4.0. */
+function readStartMarker(p: string): { tool?: string; startedAt: number } {
+  let text = '';
+  let mtime = Date.now();
+  try {
+    text = fs.readFileSync(p, 'utf-8');
+    mtime = fs.statSync(p).mtimeMs;
+  } catch { /* gone: defaults */ }
+  try {
+    const j = JSON.parse(text);
+    if (j && typeof j === 'object') {
+      return {
+        tool: typeof j.tool === 'string' && j.tool ? j.tool : undefined,
+        startedAt: typeof j.startedAt === 'number' ? Math.round(j.startedAt * 1000) : mtime,
+      };
+    }
+    if (typeof j === 'number') return { startedAt: Math.round(j * 1000) };
+  } catch { /* not JSON */ }
+  return { startedAt: mtime };
+}
 const LATE_POLL_MS = 1_000;
 
 export class IpcClient {
@@ -199,11 +224,14 @@ export class IpcClient {
    * Refused at once (BusyError) while an earlier command still runs in CODESYS.
    */
   async sendCommand(scriptContent: string, timeoutMs?: number): Promise<IpcResult> {
+    // Read the tool name before the first await: the R6 stress run saw the
+    // async context come back empty after an await (1 in 200 runs under load).
+    const tool = currentTool();
     this.refuseIfBusy();
     await this.mutex.acquire();
     try {
       this.refuseIfBusy();
-      return await this._sendCommandInternal(scriptContent, timeoutMs);
+      return await this._sendCommandInternal(scriptContent, timeoutMs, tool);
     } finally {
       this.mutex.release();
     }
@@ -273,9 +301,12 @@ export class IpcClient {
   }
 
   /**
-   * Session start: delete result files nobody waits for and commands that never
-   * started. A command an earlier server left running (marker without result)
-   * becomes the running command, so new calls wait for it instead of queueing.
+   * Session start (adoption). A command an earlier server left running (marker
+   * without result) becomes the running command, so new calls are refused until
+   * it ends and its result is collected as a late result. A result nobody
+   * collected (the earlier server stopped before it came) is kept as a late
+   * result too: get_codesys_status shows it once. Commands that never started
+   * are deleted: nobody waits for them any more.
    */
   async cleanStaleFiles(): Promise<RunningCommand | null> {
     let entries: string[] = [];
@@ -287,10 +318,16 @@ export class IpcClient {
       if (f.endsWith(STARTED_SUFFIX)) {
         const id = f.slice(0, -STARTED_SUFFIX.length);
         if (!results.has(id) && !adopted) {
-          let startedAt = Date.now();
-          try { startedAt = fs.statSync(full).mtimeMs; } catch { /* keep now */ }
-          adopted = { requestId: id, tool: 'a call of an earlier server session', startedAt, timeoutMs: 0 };
+          const m = readStartMarker(full);
+          adopted = { requestId: id, tool: m.tool ?? EARLIER_SESSION_TOOL, startedAt: m.startedAt, timeoutMs: 0 };
           continue;
+        }
+      } else if (f.endsWith('.result.json')) {
+        const id = f.slice(0, -'.result.json'.length);
+        const late = this.orphanResult(full, path.join(this.resultsDir, id + STARTED_SUFFIX));
+        if (late) {
+          this.late.push(late);
+          ipcLog.info(`Session start: late result of ${late.tool} (${id}) from an earlier server: success=${late.success}`);
         }
       }
       this.removeQuietly(full);
@@ -307,6 +344,28 @@ export class IpcClient {
       ipcLog.warn(`Session start: ${adopted.requestId} still runs in CODESYS; new calls wait for it`);
     }
     return adopted;
+  }
+
+  /** A result file no server collected, as a late result (null if unreadable). */
+  private orphanResult(resultPath: string, markerPath: string): LateResult | null {
+    let result: IpcResult;
+    try {
+      result = JSON.parse(fs.readFileSync(resultPath, 'utf-8'));
+    } catch {
+      return null;
+    }
+    const marker = fs.existsSync(markerPath) ? readStartMarker(markerPath) : null;
+    const finishedAt = typeof result.timestamp === 'number' ? Math.round(result.timestamp * 1000) : Date.now();
+    const startedAt = typeof result.startedAt === 'number' ? Math.round(result.startedAt * 1000)
+      : marker ? marker.startedAt : finishedAt;
+    return {
+      requestId: result.requestId ?? path.basename(resultPath, '.result.json'),
+      tool: result.tool ?? marker?.tool ?? EARLIER_SESSION_TOOL,
+      startedAt,
+      finishedAt,
+      success: !!result.success && (result.output ?? '').includes('SCRIPT_SUCCESS'),
+      result,
+    };
   }
 
   private startLateTimer(): void {
@@ -331,15 +390,16 @@ export class IpcClient {
     return fs.existsSync(path.join(this.resultsDir, requestId + STARTED_SUFFIX));
   }
 
-  private markRunning(requestId: string, startTime: number, timeout: number): RunningCommand {
-    this.running = { requestId, tool: currentTool(), startedAt: startTime, timeoutMs: timeout };
+  private markRunning(requestId: string, tool: string, startTime: number, timeout: number): RunningCommand {
+    this.running = { requestId, tool, startedAt: startTime, timeoutMs: timeout };
     this.startLateTimer();
     return this.running;
   }
 
   private async _sendCommandInternal(
     scriptContent: string,
-    timeoutMs?: number
+    timeoutMs: number | undefined,
+    tool: string
   ): Promise<IpcResult> {
     const requestId: RequestId = uuidv4();
     const timeout = timeoutMs ?? this.config.commandTimeoutMs;
@@ -363,6 +423,7 @@ export class IpcClient {
       requestId,
       scriptPath: scriptPath,
       timestamp: Date.now(),
+      tool,
     };
     await atomicWrite(commandPath, JSON.stringify(command));
 
@@ -412,7 +473,7 @@ export class IpcClient {
         if (dialog && !fs.existsSync(resultPath)) {
           ipcLog.warn(`Command ${requestId}: ${dialog}`);
           // The script waits on the dialog and runs on once it is answered.
-          throw new DialogPendingError(this.markRunning(requestId, startTime, Date.now() - startTime), dialog);
+          throw new DialogPendingError(this.markRunning(requestId, tool, startTime, Date.now() - startTime), dialog);
         }
       }
 
@@ -434,7 +495,7 @@ export class IpcClient {
     const dialog = this.dialogProbe ? await this.dialogProbe().catch(() => null) : null;
     if (this.hasStarted(requestId) || dialog) {
       // The script runs on in CODESYS (R2): not a failure, the outcome is unknown.
-      const running = this.markRunning(requestId, startTime, timeout);
+      const running = this.markRunning(requestId, tool, startTime, timeout);
       ipcLog.warn(`Command ${requestId} (${running.tool}) still running after ${timeout} ms`);
       if (dialog) throw new DialogPendingError(running, dialog);
       throw new StillRunningError(running);

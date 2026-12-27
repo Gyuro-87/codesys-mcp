@@ -10,6 +10,8 @@ export interface IpcCommand {
   requestId: RequestId;
   scriptPath: string;
   timestamp: number;
+  /** Tool that sent it; the watcher copies it into the start marker and the result (0.23.0). */
+  tool?: string;
 }
 
 /** Result file written by watcher to results/ directory */
@@ -19,6 +21,10 @@ export interface IpcResult {
   output: string;
   error: string;
   timestamp: number;
+  /** Copied from the command by watcher 0.5.0+ (absent from older watchers). */
+  tool?: string;
+  /** When the watcher started the command, seconds since the epoch (watcher 0.5.0+). */
+  startedAt?: number;
 }
 
 /** CODESYS process lifecycle state */

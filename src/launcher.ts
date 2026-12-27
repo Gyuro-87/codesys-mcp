@@ -9,13 +9,15 @@ import * as os from 'os';
 import { spawn, ChildProcess } from 'child_process';
 import { v4 as uuidv4 } from 'uuid';
 import { LauncherConfig, LauncherStatus, CodesysState, IpcResult, ScriptExecutor } from './types';
-import { IpcClient, DEFAULT_IPC_CONFIG, RunningCommand, LateResult } from './ipc';
+import { IpcClient, DEFAULT_IPC_CONFIG, RunningCommand, LateResult, BusyError } from './ipc';
 import { ScriptManager } from './script-manager';
 import { launcherLog } from './logger';
 import { checkPidIdentity, checkPidIdentityAsync } from './process-check';
 import { findBlockingDialog } from './dialog-probe';
 
 const SESSION_DIR_PREFIX = 'codesys-mcp';
+/** Written into the session dir by a server while it decides whether to close CODESYS. */
+export const STOPPING_SIGNAL = 'stopping.signal';
 // Cold first-launch of CODESYS V3.5 SP16 Patch 5 takes ~120s on a bench PC
 // before the watcher writes ready.signal. Default was 60s, which landed us
 // in 'error' state every time. Override via CODESYS_MCP_READY_TIMEOUT_MS.
@@ -109,7 +111,7 @@ print('UNSAVED_JSON: ' + json.dumps({'unsaved': unsaved, 'saved': saved, 'saveEr
 print('SCRIPT_SUCCESS')
 sys.stdout.flush()
 if QUIT and not kept:
-    for p in list(se.projects):
+    for p in list(se.projects.all):
         try:
             p.close()
         except Exception:
@@ -187,6 +189,14 @@ export class CodesysLauncher implements ScriptExecutor {
           if (identity === 'mismatch') {
             launcherLog.warn(`Skipping session ${ent.name}: PID ${parsed.pid} now belongs to another program (PID reuse)`);
           }
+          continue;
+        }
+        // A server that is stopping may still close this CODESYS (/mcp starts the
+        // next server 0.6 s after closing the old one's stdin, probe L3).
+        const cpid = parsed.pid;
+        const verdict = await waitForStoppingServer(dir, () => isPidAlive(cpid));
+        if (verdict === 'closed') {
+          launcherLog.info(`Skipping session ${ent.name}: its server closed CODESYS while stopping`);
           continue;
         }
         const mtime = fs.statSync(sigPath).mtimeMs;
@@ -440,6 +450,13 @@ export class CodesysLauncher implements ScriptExecutor {
     }
 
     // Close projects and quit CODESYS via script, after the unsaved check.
+    // The marker tells a server that starts meanwhile to wait for the outcome
+    // instead of adopting a CODESYS that is about to quit.
+    const stopMarker = this.ipcDir ? path.join(this.ipcDir, STOPPING_SIGNAL) : null;
+    if (stopMarker) {
+      try { fs.writeFileSync(stopMarker, JSON.stringify({ serverPid: process.pid, at: Date.now() })); } catch { /* best effort */ }
+    }
+    const clearStopMarker = () => { if (stopMarker) { try { fs.unlinkSync(stopMarker); } catch { /* gone */ } } };
     let quitSent = false;
     let found: string[] = [];
     let checked = false;
@@ -459,6 +476,7 @@ export class CodesysLauncher implements ScriptExecutor {
               ? `Saving failed (${ans.saveError}); nothing was closed.`
               : `Unsaved changes in ${ans.unsaved.join(', ')}; CODESYS stays open.`;
             launcherLog.warn(`Shutdown: ${note}`);
+            clearStopMarker();
             return { closed: false, unsaved: ans.unsaved, checked: true, note };
           }
           quitSent = true;
@@ -467,15 +485,20 @@ export class CodesysLauncher implements ScriptExecutor {
         // No result: either CODESYS quit before the result was written, or
         // the check got no answer (busy, dialog). The process tells which.
         launcherLog.debug(`Quit script: ${err instanceof Error ? err.message : String(err)}`);
-        await this.sleep(1_000);
-        if (!this.isRunning()) {
-          quitSent = true;
+        // BusyError: nothing was sent, CODESYS still runs a script; no need to wait
+        // (on /mcp the server is killed about a second after its stdin closes).
+        if (!(err instanceof BusyError)) {
+          await this.sleep(1_000);
+          if (!this.isRunning()) {
+            quitSent = true;
+          }
         }
       }
     }
     if (!quitSent && unsaved !== 'discard' && this.isRunning()) {
       const note = 'The unsaved-changes check got no answer (a script still runs or a dialog is open); CODESYS stays open.';
       launcherLog.warn(`Shutdown: ${note}`);
+      clearStopMarker();
       return { closed: false, unsaved: found, checked, note };
     }
 
@@ -664,6 +687,50 @@ export class CodesysLauncher implements ScriptExecutor {
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
+}
+
+function isPidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * Adoption guard. When the session's server is stopping (STOPPING_SIGNAL), wait
+ * until CODESYS has quit ('closed'), the server kept it open (marker removed) or
+ * the server is gone and CODESYS still runs a moment later ('adopt'). A marker
+ * left by a killed server is removed. Without a marker: 'adopt' at once.
+ */
+export async function waitForStoppingServer(
+  sessionDir: string,
+  codesysAlive: () => boolean,
+  opts: { maxWaitMs?: number; graceMs?: number; pollMs?: number } = {}
+): Promise<'adopt' | 'closed'> {
+  const marker = path.join(sessionDir, STOPPING_SIGNAL);
+  if (!fs.existsSync(marker)) return 'adopt';
+  const maxWait = opts.maxWaitMs ?? 20_000;
+  const grace = opts.graceMs ?? 3_000;
+  const poll = opts.pollMs ?? 250;
+  let serverPid = 0;
+  try { serverPid = Number(JSON.parse(fs.readFileSync(marker, 'utf-8')).serverPid) || 0; } catch { /* unreadable */ }
+  const start = Date.now();
+  let serverGoneAt: number | null = null;
+  while (Date.now() - start < maxWait) {
+    if (!codesysAlive()) return 'closed';
+    if (!fs.existsSync(marker)) return 'adopt';
+    const serverAlive = serverPid > 0 && serverPid !== process.pid && isPidAlive(serverPid);
+    if (!serverAlive) {
+      serverGoneAt ??= Date.now();
+      if (Date.now() - serverGoneAt >= grace) break;
+    }
+    await new Promise((r) => setTimeout(r, poll));
+  }
+  if (!codesysAlive()) return 'closed';
+  try { fs.unlinkSync(marker); } catch { /* gone */ }
+  return 'adopt';
 }
 
 /**

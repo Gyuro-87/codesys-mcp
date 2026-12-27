@@ -41,7 +41,7 @@ class Projects(object):
     primary = None
     @property
     def all(self): return list(PROJECTS)
-    def __iter__(self): return iter(list(PROJECTS))
+    # like ScriptProjects on SP20 P5: not iterable, only .all (a live /mcp found list(se.projects))
     def open(self, p, update_flags=None):
         if 'missing' in p or 'broken' in p: raise IOError('cannot open ' + p)
         pr = Proj(p); PROJECTS.append(pr); se.projects.primary = pr; LOG.append('open ' + p); return pr

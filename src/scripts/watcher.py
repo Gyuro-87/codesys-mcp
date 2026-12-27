@@ -18,7 +18,7 @@ IPC_BASE_DIR = "{IPC_BASE_DIR}"
 COMMANDS_DIR = os.path.join(IPC_BASE_DIR, "commands")
 RESULTS_DIR = os.path.join(IPC_BASE_DIR, "results")
 POLL_INTERVAL = 50  # milliseconds
-WATCHER_VERSION = "0.4.0"
+WATCHER_VERSION = "0.5.0"
 
 # --- Error capture file (written before anything else can fail) ---
 _ERROR_FILE = os.path.join(IPC_BASE_DIR, "watcher_error.txt")
@@ -230,9 +230,12 @@ try:
             return
 
         # Tell the server the command runs (it then waits instead of withdrawing it).
+        # Tool and start time let a later server report it after a restart.
+        tool_name = command_data.get("tool") or ""
+        started_at = time.time()
         try:
             with open(started_path, "w") as f:
-                f.write("%f" % time.time())
+                f.write(_dumps({"tool": tool_name, "startedAt": started_at}))
         except Exception as mark_err:
             _log("Could not write start marker: %s" % mark_err)
 
@@ -322,6 +325,8 @@ try:
         done_event.WaitOne()
 
         # Write result (file I/O - safe from bg thread)
+        shared_result[0]["tool"] = tool_name
+        shared_result[0]["startedAt"] = started_at
         atomic_write(result_path, _dumps(shared_result[0]))
         _log("Result written: success=%s" % shared_result[0].get("success"))
         try:
