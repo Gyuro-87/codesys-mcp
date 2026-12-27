@@ -81,6 +81,14 @@ Run `ipc.test.ts` 200 times under CPU load. If it fails, find the cause and fix 
 | L4 | Does a script of more than 120 s run to its end after the watcher gave up? (`time.sleep(150)` on the primary thread, test project) | R2 needs another fix |
 | L5 | Closing and opening another project in one script: is the new project primary at once, does an open dialog block it? | Two scripts |
 
+### 2.6.1 Probe results
+
+| # | Date | Result |
+|---|---|---|
+| R6 | 2026-12-27 | **Reproduced, cause found.** `ipc.test.ts` 200 runs under full CPU load (16 busy-loop workers, 16 cores): 196 passed, 4 failed (`large output - 100KB` 2x, `SCRIPT_SUCCESS marker` 1x, `SystemExit(0)` 1x), always `result.success === false`. A diagnostic copy that prints the result (4 parallel loops x 40 runs, under the same load) caught 2 more, both: `Mock watcher error: [Errno 13] Permission denied: '...\commands\<id>.command.json'` at `with open(command_path, "r")` (`tests/mock_watcher.py:54`). The watcher sees the file in the listing right after the rename in `atomicWrite` (`src/ipc.ts`), but cannot open it for a moment (sharing violation: rename still settling, Defender or indexer) and gives up after one try. **The real `src/scripts/watcher.py` reads the command file the same way (line 197, no retry)**; only its result write has a WinError 32 retry. In production this would be a rare tool failure where the script never ran. Not fixed yet (probe step) |
+| L1, L2, L4, L5 | - | Not run: they need `eval_python` on a test project, which was not available in the session |
+| L3 | - | Not run (last, needs the maintainer) |
+
 ### 2.7 Acceptance
 
 | # | Check | Expected |
