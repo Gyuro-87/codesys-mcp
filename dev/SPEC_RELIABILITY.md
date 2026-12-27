@@ -1,6 +1,6 @@
 # Spec: reliability - no lost work, no false results, project switching (0.23.0 - 0.24.0)
 
-Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 implemented 2026-12-27** (branch `feat/reliability`, not released), acceptance P1-P11 in 2.8. Step 2 not started.
+Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 released in 0.23.0** (2026-12-28), acceptance P1-P11 and the review runs in 2.8. Step 2 not started.
 Target: CODESYS V3.5 SP20 Patch 5, persistent mode. Based on 0.22.0.
 
 ## 0. Findings in the current code (read, not yet reproduced)

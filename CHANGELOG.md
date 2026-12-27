@@ -1,6 +1,6 @@
 # Changelog
 
-## unreleased
+## 0.23.0 — 2026-12-28
 
 Reliability: no lost work, no false results, project switching (dev/SPEC_RELIABILITY.md step 1). Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes L1-L5, acceptance P1-P11).
 
