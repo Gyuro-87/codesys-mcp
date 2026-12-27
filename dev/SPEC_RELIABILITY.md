@@ -1,0 +1,118 @@
+# Spec: reliability - no lost work, no false results, project switching (0.23.0 - 0.24.0)
+
+Status: **reviewed 2026-12-24, D1-D5 approved as proposed.** Nothing is implemented.
+Target: CODESYS V3.5 SP20 Patch 5, persistent mode. Based on 0.22.0.
+
+## 0. Findings in the current code (read, not yet reproduced)
+
+| # | Finding | Where | Effect |
+|---|---|---|---|
+| R1 | Shutdown closes every project **without saving and without asking**. No check for unsaved changes. The same path runs when the server gets SIGINT / SIGTERM without `--keep-alive` | quit script in `launcher.ts`, `shutdown_codesys` | Work done by hand in the IDE can be lost |
+| R2 | The watcher gives up after a fixed 120 s and reports "Timeout waiting for primary thread execution" as a **failure**, while the script goes on in CODESYS. The longer limits of some tools (300 s, 600 s) therefore have no effect | `watcher.py` (`WaitOne(120000)`) | A long download, import or build is reported as failed while it still runs; the audit log says `failed` instead of "outcome unknown" |
+| R3 | If a script succeeds but its result cannot be parsed, ten places answer with an **empty text and no error** (eight tool replies, the gate preview, one text reused in an error) | `formatToolResponse(result, '')` after `parseResultJson` | The caller takes "nothing" for "all right" |
+| R4 | With another project open, every tool retries three times and ends with a generic error. There is no tool to close or switch a project | `ensure_project_open.py` | Slow, unclear, needs work by hand |
+| R5 | A late result file stays in `results/` forever; the next command is sent although the previous script may still run | `ipc.ts` | Confusing follow-up timeouts |
+| R6 | `ipc.test.ts` failed once in a full run (0.19.0), cause unknown | `tests/unit` | It tests the channel everything depends on |
+
+## 1. Delivery plan
+
+| Step | Version | Content | Risk |
+|---|---|---|---|
+| 1 | 0.23.0 | R1-R6: no lost work, no false results, project switching | Medium: watcher and IPC change |
+| 2 | 0.24.0 | Array reading, separate boot application, choice of application | Low to medium |
+
+Step 1 comes first because its errors cost work or give wrong answers; step 2 only adds comfort.
+
+Out of scope: the SP21+ watcher rewrite. Step 1 changes the watcher only where R2 needs it, so that the rewrite is not
+done twice.
+
+## Step 1 (0.23.0)
+
+### 2.1 Unsaved changes (R1)
+
+- `shutdown_codesys` with unsaved changes is **refused** and names the project. New parameter `unsaved`: `save` or
+  `discard`. Without unsaved changes nothing changes.
+- When the server stops by itself (the client exits or reconnects) and a project has unsaved changes, **CODESYS stays
+  open**. Nothing is saved and nothing is thrown away; the next server start takes the instance over if that is possible,
+  as today with `--keep-alive`.
+- If the check gets no answer (dialog, long script), the result counts as "has unsaved changes".
+- `--kill-existing-codesys` keeps its behaviour; its description gets a warning.
+
+### 2.2 Long scripts (R2, R5)
+
+- The watcher has no limit of its own any more: it waits until the script ends and then writes the result.
+- The time limit is only in the TypeScript part. When it runs out, the reply says **"still running in CODESYS, outcome
+  unknown"** instead of "failed". A gated action stays open in the audit log.
+- While a script is still running, new tool calls are refused at once, with the name of the running tool and its start
+  time. `get_codesys_status` shows it too and works without the watcher.
+- When the late result arrives, it is read, logged and deleted, and `get_codesys_status` shows it once: tool, success or
+  failure, duration. For a gated action the audit log gets the matching `done` or `failed` line.
+- Result files left over from earlier requests are deleted when a session starts.
+
+### 2.3 Unreadable results (R3)
+
+One helper replaces the ten places: script succeeded, result unreadable -> `isError: true`, "The script ran, but its
+result could not be read: <reason>", and for changing tools "the change may have been made, check it". A unit test
+searches the source for the old pattern so that it does not come back.
+
+### 2.4 Project switching (R4)
+
+| Case | Behaviour |
+|---|---|
+| `open_project`, another project open, saved, not logged in | Closes it and opens the new one; the reply names both |
+| `open_project`, the open project has unsaved changes | Refused; `unsaved: save` or `discard` as in 2.1 |
+| `open_project`, logged in to a PLC | Refused; points to `disconnect_from_device` |
+| Any other tool with the path of another project | Fails at once: "open is X, asked for Y, use `open_project`". **Never switches by itself** |
+| New tool `close_project` | Same rules; `projectFilePath` must name the open project |
+
+If the new project cannot be opened, the previous one is opened again and the reply says so.
+
+### 2.5 The unexplained test failure (R6)
+
+Run `ipc.test.ts` 200 times under CPU load. If it fails, find the cause and fix it. If not, write down how it was tried.
+
+### 2.6 Probes
+
+| # | Question | If not |
+|---|---|---|
+| L1 | Is `project.dirty` reliable: after an edit by hand, by script, after a compile, after a login? | Treat the project as unsaved when in doubt |
+| L2 | What does `project.close()` do with unsaved changes: silent loss or a dialog? | - |
+| L3 | What reaches the server when Claude Code reconnects (`/mcp`) or exits on Windows: signal, closed stdin, or a hard kill? Does CODESYS stay open today? | Handle closed stdin as well; describe in README |
+| L4 | Does a script of more than 120 s run to its end after the watcher gave up? (`time.sleep(150)` on the primary thread, test project) | R2 needs another fix |
+| L5 | Closing and opening another project in one script: is the new project primary at once, does an open dialog block it? | Two scripts |
+
+### 2.7 Acceptance
+
+| # | Check | Expected |
+|---|---|---|
+| P1 | Edit by hand, then `shutdown_codesys` | Refused, project named, edit still there |
+| P2 | The same with `save` and with `discard` | Saved / not saved, CODESYS closed |
+| P3 | Edit by hand, then `/mcp` reconnect | CODESYS still open, edit still there |
+| P4 | A script of 150 s with a limit of 200 s | Success after 150 s |
+| P5 | The same with a limit of 60 s, a tool call at 80 s, status at 160 s | "still running" / refused at once / late result shown once |
+| P6 | Gated action over the limit | Audit line open, closed when the late result arrives |
+| P7 | A script that succeeds with a damaged result block | Error with the reason, never an empty reply |
+| P8 | `open_project` with a saved, an unsaved and a logged-in project | As in 2.4 |
+| P9 | `compile_project` with the path of another project | Fails in under 2 s, nothing switched |
+| P10 | `open_project` with a missing file | Error, the previous project is open again |
+| P11 | Smoke test of the basic tools | As in 0.22.0 |
+
+## Step 2 (0.24.0)
+
+| Topic | Content |
+|---|---|
+| Arrays | `read_variable` with `GVL.aValues[3..7]` or a whole array: one value per line, up to 200 elements, the rest counted. Several dimensions and structures if the probe allows it |
+| Boot application | `create_boot_application` as its own tool, **gated** like a download: it decides what the PLC runs after a power cycle |
+| Several applications | `applicationName` on the online and compile tools; with more than one application and no name: error with the list instead of silently taking the active one |
+
+Probes and acceptance for step 2 are written after step 1 is released.
+
+## 3. Decisions for review
+
+| # | Question | Proposal |
+|---|---|---|
+| D1 | `shutdown_codesys` with unsaved changes | Refuse; the caller chooses `save` or `discard` |
+| D2 | Server stops while changes are unsaved | Leave CODESYS open, do not save by itself |
+| D3 | Switch projects without asking | Only in `open_project`, only when nothing can be lost and nobody is logged in |
+| D4 | New calls while an old script still runs | Refuse at once instead of queueing |
+| D5 | Step 2 in the same release | No, step 1 alone is large enough and more urgent |
