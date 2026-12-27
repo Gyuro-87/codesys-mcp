@@ -1,5 +1,26 @@
 # Changelog
 
+## unreleased
+
+Reliability: no lost work, no false results, project switching (dev/SPEC_RELIABILITY.md step 1). Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes L1-L5, acceptance P1-P11).
+
+> **Behaviour change: CODESYS survives `/mcp` and the exit of Claude Code.** Claude Code ends the whole process tree of the server (closed stdin, then a hard kill on Windows), which killed CODESYS and lost unsaved edits (probe L3). CODESYS is now started through a short-lived PowerShell, outside that tree. When the server stops (signal or closed stdin) it closes CODESYS only when no project has unsaved changes; otherwise, and always with `--keep-alive` (which did nothing before), CODESYS stays open and the next server adopts it.
+
+> **Behaviour change: tools never switch projects by themselves.** With another project open every tool except `open_project` fails at once: "the open project is X, the call asked for Y". `open_project` closes the open project only when it has no unsaved changes and is not logged in to a PLC.
+
+### Added
+- `shutdown_codesys` checks for unsaved changes: refused with the project names, or `unsaved: 'save'` / `'discard'`. A check that gets no answer (a script still runs, a dialog) counts as unsaved.
+- `close_project` tool; `open_project` gets `unsaved` and names the closed project. A file that cannot be opened brings the previous project back; a missing file is refused before anything is closed.
+- A call whose time limit runs out while CODESYS still runs it answers "Still running in CODESYS ..., outcome unknown, not cancelled" instead of a failure. New calls are refused at once while it runs (also while a modal dialog holds a command). The late result is read and deleted, `get_codesys_status` shows the running call and, once, the late result (tool, succeeded / failed, duration); a gated action gets its audit `done` / `failed` line from it. Leftover result files and commands that never started are removed when a session starts or is adopted; a command an earlier server left running is waited for.
+
+### Changed
+- The watcher waits for a script without a limit of its own and marks a started command (`results/<id>.started`). The old 120 s limit never fired on SP20 P5: `execute_on_primary_thread` returns only when the script has ended (probe L4).
+- The watcher retries opening a just-renamed command or script file for about a second. One try failed about 2 in 100 runs under CPU load (sharing violation; the cause of the rare `ipc.test.ts` failure, R6).
+- A script that succeeded with an unreadable result is an error with the reason ("The script ran, but its result could not be read: ..."; changing tools add "check it"), never an empty reply. Fixed in eleven parse sites plus `create_project` and `create_project_archive`, which reported success; a unit test keeps the old pattern out.
+- `connect_to_device` writes the device address only when gateway or node differ: a rewrite of the same address marked the project as unsaved (probe L1).
+- The health check runs every 2 s (no exit event for a CODESYS outside the tree).
+- `--kill-existing-codesys` warns in its description that unsaved work is lost.
+
 ## 0.22.0 — 2026-12-24
 
 Follow-up of the online gate. Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (acceptance S1-S14).

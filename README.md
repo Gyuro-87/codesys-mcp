@@ -9,7 +9,7 @@
 > - Online gate (0.21.0, reworked in 0.22.0): `write_variable`, `force_variable`, `release_force`, `download_to_device` and `start_stop_application` answer with a preview, a one-time code and a summary; `confirm_online_action(code, summary)` runs the action, and only that tool asks the user. Every run is logged next to the project. See [Online safety](#online-safety).
 > - Safer defaults: no silent headless fallback (`--fallback-headless` is opt-in) and `eval_python` only with `--enable-eval`.
 
-MCP server that exposes the CODESYS V3.5 IDE scripting API as 71 tools (72 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
+MCP server that exposes the CODESYS V3.5 IDE scripting API as 72 tools (73 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
 
@@ -67,8 +67,8 @@ For SP21+, set `--mode headless` (each tool call spawns a `--noUI` CODESYS proce
 | `--online-policy <policy>` | Gated online tools: `confirm` (preview + one-time code) or `read-only` (refused). Cannot be combined with `--enable-eval` when `read-only` | `$CODESYS_ONLINE_POLICY`, else `confirm` |
 | `--trusted-target <gateway>/<node>` | Gateway and node on which the gated tools run at once, without `confirm_online_action`, still logged. `Gateway-1/0001`: only while that gateway is this computer's (loopback host **and** port 1217). Any other address or port (a remote gateway, an SSH tunnel): `Gateway-1@192.0.2.10:1217/0301.1032`. A node address alone stops the start with an error. Repeatable. Meant for a local test runtime | none |
 | `--no-client-prompt` | Do not mark `confirm_online_action` with `_meta["anthropic/requiresUserInteraction"]` (rely on your own client permission rules) | marked |
-| `--keep-alive` | Keep CODESYS running after server stops | `false` |
-| `--kill-existing-codesys` | Kill any running `CODESYS.exe` before launching | `false` |
+| `--keep-alive` | Keep CODESYS open when the server stops (`/mcp`, client exit). Without it CODESYS is closed then only when no project has unsaved changes | `false` |
+| `--kill-existing-codesys` | Kill any running `CODESYS.exe` before launching. **Unsaved work in those instances is lost**; dev only | `false` |
 | `--timeout <ms>` | Default command timeout | `60000` |
 | `--detect` | List CODESYS installations with their profiles and ready-to-paste args, then exit | - |
 | `--verbose` / `--debug` | Logging | - |
@@ -105,15 +105,16 @@ and set them once per Windows user: `setx CODESYS_DEVICE_USER plcuser`, `setx CO
 | Tool | Description |
 |---|---|
 | `launch_codesys` | Manually launch CODESYS (use with `--no-auto-launch`). Adopts a live session if one exists |
-| `shutdown_codesys` | Shut down the persistent CODESYS instance |
-| `get_codesys_status` | Report the server version (`Server: codesys-mcp x.y.z`), state, PID, execution mode, and an open modal CODESYS dialog (`Dialog: CODESYS dialog is open: <title> – <text> [buttons]`) |
+| `shutdown_codesys` | Shut down the persistent CODESYS instance. Refused while a project has unsaved changes (the reply names them) or when the check gets no answer; `unsaved: 'save'` saves first, `'discard'` closes without saving |
+| `get_codesys_status` | Report the server version (`Server: codesys-mcp x.y.z`), state, PID, execution mode, an open modal CODESYS dialog (`Dialog: CODESYS dialog is open: <title> – <text> [buttons]`), a call still running in CODESYS after its time limit, and once the late result of such a call. Works while a script runs |
 | `eval_python` | **[DEV, only with `--enable-eval`]** Execute arbitrary IronPython 2.7 against the live `scriptengine`. Code must `print("SCRIPT_SUCCESS")` before exit |
 
 ### Project
 
 | Tool | Description |
 |---|---|
-| `open_project` | Open an existing `.project` file |
+| `open_project` | Open a `.project` file. Another open project is closed first, but only when it has no unsaved changes (`unsaved: 'save'` / `'discard'`) and is not logged in to a PLC; the reply names both. A file that cannot be opened brings the previous project back |
+| `close_project` | Close the open project (`projectFilePath` must name it); same rules as `open_project` |
 | `create_project` | Create a new project. With `device` (`{type, id, version?, name?}` from `list_device_repository`; no version = newest installed) it builds the project without a template: empty project, root device (CODESYS adds `Plc Logic/Application`), `standardLibrary` (default true), cyclic `MainTask` (`mainTask`, `cycleMs` default 20) and an ST `PLC_PRG` assigned to it (`plcPrg`). An existing target is refused; on failure the half-made project is closed and its files removed, and the reply names the failed step. The application keeps the name `Application` (renaming one always asks a modal question). Without `device` it copies CODESYS's installed `Standard.project`, or `templatePath` / `templateName` |
 | `list_project_templates` | Enumerate templates from CODESYS's Template Manager and `%ProgramData%/CODESYS` |
 | `save_project` | Save the currently open project |
@@ -305,7 +306,7 @@ codesys://project/C:/Users/me/Documents/MyPLC.project/pou/Application/MyFB/Metho
 
 ## Execution modes
 
-**Persistent (default).** On launch, the server scans `%TEMP%/codesys-mcp/` for a live session left by a previous MCP server (matching profile, PID alive, `ready.signal` present) and adopts it. Otherwise it spawns `CODESYS.exe --runscript=watcher.py` (no `--noUI`). The watcher writes `ready.signal`, then runs a background thread that polls a `commands/` directory and marshals each script onto the CODESYS UI thread via `system.execute_on_primary_thread()`. Results land in `results/`; Node polls with exponential backoff (100ms → 1s). The UI stays interactive between commands and pauses briefly during synchronous API calls (compile, open).
+**Persistent (default).** CODESYS is started through a short-lived PowerShell, outside the server's process tree: Claude Code ends the whole tree of the server on `/mcp` and on exit, which used to kill CODESYS with its unsaved work. When the server stops (signal or closed stdin) it closes CODESYS only if no project has unsaved changes; otherwise, and always with `--keep-alive`, CODESYS stays open and the next server adopts it. On launch, the server scans `%TEMP%/codesys-mcp/` for a live session left by a previous MCP server (matching profile, PID alive, `ready.signal` present) and adopts it. Otherwise it spawns `CODESYS.exe --runscript=watcher.py` (no `--noUI`). The watcher writes `ready.signal`, then runs a background thread that polls a `commands/` directory and marshals each script onto the CODESYS UI thread via `system.execute_on_primary_thread()`. Results land in `results/`; Node polls with exponential backoff (100ms → 1s). The UI stays interactive between commands and pauses briefly during synchronous API calls (compile, open).
 
 **Headless.** Each tool call spawns a new `--noUI` CODESYS process, runs the script, and exits. No UI. Used when `--mode headless` is set. In persistent mode only with `--fallback-headless`: before `launch_codesys`, after a failed launch or after `shutdown_codesys`. Without that flag these calls fail and `get_codesys_status` reports `Mode: unavailable`. The UTF-8 handling of headless mode is not live-verified.
 
@@ -340,9 +341,17 @@ Lists every CODESYS installation with its profiles and the matching `--codesys-p
 
 **`CODESYS dialog is open: ...`** — a modal CODESYS dialog blocks the IDE (persistent mode). After 10 s of waiting, a call checks every 5 s whether the CODESYS main window is disabled by a dialog of its own process and then returns the dialog title, text and buttons instead of waiting for the timeout. Nothing is clicked: answer the dialog in the IDE; the pending command then runs to completion (its result is discarded).
 
-**Command timeout** — default 60s; `compile_project`, `get_all_pou_code`, and `download_to_device` use 120s. Increase with `--timeout <ms>`.
+**`Still running in CODESYS after N s: <tool>`** — the call's time limit ran out while CODESYS still runs the script (default 60 s; `compile_project`, `get_all_pou_code`, `download_to_device` 120 s; longer for mirror and import tools). It is not a failure and was not cancelled: the outcome is unknown. Until it ends every new call is refused at once (`Refused: CODESYS is still running ...`); `get_codesys_status` shows it, and once its late result (succeeded / failed, duration). For a gated action the audit line stays open and is closed by the late result.
 
-**Project file locked across MCP restarts** — the launcher adopts a live session from the prior server on startup. If you still hit `StandardError: The selected project is currently in use`, kill the orphan `CODESYS.exe` via Task Manager, or pass `--kill-existing-codesys` on next launch (off by default to protect external IDE sessions).
+**`... timed out ...: CODESYS did not start it`** — the watcher did not take the command (busy with something else or not running). The command was withdrawn; nothing was run.
+
+**`The script ran, but its result could not be read`** — the script succeeded but its result block was damaged or missing. For a changing tool check the project or PLC before trying again.
+
+**`Refused: unsaved changes in <project>`** (`shutdown_codesys`, `open_project`, `close_project`) — save in the IDE, or call again with `unsaved: 'save'` or `'discard'`.
+
+**`the open project is X, the call asked for Y`** — tools never switch projects by themselves. Call `open_project` with Y.
+
+**Project file locked across MCP restarts** — the launcher adopts a live session from the prior server on startup. A CODESYS killed with the server (0.22.0 and earlier, or a start outside the tree that failed: see the server log) leaves `<project>.~u`; delete it when no CODESYS runs. If you still hit `StandardError: The selected project is currently in use`, kill the orphan `CODESYS.exe` via Task Manager, or pass `--kill-existing-codesys` on next launch (off by default to protect external IDE sessions).
 
 **Online tools fail** — they require a device/gateway configured (or `connect_to_device(ipAddress=...)`, or `set_simulation_mode(enable=true)`), a successful compile, and a reachable PLC.
 

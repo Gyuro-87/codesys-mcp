@@ -27,8 +27,9 @@ try:
                 back = previous
             except Exception as back_err:
                 print("DEBUG: reopening %s failed: %s" % (previous, back_err))
+        first = (u"%s" % open_err).strip().splitlines()
         raise RuntimeError("Could not open '%s': %s.%s" % (
-            target, open_err,
+            target, first[0].rstrip('.') if first else type(open_err).__name__,
             (" '%s' is open again." % back) if back else (" No project is open now." if previous else "")))
     emit_result({u'opened': target, u'previous': previous, u'released': released, u'already': False})
     print("SCRIPT_SUCCESS: Project opened.")

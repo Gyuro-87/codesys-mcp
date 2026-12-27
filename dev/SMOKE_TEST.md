@@ -284,6 +284,22 @@ Copy of the test project of the section above, with a fresh mirror `M` (`export_
 | X7 | A broken XML file and a non-PLCopenXML file | Clear error, nothing changed |
 | X8 | Temporarily `raise` after `import_xml` in `dist/scripts/plcopen_import.py`; `replace` and `rename` | "everything rolled back", all GUIDs as before; restore the file (`npm run build`) |
 
+## Reliability (0.23.0)
+
+Throwaway copies of a test project; the local Control Win runtime only for the login checks. Details and results:
+`dev/SPEC_RELIABILITY.md` 2.8.
+
+| # | Step | Expected |
+|---|---|---|
+| P1 | Edit by hand in the IDE (not saved), `shutdown_codesys` | Refused, the project is named, the edit is still there |
+| P2 | Unsaved edit, `shutdown_codesys(unsaved: 'save')`; again with `'discard'` | Saved / not saved, CODESYS closed, no `<project>.~u` left |
+| P3 | Unsaved hand edit, `/mcp` | CODESYS keeps running (same PID), the new server adopts it, the edit is still there |
+| P4 | `eval_python` `sleep(150)` with `timeoutMs` 200000 | Success after 150 s |
+| P5 | The same with 60000; another tool at 80 s; status at 160 s | "Still running ..." / "Refused: CODESYS is still running ..." at once / "Late result: ... succeeded after 150 s" once |
+| P8 | `open_project` with the other project saved / unsaved / logged in | Switches and names both / refused (`unsaved`) / refused (disconnect first) |
+| P9 | `compile_project` with the path of a project that is not open | `the open project is X, the call asked for Y` at once |
+| P10 | `open_project` with a missing file, then with a corrupt file | Refused before closing / error, the previous project is open again |
+
 ## Notes
 
 - `connect_to_device` is known to fail with `Stack empty` after enabling

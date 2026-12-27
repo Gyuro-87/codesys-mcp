@@ -5,7 +5,9 @@ Recommended order of tool calls, and which write tool fits which change.
 ## Orient
 
 1. `get_codesys_status`: server version, CODESYS state, an open modal dialog.
-2. `open_project` (only one project can be primary; close another one first).
+2. `open_project` (one project at a time: it closes the open one when nothing is unsaved and nobody is logged in;
+   other tools never switch). Before `shutdown_codesys` or a switch, save or pass `unsaved: 'save'` / `'discard'`.
+   A call over its time limit keeps running in CODESYS: wait for it (`get_codesys_status`), new calls are refused.
 3. `browse_project` (`includeMembers: true` for methods / properties / actions; `glob: "**/FB_*"` to find
    objects).
 4. `get_pou_code` for the objects you will touch (line numbers help to locate code; never copy the `N| `

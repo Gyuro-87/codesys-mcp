@@ -52,6 +52,9 @@ describe('IpcClient dialog detection', () => {
     client.setDialogProbe(async () => (++probes >= 2 ? 'CODESYS dialog is open: T – X [OK]' : null), 200, 200);
     const t0 = Date.now();
     await expect(client.sendCommand('print 1', 30_000)).rejects.toThrow('CODESYS dialog is open: T – X [OK]' + DIALOG_PENDING_NOTE);
+    // the command waits on the dialog: it counts as running, the next call is refused (0.23.0)
+    expect(client.getRunning()).not.toBeNull();
+    await expect(client.sendCommand('print 2', 1_000)).rejects.toThrow(/Refused: CODESYS is still running/);
     expect(Date.now() - t0).toBeLessThan(5_000);
     expect(probes).toBe(2);
     fs.rmSync(dir, { recursive: true, force: true });

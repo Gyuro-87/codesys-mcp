@@ -107,6 +107,15 @@ export class StillRunningError extends Error {
   }
 }
 
+/** A modal dialog blocks the command; it runs on once the dialog is answered. Same handling as StillRunningError. */
+export class DialogPendingError extends StillRunningError {
+  constructor(running: RunningCommand, dialog: string) {
+    super(running);
+    this.message = dialog + DIALOG_PENDING_NOTE;
+    this.name = 'DialogPendingError';
+  }
+}
+
 /** Thrown at once for a new call while an earlier command still runs in CODESYS. */
 export class BusyError extends Error {
   constructor(public readonly running: RunningCommand) {
@@ -403,8 +412,7 @@ export class IpcClient {
         if (dialog && !fs.existsSync(resultPath)) {
           ipcLog.warn(`Command ${requestId}: ${dialog}`);
           // The script waits on the dialog and runs on once it is answered.
-          this.markRunning(requestId, startTime, Date.now() - startTime);
-          throw new Error(dialog + DIALOG_PENDING_NOTE);
+          throw new DialogPendingError(this.markRunning(requestId, startTime, Date.now() - startTime), dialog);
         }
       }
 
@@ -428,7 +436,7 @@ export class IpcClient {
       // The script runs on in CODESYS (R2): not a failure, the outcome is unknown.
       const running = this.markRunning(requestId, startTime, timeout);
       ipcLog.warn(`Command ${requestId} (${running.tool}) still running after ${timeout} ms`);
-      if (dialog) throw new Error(dialog + DIALOG_PENDING_NOTE);
+      if (dialog) throw new DialogPendingError(running, dialog);
       throw new StillRunningError(running);
     }
 

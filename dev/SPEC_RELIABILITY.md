@@ -1,6 +1,6 @@
 # Spec: reliability - no lost work, no false results, project switching (0.23.0 - 0.24.0)
 
-Status: **reviewed 2026-12-24, D1-D5 approved as proposed.** Nothing is implemented.
+Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 implemented 2026-12-27** (branch `feat/reliability`, not released), acceptance P1-P11 in 2.8. Step 2 not started.
 Target: CODESYS V3.5 SP20 Patch 5, persistent mode. Based on 0.22.0.
 
 ## 0. Findings in the current code (read, not yet reproduced)
@@ -108,6 +108,37 @@ Run `ipc.test.ts` 200 times under CPU load. If it fails, find the cause and fix 
 | P9 | `compile_project` with the path of another project | Fails in under 2 s, nothing switched |
 | P10 | `open_project` with a missing file | Error, the previous project is open again |
 | P11 | Smoke test of the basic tools | As in 0.22.0 |
+
+### 2.8 Implementation notes and acceptance results (2026-12-27)
+
+Changes against 2.1-2.5, from the probes:
+
+- **2.1 / L3:** a check on server stop is not enough, because Claude Code ends the server's whole process tree (closed
+  stdin, then a hard kill). CODESYS is started outside the tree (short-lived PowerShell `Start-Process -PassThru`), the
+  server stops on a closed stdin as on a signal, and `shutdown('keep')` closes CODESYS only when nothing is unsaved.
+  `--keep-alive` (unused before) keeps it open in every case.
+- **2.2 / L4:** the watcher's 120 s limit never fired; it now waits without a limit and writes `results/<id>.started`,
+  so the TS side can tell "still running" from "never started" (the latter is withdrawn). A command held by a modal
+  dialog counts as running too.
+- **2.4:** `ensure_project_open` fails at once (`PROJECT_MISMATCH`); a missing file is refused before anything is
+  closed (so "the previous project is opened again" applies to a file that exists but cannot be opened).
+- **L1:** `connect_to_device` writes the device address only when it changes.
+- **R3:** besides the parse sites, `create_project` and `create_project_archive` reported success with an unreadable
+  result; both are errors now.
+
+| # | Result |
+|---|---|
+| P1 | Pass. Unsaved hand edit, `shutdown_codesys`: "Refused: unsaved changes in ...ProjA.project. Nothing was closed"; CODESYS kept running, edit present, `dirty` True |
+| P2 | Pass. Script edit + `unsaved: 'save'`: "Saved: ...", file written, CODESYS gone, no lock file left; reopened: edit present. Script edit + `'discard'`: "Closed without saving: ..."; reopened: edit absent, not dirty |
+| P3 | Pass. Unsaved hand edit, `/mcp`: the CODESYS process (started outside the tree; its parent PowerShell had exited) kept running, the project file was unchanged; the new server adopted the same session (same PID and session id) and the edit was still there, `dirty` True |
+| P4 | Pass. `sleep(150)` with a 200 s limit: success after 150 s |
+| P5 | Pass. Limit 60 s: "Still running in CODESYS after 60 s: eval_python (started 19:35:45) ... not cancelled"; `compile_project` at 80 s: "Refused: CODESYS is still running eval_python (started 19:35:45, 82 s ago). Nothing was run" (at once); status at 82 s showed the running call; status at 160 s: "Late result: eval_python started 19:35:45 succeeded after 150 s", not repeated by the next status; `results/` empty |
+| P6 | Not provoked live: no gated action runs longer than its limit on the test PLC. Covered by the code path shared with P5 (`StillRunningError` / `DialogPendingError` -> `onLateResult` -> audit `done` / `failed` / `refused`) and the IPC unit tests |
+| P7 | Not provoked live (needs a damaged result block). Unit test: every failed RESULT_JSON parse returns an error reply; no empty-text reply is left in `src/*.ts` |
+| P8 | Pass. Saved project: "Project opened: ...ProjA.project. Closed ...ProjB.project."; unsaved: "'...ProjA.project' has unsaved changes. Call again with unsaved ..."; logged in (also with `unsaved: 'discard'`, and `close_project`): "... is logged in to a PLC (application Application). Call disconnect_from_device first; nothing was closed." `connect_to_device` with `nodeAddress` / `ipAddress` left the project not dirty (L1 fix) |
+| P9 | Pass. `compile_project` with the path of the other project: `PROJECT_MISMATCH` at once (2.2 s including two shell calls around it), nothing switched |
+| P10 | Pass. Missing file: "Project file not found", nothing closed. A file with garbage content: "Could not open ...Broken.project: System.IO.IOException: The file is corrupted. '...ProjB.project' is open again." (first live run cut the message after the first line of the CODESYS exception; fixed in `open_project.py`) |
+| P11 | Pass. `browse_project`, `get_pou_code`, `replace_in_pou` (saved), `compile_project` 0/0, `connect_to_device`, `get_application_state`, `disconnect_from_device` |
 
 ## Step 2 (0.24.0)
 
