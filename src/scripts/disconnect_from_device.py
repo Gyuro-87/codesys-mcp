@@ -5,12 +5,7 @@ try:
     print("DEBUG: disconnect_from_device: Project='%s'" % PROJECT_FILE_PATH)
     primary_project = ensure_project_open(PROJECT_FILE_PATH)
 
-    target_app = primary_project.active_application
-    if not target_app:
-        for child in primary_project.get_children(True):
-            if hasattr(child, 'is_application') and child.is_application:
-                target_app = child
-                break
+    target_app = as_select(primary_project)  # applicationName or the only one
     if not target_app:
         raise RuntimeError("No application found in project.")
 

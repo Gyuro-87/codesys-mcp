@@ -31,10 +31,8 @@ def _ot_call(obj, name):
 
 
 def ot_device(primary_project):
-    for child in primary_project.get_children(True):
-        if hasattr(child, 'set_gateway_and_address'):
-            return child
-    return None
+    """The device of the selected application (_app_select), not the first one."""
+    return as_device(primary_project)
 
 
 def ot_gateway_address(g):

@@ -195,6 +195,8 @@ Limits: input actions cannot be edited in place or reordered (remove all actions
 
 ### Online / runtime
 
+**Several applications.** Every online tool and `compile_project` take `applicationName`: `Device/App2` (the device the application is under, then its name) or a name that is unique in the project. With one application nothing is needed. With several, the online tools refuse a call without `applicationName` and list the choices; `compile_project` then builds the IDE's active application. The tools never change the active application in the IDE, and the device (address, gateway, gate target) is always the one above the chosen application.
+
 | Tool | Description |
 |---|---|
 | `connect_to_device` | Login to the PLC runtime without transferring code; the reply says whether the project code is the code on the PLC (never `OnlineChangeOption.Keep`, which does an online change when the project differs). Choose the PLC with `nodeAddress` (plus `ipAddress`, `gatewayName` default `Gateway-1`): the gateway is scanned and the node must be in the scan and of the project's device kind. The node address does not contain the IP, so `ipAddress` alone never picks a node (also not a single one): it fails with the node list, marking nodes whose last byte matches the IP. Without both, the address saved in the project is used; its node is looked up in the scan and checked the same way (not in simulation). A node of another device kind is an error before the login; a kind that cannot be compared or a node missing from the scan gives a `WARNING` in the reply |

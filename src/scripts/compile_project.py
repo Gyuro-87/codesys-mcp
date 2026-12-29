@@ -83,14 +83,13 @@ try:
     app_name = "N/A"
     project_kind = "unknown"  # 'application' | 'library' | 'unknown'
 
-    try:
-        target_app = primary_project.active_application
-        if target_app:
-            app_name = getattr(target_app, 'get_name', lambda: "Unnamed App (Active)")()
-            print("DEBUG: Found active application: %s" % app_name)
-            project_kind = "application"
-    except Exception as active_err:
-        print("WARN: Could not get active application: %s. Searching..." % active_err)
+    # applicationName, else the only application, else the active one
+    # (_app_select; an unknown or ambiguous name raises).
+    target_app = as_select(primary_project, default_active=True)
+    if target_app:
+        app_name = getattr(target_app, 'get_name', lambda: "Unnamed App (Active)")()
+        print("DEBUG: Found application: %s" % app_name)
+        project_kind = "application"
 
     if not target_app:
         print("DEBUG: Searching for first compilable application...")

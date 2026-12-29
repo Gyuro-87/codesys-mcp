@@ -214,13 +214,8 @@ def _scan_project_device(primary_project, gateway_name=u''):
     """
     import scriptengine as se
 
-    device = None
-    for child in primary_project.get_children(True):
-        if (hasattr(child, 'set_gateway_and_address')
-                and hasattr(child, 'get_gateway')):
-            device = child
-            break
-    if device is None:
+    device = as_device(primary_project)  # the device of the selected application
+    if device is None or not hasattr(device, 'get_gateway'):
         raise RuntimeError("No device in the project supports set_gateway_and_address.")
     gw_guid = None if gateway_name else device.get_gateway()
     target_gw = None
@@ -294,12 +289,8 @@ def check_saved_address(primary_project):
     Not in simulation (no node). Returns a warning or None; raises
     RuntimeError when the node is of another device kind (no login then).
     """
-    device = None
-    for child in primary_project.get_children(True):
-        if hasattr(child, 'get_address') and hasattr(child, 'get_gateway'):
-            device = child
-            break
-    if device is None:
+    device = as_device(primary_project)  # the device of the selected application
+    if device is None or not hasattr(device, 'get_address'):
         return None
     try:
         if device.get_simulation_mode():
@@ -503,29 +494,15 @@ def ensure_online_connection(primary_project):
     print("DEBUG: ensure_online_connection")
     apply_device_credentials()
 
-    target_app = primary_project.active_application
+    # The application named by applicationName, or the only one (_app_select).
+    # Never set active_application: it switches the user's IDE (probe V5) and
+    # the online calls work on any application without it.
+    target_app = as_select(primary_project)
     if not target_app:
-        for child in primary_project.get_children(True):
-            if hasattr(child, 'is_application') and child.is_application:
-                target_app = child
-                break
-    if not target_app:
-        raise RuntimeError(
-            "No application found in the project. Right-click an "
-            "Application node in the IDE and choose 'Set Active "
-            "Application'."
-        )
+        raise RuntimeError("No application found in the project.")
 
     app_name = getattr(target_app, 'get_name', lambda: '?')()
     print("DEBUG: target_app: '%s'" % app_name)
-
-    # Make active_application authoritative. Some "Stack empty"
-    # paths trace back to project/active-app disagreement; this
-    # assignment is idempotent when the right app is already active.
-    try:
-        primary_project.active_application = target_app
-    except Exception as _e:
-        print("DEBUG: could not set active_application: %s" % _e)
 
     import scriptengine as se
     if not hasattr(se, 'online'):

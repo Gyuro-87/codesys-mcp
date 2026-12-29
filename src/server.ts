@@ -328,7 +328,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       let forcedNote = '';
       try {
         const check = await executor.executeScript(
-          scriptManager.prepareScriptWithHelpers('forced_before_shutdown', {}, ['_text_utils', 'ensure_online_connection', '_online_values']),
+          scriptManager.prepareScriptWithHelpers('forced_before_shutdown', {}, ['_text_utils', '_app_select', 'ensure_online_connection', '_online_values']),
           15_000
         );
         const left = forcedFromOutput(check.output, 'Forced variables left on the PLC');
@@ -440,7 +440,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   const zUnsaved = z.enum(['save', 'discard']).optional().describe(
     "Only when the open project has unsaved changes: 'save' saves it first, 'discard' closes it without saving. Without it the call is refused."
   );
-  const PROJECT_SWITCH_HELPERS = ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_project_switch'];
+  const PROJECT_SWITCH_HELPERS = ['_text_utils', 'ensure_project_open', '_app_select', 'ensure_online_connection', '_project_switch'];
 
   s.tool(
     'open_project',
@@ -999,7 +999,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
    */
   async function readMessagesSettled(escapedProjectPath: string, initial?: CompileSummary): Promise<CompileSummary> {
     const readScript = scriptManager.prepareScriptWithHelpers(
-      'get_compile_messages', { PROJECT_FILE_PATH: escapedProjectPath }, ['_text_utils', 'ensure_project_open', '_message_store']
+      'get_compile_messages', { PROJECT_FILE_PATH: escapedProjectPath }, ['_text_utils', 'ensure_project_open', '_app_select', '_message_store']
     );
     const signature = (x: CompileSummary) => `${x.errors.length}/${x.warnings.length}/${x.messages.length}`;
     let summary: CompileSummary = initial ?? { parsed: false, reliable: false, messages: [], errors: [], warnings: [] };
@@ -1028,16 +1028,23 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     return summary;
   }
 
+  /** applicationName of the online tools and compile_project (0.24.0, E4). */
+  const zApplicationName = z.string().optional().describe(
+    "Only for a project with several applications: 'Device/App2' (device + application) or a unique application name. The IDE's active application is not changed."
+  );
+  const appName = (a: { applicationName?: string }) => (a.applicationName || '').trim();
+
   s.tool(
     'compile_project',
     'Compiles (Builds) the primary application within a CODESYS project. Returns structured compiler messages (errors, warnings) when available.',
     {
       projectFilePath: z.string().describe("Path to the project file containing the application to compile."),
+      applicationName: zApplicationName,
     },
-    async (args: { projectFilePath: string }) => {
+    async (args: { projectFilePath: string; applicationName?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
-        'compile_project', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open', '_message_store']
+        'compile_project', { PROJECT_FILE_PATH: escaped, APPLICATION_NAME: appName(args) }, ['_text_utils', 'ensure_project_open', '_app_select', '_message_store']
       );
       const result = await executor.executeScript(script, 120_000); // 120s timeout for compile
 
@@ -1074,7 +1081,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       // One immediate read first: it surfaces script errors (project not open, ...).
       const script = scriptManager.prepareScriptWithHelpers(
-        'get_compile_messages', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open', '_message_store']
+        'get_compile_messages', { PROJECT_FILE_PATH: escaped }, ['_text_utils', 'ensure_project_open', '_app_select', '_message_store']
       );
       const result = await executor.executeScript(script);
       if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return failureResponse(result);
@@ -1771,7 +1778,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   /** Compile after an import; the import itself has already succeeded and been saved. */
   const compileReport = async (projectFile: string): Promise<string> => {
     const script = scriptManager.prepareScriptWithHelpers(
-      'compile_project', { PROJECT_FILE_PATH: projectFile }, ['_text_utils', 'ensure_project_open', '_message_store']
+      'compile_project', { PROJECT_FILE_PATH: projectFile }, ['_text_utils', 'ensure_project_open', '_app_select', '_message_store']
     );
     const result = await executor.executeScript(script, 120_000);
     if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) {
@@ -2056,21 +2063,23 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Log in to the PLC without transferring code; says if the project differs from the PLC. Choose the PLC with nodeAddress (+ ipAddress); ipAddress alone lists the scan nodes.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
       ipAddress: z.string().optional().describe("Optional PLC IP address, only together with nodeAddress (the node address does not contain the IP; alone the call fails with the node list of the gateway scan). Leave both unset to use the address configured on the device, or simulation mode."),
       gatewayName: z.string().optional().describe("Optional gateway name (defaults to 'Gateway-1', the CODESYS install default). Only used with ipAddress or nodeAddress."),
       nodeAddress: z.string().optional().describe("Node address of the PLC from the gateway scan, e.g. '0301.10F7' (a call with ipAddress alone lists them). The node must be of the project's device kind."),
     },
-    async (args: { projectFilePath: string; ipAddress?: string; gatewayName?: string; nodeAddress?: string }) => {
+    async (args: { projectFilePath: string; applicationName?: string; ipAddress?: string; gatewayName?: string; nodeAddress?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
         'connect_to_device',
         {
           PROJECT_FILE_PATH: escaped,
+          APPLICATION_NAME: appName(args),
           IP_ADDRESS: (args.ipAddress || '').trim(),
           GATEWAY_NAME: (args.gatewayName || '').trim(),
           NODE_ADDRESS: (args.nodeAddress || '').trim(),
         },
-        ['ensure_project_open', 'ensure_online_connection']
+        ['ensure_project_open', '_app_select', 'ensure_online_connection']
       );
       const result = await executor.executeScript(script, 60_000);
       const node = result.output.match(/^Node address: (.+)$/m)?.[1]?.trim();
@@ -2139,12 +2148,13 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Disconnects (logs out) from the PLC runtime. No-op (success) if not connected.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
     },
-    async (args: { projectFilePath: string }) => {
+    async (args: { projectFilePath: string; applicationName?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
-        'disconnect_from_device', { PROJECT_FILE_PATH: escaped },
-        ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_online_values']
+        'disconnect_from_device', { PROJECT_FILE_PATH: escaped, APPLICATION_NAME: appName(args) },
+        ['_text_utils', 'ensure_project_open', '_app_select', 'ensure_online_connection', '_online_values']
       );
       const result = await executor.executeScript(script);
       const left = forcedFromOutput(result.output, 'Forced variables left on the PLC');
@@ -2160,13 +2170,14 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Report the running PLC application state (run / stop / exception) plus login status. Connect first.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
     },
     { readOnlyHint: true },
-    async (args: { projectFilePath: string }) => {
+    async (args: { projectFilePath: string; applicationName?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
-        'get_application_state', { PROJECT_FILE_PATH: escaped },
-        ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_online_values']
+        'get_application_state', { PROJECT_FILE_PATH: escaped, APPLICATION_NAME: appName(args) },
+        ['_text_utils', 'ensure_project_open', '_app_select', 'ensure_online_connection', '_online_values']
       );
       const result = await executor.executeScript(script);
 
@@ -2203,18 +2214,20 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     "Read a live variable from the PLC: a value, a whole array or structure, or a range 'GVL.a[3..7]' (max 200 values). Path 'GVL.x' / 'PRG.x', no 'Application.'. Connect first.",
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
       variablePath: z.string().describe("Variable path. Examples: 'GVL.iCount', 'PLC_PRG.bMotor', 'GVL.stCam.aRoi[3].iValueMm', a whole array 'GVL.aValues', a range of the last index 'GVL.aValues[3..7]' or 'GVL.aGrid[1..2, 0..1]'. No 'Application.' prefix."),
     },
     { readOnlyHint: true },
-    async (args: { projectFilePath: string; variablePath: string }) => {
+    async (args: { projectFilePath: string; applicationName?: string; variablePath: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const script = scriptManager.prepareScriptWithHelpers(
         'read_variable',
         {
           PROJECT_FILE_PATH: escaped,
+          APPLICATION_NAME: appName(args),
           VARIABLE_PATH: args.variablePath.trim(),
         },
-        ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_var_resolve']
+        ['_text_utils', 'ensure_project_open', '_app_select', 'ensure_online_connection', '_var_resolve']
       );
       const result = await executor.executeScript(script);
 
@@ -2249,8 +2262,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   // the action stored with the code: audit `start` line first, then the script,
   // which compares target and state right before the action (GATE_REFUSED).
 
-  const ONLINE_VALUE_HELPERS = ['_text_utils', 'ensure_project_open', 'require_project_open', 'ensure_online_connection', '_online_values', '_online_target'];
-  const GATED_HELPERS = ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_online_values', '_online_target'];
+  const ONLINE_VALUE_HELPERS = ['_text_utils', 'ensure_project_open', 'require_project_open', '_app_select', 'ensure_online_connection', '_online_values', '_online_target'];
+  const GATED_HELPERS = ['_text_utils', 'ensure_project_open', '_app_select', 'ensure_online_connection', '_online_values', '_online_target'];
 
   type ToolResponse = { content: Array<{ type: 'text'; text: string }>; isError: boolean };
   const textResponse = (text: string, isError: boolean): ToolResponse => ({ content: [{ type: 'text' as const, text }], isError });
@@ -2393,14 +2406,14 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     ...(config.clientPrompt ? { _meta: { 'anthropic/requiresUserInteraction': true } } : {}),
   }, async (args: { code: string; summary: string }) => confirmGated(args.code, args.summary));
 
-  function onlineValuesSpec(tool: string, projectFilePath: string, payload: OnlinePayload): GatedSpec {
+  function onlineValuesSpec(tool: string, projectFilePath: string, payload: OnlinePayload, applicationName = ''): GatedSpec {
     const escaped = resolvePath(projectFilePath, workspaceDir);
     return {
       tool, projectFilePath,
-      params: { projectFilePath: escaped, ...payload },
+      params: { projectFilePath: escaped, ...(applicationName ? { applicationName } : {}), ...payload },
       run: (gateB64) => executor.executeScript(scriptManager.prepareScriptWithHelpers(
         'online_values',
-        { PROJECT_FILE_PATH: escaped, PAYLOAD_B64: encodeOnlinePayload(payload), GATE_B64: gateB64 },
+        { PROJECT_FILE_PATH: escaped, APPLICATION_NAME: applicationName, PAYLOAD_B64: encodeOnlinePayload(payload), GATE_B64: gateB64 },
         ONLINE_VALUE_HELPERS
       ), 120_000),
       finish: (result) => {
@@ -2430,16 +2443,17 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Write PLC variable(s) once (no force). Gated: preview + code, run with confirm_online_action. Refused if forced or foreign prepared values exist.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
       variablePath: z.string().optional().describe("Single variable path (with value). No 'Application.' prefix."),
       value: z.string().optional().describe("Value for variablePath as IEC literal (e.g. 'TRUE', '42', 'INT#-3', '3.14')."),
       values: z.array(zValueSpec).min(1).max(MAX_ONLINE_ITEMS).optional().describe(
         `Several variables written in one commit (1..${MAX_ONLINE_ITEMS}); instead of variablePath + value. All paths are read first: one bad path writes nothing.`
       ),
     },
-    async (args: { projectFilePath: string; variablePath?: string; value?: string; values?: Array<{ variablePath: string; value: string }> }) => {
+    async (args: { projectFilePath: string; applicationName?: string; variablePath?: string; value?: string; values?: Array<{ variablePath: string; value: string }> }) => {
       let items;
       try { items = valueItems(args); } catch (err) { return argError(err); }
-      return runGated(onlineValuesSpec('write_variable', args.projectFilePath, { action: 'write', items }));
+      return runGated(onlineValuesSpec('write_variable', args.projectFilePath, { action: 'write', items }, appName(args)));
     }
   );
 
@@ -2448,14 +2462,15 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Force PLC variable(s) until release_force (survives logout and IDE exit; a download removes it). Gated: preview, then confirm_online_action.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
       values: z.array(zValueSpec).min(1).max(MAX_ONLINE_ITEMS).describe(
         `Variables and forced values (1..${MAX_ONLINE_ITEMS}). Forcing a forced variable again changes its value.`
       ),
     },
-    async (args: { projectFilePath: string; values: Array<{ variablePath: string; value: string }> }) => {
+    async (args: { projectFilePath: string; applicationName?: string; values: Array<{ variablePath: string; value: string }> }) => {
       let items;
       try { items = valueItems({ values: args.values }); } catch (err) { return argError(err); }
-      return runGated(onlineValuesSpec('force_variable', args.projectFilePath, { action: 'force', items }));
+      return runGated(onlineValuesSpec('force_variable', args.projectFilePath, { action: 'force', items }, appName(args)));
     }
   );
 
@@ -2464,15 +2479,16 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Release forced PLC variables (also IDE forces): variablePaths or all; restore = value before the force. Gated: preview, then confirm_online_action.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
       variablePaths: z.array(z.string().min(1)).min(1).max(MAX_ONLINE_ITEMS).optional().describe("Forced variables to release (as list_forced_variables shows them; full path for entries listed without scope)."),
       all: z.boolean().optional().describe("true: release every forced variable of the application, also those forced in the IDE."),
       restore: z.boolean().optional().describe("Default false: the variable keeps the forced value until the program writes it. true: the value from before the force is written back."),
     },
-    async (args: { projectFilePath: string; variablePaths?: string[]; all?: boolean; restore?: boolean }) => {
+    async (args: { projectFilePath: string; applicationName?: string; variablePaths?: string[]; all?: boolean; restore?: boolean }) => {
       let payload;
       try { payload = releasePayload(args); } catch (err) { return argError(err); }
       return runGated({
-        ...onlineValuesSpec('release_force', args.projectFilePath, payload),
+        ...onlineValuesSpec('release_force', args.projectFilePath, payload, appName(args)),
         nothingToDo: (p) => ((p.items ?? []).length ? null : 'Nothing is forced, so there is nothing to release.'),
       });
     }
@@ -2483,13 +2499,14 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'List the forced variables of the application with their current values (also IDE forces), plus uncommitted prepared values. Connect first.',
     {
       projectFilePath: z.string().describe("Path to the project file (must be the open project)."),
+      applicationName: zApplicationName,
     },
     { readOnlyHint: true },
-    async (args: { projectFilePath: string }) => {
+    async (args: { projectFilePath: string; applicationName?: string }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const result = await executor.executeScript(scriptManager.prepareScriptWithHelpers(
         'online_values',
-        { PROJECT_FILE_PATH: escaped, PAYLOAD_B64: encodeOnlinePayload({ action: 'list' }), GATE_B64: '' },
+        { PROJECT_FILE_PATH: escaped, APPLICATION_NAME: appName(args), PAYLOAD_B64: encodeOnlinePayload({ action: 'list' }), GATE_B64: '' },
         ONLINE_VALUE_HELPERS
       ), 60_000);
       if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return textResponse(failureText(result), true);
@@ -2505,6 +2522,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     "Download the application (mode auto / online_change / full; boot application). Gated: preview, then confirm_online_action. Removes all forces.",
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
       mode: z.enum(['auto', 'online_change', 'full']).optional().describe(
         "Download strategy. 'auto' (default): OnlineChangeOption.Try, online change if possible, else full download (retried with .Never if Try raises). " +
         "'online_change': .Force, online change only; if not possible nothing changes and the call fails. 'full': .Never, always a full download (stops the application)."
@@ -2517,17 +2535,17 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         "Default true: create the boot application after the download, so the change survives a power cycle of the PLC."
       ),
     },
-    async (args: { projectFilePath: string; mode?: 'auto' | 'online_change' | 'full'; restoreState?: boolean; createBootApplication?: boolean }) => {
+    async (args: { projectFilePath: string; applicationName?: string; mode?: 'auto' | 'online_change' | 'full'; restoreState?: boolean; createBootApplication?: boolean }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       const mode = args.mode || 'auto';
       const restoreState = args.restoreState !== false;
       const createBoot = args.createBootApplication !== false;
       return runGated({
         tool: 'download_to_device', projectFilePath: args.projectFilePath,
-        params: { projectFilePath: escaped, mode, restoreState, createBootApplication: createBoot },
+        params: { projectFilePath: escaped, ...(appName(args) ? { applicationName: appName(args) } : {}), mode, restoreState, createBootApplication: createBoot },
         run: (gateB64) => executor.executeScript(scriptManager.prepareScriptWithHelpers(
           'download_to_device',
-          { PROJECT_FILE_PATH: escaped, MODE: mode, RESTORE_STATE: restoreState ? 'true' : 'false', CREATE_BOOT: createBoot ? 'true' : 'false', GATE_B64: gateB64 },
+          { PROJECT_FILE_PATH: escaped, APPLICATION_NAME: appName(args), MODE: mode, RESTORE_STATE: restoreState ? 'true' : 'false', CREATE_BOOT: createBoot ? 'true' : 'false', GATE_B64: gateB64 },
           GATED_HELPERS
         ), 120_000),
         finish: (result) => {
@@ -2561,16 +2579,17 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     'Start or stop the PLC application. Gated: preview, then confirm_online_action.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
       action: z.enum(['start', 'stop']).describe("Action to perform."),
     },
-    async (args: { projectFilePath: string; action: 'start' | 'stop' }) => {
+    async (args: { projectFilePath: string; applicationName?: string; action: 'start' | 'stop' }) => {
       const escaped = resolvePath(args.projectFilePath, workspaceDir);
       return runGated({
         tool: 'start_stop_application', projectFilePath: args.projectFilePath,
-        params: { projectFilePath: escaped, action: args.action },
+        params: { projectFilePath: escaped, ...(appName(args) ? { applicationName: appName(args) } : {}), action: args.action },
         run: (gateB64) => executor.executeScript(scriptManager.prepareScriptWithHelpers(
           'start_stop_application',
-          { PROJECT_FILE_PATH: escaped, APP_ACTION: args.action, GATE_B64: gateB64 },
+          { PROJECT_FILE_PATH: escaped, APPLICATION_NAME: appName(args), APP_ACTION: args.action, GATE_B64: gateB64 },
           GATED_HELPERS
         )),
         finish: (result) => {
@@ -2942,6 +2961,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     "Sample one or more PLC variables at a fixed interval over a bounded duration; returns the timeseries. Blocks the CODESYS UI thread (capped at 60s).",
     {
       projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
       variablePaths: z.array(z.string().min(1)).min(1).describe("List of variable paths to sample (e.g. ['PLC_PRG.x', 'GVL.nCounter'])."),
       durationMs: z.number().int().positive().describe("Total sampling duration in ms. Capped at 60000."),
       intervalMs: z.number().int().positive().describe("Sample interval in ms. Floor 10ms."),
@@ -2949,6 +2969,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     { readOnlyHint: true },
     async (args: {
       projectFilePath: string;
+      applicationName?: string;
       variablePaths: string[];
       durationMs: number;
       intervalMs: number;
@@ -2963,11 +2984,12 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         'monitor_variables',
         {
           PROJECT_FILE_PATH: escaped,
+          APPLICATION_NAME: appName(args),
           VARIABLES_JSON: JSON.stringify(args.variablePaths),
           DURATION_MS: String(clampedDuration),
           INTERVAL_MS: String(clampedInterval),
         },
-        ['_text_utils', 'ensure_project_open', 'ensure_online_connection']
+        ['_text_utils', 'ensure_project_open', '_app_select', 'ensure_online_connection']
       );
       // Per-call timeout = clamped duration + 30s headroom for connect/return.
       const callTimeoutMs = clampedDuration + 30_000;
