@@ -2538,7 +2538,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         "Reading the previous state needs a login; when not logged in, a login without code transfer is done first."
       ),
       createBootApplication: z.boolean().optional().describe(
-        "Default true: create the boot application after the download, so the change survives a power cycle of the PLC."
+        "Default true: create the boot application after the download, so the change survives a power cycle of the PLC. " +
+        "false is refused when the application setting makes CODESYS create one anyway (default: on every full download)."
       ),
     },
     async (args: { projectFilePath: string; applicationName?: string; mode?: 'auto' | 'online_change' | 'full'; restoreState?: boolean; createBootApplication?: boolean }) => {
@@ -2602,6 +2603,38 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return { text: failureText(result), isError: true };
           const after = result.output.match(/^State After: (.+)$/m)?.[1]?.trim() ?? 'unknown';
           return { text: `Application ${args.action} executed for ${args.projectFilePath}. State: ${after}.`, isError: false, after: { state: after } };
+        },
+      });
+    }
+  );
+
+  gatedTool(
+    'create_boot_application',
+    'Save the code running on the PLC as its boot application (what starts after a restart). Gated. Refused if the project differs, unless fromPlcCode.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
+      fromPlcCode: z.boolean().optional().describe(
+        "Default false: refused when the project code differs from the PLC code or cannot be compared (the boot application always holds the code running on the PLC). " +
+        "true: save the PLC code anyway. To make the project code the boot application, use download_to_device."
+      ),
+    },
+    async (args: { projectFilePath: string; applicationName?: string; fromPlcCode?: boolean }) => {
+      const escaped = resolvePath(args.projectFilePath, workspaceDir);
+      const fromPlc = args.fromPlcCode === true;
+      return runGated({
+        tool: 'create_boot_application', projectFilePath: args.projectFilePath,
+        params: { projectFilePath: escaped, ...(appName(args) ? { applicationName: appName(args) } : {}), fromPlcCode: fromPlc },
+        run: (gateB64) => executor.executeScript(scriptManager.prepareScriptWithHelpers(
+          'create_boot_application',
+          { PROJECT_FILE_PATH: escaped, APPLICATION_NAME: appName(args), FROM_PLC_CODE: fromPlc ? 'true' : 'false', GATE_B64: gateB64 },
+          GATED_HELPERS
+        ), 120_000),
+        finish: (result) => {
+          if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return { text: failureText(result), isError: true };
+          const boot = result.output.match(/^Boot application: (.+)$/m)?.[1]?.trim() ?? 'created';
+          const after = result.output.match(/^State After: (.+)$/m)?.[1]?.trim() ?? 'unknown';
+          return { text: `Boot application ${boot}. It starts after a restart of the PLC. Application state: ${after}.`, isError: false, after: { bootApplication: boot, state: after } };
         },
       });
     }

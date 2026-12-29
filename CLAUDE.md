@@ -152,6 +152,8 @@ The `set_device_parameter.py` and `create_project_archive.py` scripts have multi
 
 35. **Never log in with `OnlineChangeOption.Keep`.** The stub says "Do not online update. Do not download", but on SP20 P5 `login(Keep, False)` performs an online change when the project code differs from the PLC (0.23.1, finding F1 in `dev/SPEC_RELIABILITY.md`; seen three times, no prompt with a message key, the build log says "The code of the following POUs will be downloaded"). Log in with `login_without_transfer(target_app)` (`ensure_online_connection.py`): the IDE's own `OnlineManager.APEnvironment.OnlineMgr.GetApplication(guid).Login(False)` (no transfer, also in a fresh CODESYS process, env credentials apply inside `with_executor`), then `compare_plc_code`: `application.generate_code()` and the compile context ids (`GetCompileContext(guid).CodeId` / `DataId`) against `ioa.CodeId` / `DataId` (a `build()` leaves the ids 0; on compile errors `generate_code` does not raise and the context is `None`). No fallback to Keep. A unit test (`keep-login.test.ts`) fails on any `.login(... Keep ...)` in a script.
 
+36. **The boot application holds the code on the PLC, not the project** (0.24.0, probe V4). Online `create_boot_application()` while logged in saves the running PLC code, also when the project differs, without an error or a dialog, and the application keeps running; `create_boot_application.py` compares the codes first (`compare_plc_code`) and refuses a difference unless `fromPlcCode`. CODESYS also creates the boot application by itself on a full download when the application setting `BootApplicationSettings.CreateBootApplicationOnDownload` is on (default; `...OnOnlineChange` off): read it with `ObjectMgr.GetObjectToRead(handle, guid)`. Never `GetObjectToModify` just to read or to toggle a setting per call: it marks the project changed, also when released with `SetObject(mo, False, None)`, and an unreleased one locks the object ("This object is already in use") until the project is closed (probe E6a).
+
 ## Development workflow
 
 ```powershell
@@ -161,7 +163,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (418 currently; codesys-detect registry parsing fails off Windows)
+# All tests (430 currently; codesys-detect registry parsing fails off Windows)
 npm test
 
 # Type check only
@@ -197,7 +199,6 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - **SP21+ watcher rewrite (forward-compat blocker, not a capability gap).** Replace the .NET background thread + `se.system.execute_on_primary_thread()` model with a single-threaded loop on the primary thread yielding via `se.system.delay(50)`. Reference implementation: [phobicdotno/Codesys-MCP-SP21-plus](https://github.com/phobicdotno/Codesys-MCP-SP21-plus) v0.4.2 (specifically `src/scripts/watcher.py`). Scope is contained — `watcher.py` only, TS side unchanged (`launcher.ts` already only polls for `ready.signal` and doesn't care if the script returns; under the new model the script runs forever and that's fine). Two SP21+-specific concerns to handle in the rewrite: (1) the script never returns, (2) CODESYS injects `KeyboardInterrupt` when the user clicks the "Click here to CANCEL this operation" modal — the watcher must swallow it in both the loop body and `system.delay()` so a Cancel click aborts only the current command, not the whole watcher. Only needed before an upgrade to SP21+. Live-test plan: smoke against SP20 P5 (verify no regression), then against the target SP21+ install (verify the fix actually fires and the IDE stays clickable during a 50ms-delay tight loop; the fork only validated SP22 P1).
 - **Static element font** - the static font is a named style font object (`FontName`, `FontSize`, `CanonicalName` such as `Font-Heading`) in the member list; `get_property` does not expose it. Only the dynamic `Font variables.Size` (`fontSize`) is writable (0.9.0).
 - **Answering modal IDE dialogs** - since 0.9.0 a blocking dialog is *detected* (`src/dialog-probe.ts`: main window disabled + visible owned window of the CODESYS process; the call fails fast with title / text / buttons, `get_codesys_status` shows it), but never answered. `system.prompt_answers` only catches MessageService prompts with a message key; the download error box and the application-rename prompt have none (pitfall 19).
-- **`generate_boot_application`** - currently only a fallback inside `download_to_device`, not standalone (already on README roadmap).
 - **Value-change subscription** - polling at 10ms floor misses fast events.
 - **Debugger primitives** - breakpoints, single-cycle step, force values, call-stack readback. Significant scripting-API surface, non-trivial to wire across the file-IPC channel.
 - **Audit line of a gated action that outlives a server restart stays open** (0.23.0 known limitation): the next server reports the late result in `get_codesys_status`, but `onLateResult` (which writes `done` / `failed`) lives in the server that started the action. Closing it would need the audit action id in the command / start marker.

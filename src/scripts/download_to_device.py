@@ -95,6 +95,46 @@ def _login(online_app, mode):
         return 'Never (after Try failed)'
 
 
+def _boot_settings(primary_project, target_app):
+    """(on_download, on_online_change) of the application's boot application
+    settings, or (None, None). Read through ObjectMgr.GetObjectToRead, which
+    does not mark the project changed (0.24.0 probe E6a; GetObjectToModify
+    does, even when released without a commit)."""
+    try:
+        import System
+        from System.Reflection import BindingFlags
+        asms = [a for a in System.AppDomain.CurrentDomain.GetAssemblies()
+                if a.GetName().Name == 'OnlineManager.plugin']
+        env = asms[0].GetType('_3S.CoDeSys.OnlineManager.APEnvironment')
+        flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static
+        objmgr = env.GetProperty('ObjectMgr', flags).GetValue(None, None)
+        bs = objmgr.GetObjectToRead(primary_project.handle, target_app.guid).Object.BootApplicationSettings
+        return bool(bs.CreateBootApplicationOnDownload), bool(bs.CreateBootApplicationOnOnlineChange)
+    except Exception as e:
+        print("DEBUG: boot application settings not readable: %s" % e)
+        return None, None
+
+
+def _no_boot_refusal(mode, on_download, on_online_change):
+    """Why createBootApplication=false cannot be kept in this mode, or None.
+    CODESYS creates the boot application by itself on a full download /
+    online change when the application says so (F2); the script cannot
+    switch that off without changing the project."""
+    full_possible = mode in ('full', 'auto')
+    change_possible = mode in ('auto', 'online_change')
+    which = []
+    if full_possible and on_download is not False:
+        which.append(u"'Implicit boot application on download'" + (u'' if on_download else u' (setting not readable)'))
+    if change_possible and on_online_change is not False:
+        which.append(u"'Implicit boot application on online change'" + (u'' if on_online_change else u' (setting not readable)'))
+    if not which:
+        return None
+    return (u"createBootApplication: false cannot be kept: in mode %s CODESYS creates the boot application itself "
+            u"because of the application setting %s (application properties, Boot Application). "
+            u"Switch it off in the IDE and save, or leave createBootApplication out. Nothing was changed."
+            % (mode, u' and '.join(which)))
+
+
 def _app_state(online_app):
     """Application state as a lower-case string ('run', 'stop', ...) or None."""
     if not hasattr(online_app, 'application_state'):
@@ -142,6 +182,10 @@ try:
     gate = ot_decode(GATE_B64)
     if not gate:
         raise ValueError("Gated action without gate data.")
+    if not create_boot:
+        refusal = _no_boot_refusal(MODE, *_boot_settings(primary_project, target_app))
+        if refusal:
+            raise RuntimeError(refusal)
     if gate.get(u'mode') == u'preview':
         # Never logs in (G5): without a login state and forces are unknown.
         info = ot_gate_info(primary_project, target_app, online_app)

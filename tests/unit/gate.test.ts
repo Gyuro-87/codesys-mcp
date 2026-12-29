@@ -299,6 +299,15 @@ describe('preview text', () => {
       .toMatch(/stops: yes, restarted afterwards: no \(restoreState=false\),/);
   });
 
+  it('create_boot_application (0.24.0, T5/T6): the summary says the code source and that it starts after a restart', () => {
+    expect(summaryLine('create_boot_application', info, { codeSource: 'the PLC code, which is the project code', codeSame: true }))
+      .toBe('Gateway-1/0001 "Device": create boot application of "Application" from the PLC code, which is the project code: this is what starts after a PLC restart');
+    expect(summaryLine('create_boot_application', info, { codeSource: 'the PLC code, which DIFFERS from the project (fromPlcCode)', codeSame: false }))
+      .toContain('DIFFERS from the project (fromPlcCode)');
+    expect(actionLines('create_boot_application', { codeSource: 'the PLC code, which is the project code' }).join('\n'))
+      .toContain('the running application is not stopped');
+  });
+
   it('control characters of a value read from the PLC become spaces in the summary', () => {
     const s = summaryLine('write_variable', info, { items: [{ path: 'GVL.sText', old: "'a\r\nb\tc'", requested: "'x'" }] });
     expect(s).toBe(`Gateway-1/0001 "Device": write GVL.sText 'a  b c' -> 'x'`);

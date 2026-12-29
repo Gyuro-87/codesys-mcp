@@ -32,6 +32,9 @@ export interface PreviewData {
   bootApplication?: boolean;
   restoreState?: boolean;
   forcesRemoved?: string[] | null;
+  // create_boot_application
+  codeSource?: string;
+  codeSame?: boolean | null;
 }
 
 function sim(v: GateTarget[string]): string {
@@ -81,6 +84,10 @@ export function actionLines(tool: string, p: PreviewData, sessionForced: Set<str
       lines.push(`${pad}forces removed by the download: ${fr === null || fr === undefined ? 'unknown (not logged in)' : fr.length ? fr.join(', ') : 'none'}`);
       break;
     }
+    case 'create_boot_application':
+      lines.push(`${pad}saves ${p.codeSource ?? 'the PLC code'} as the boot application`);
+      lines.push(`${pad}this is the code the PLC starts after a restart or power cycle; the running application is not stopped`);
+      break;
   }
   return lines;
 }
@@ -138,6 +145,10 @@ export function summaryLine(tool: string, info: GateInfo, p: PreviewData): strin
         `forces removed: ${fr === null || fr === undefined ? 'unknown' : fr.length ? fr.join(', ') : 'none'}`;
       break;
     }
+    case 'create_boot_application':
+      what = `create boot application of "${t.application ?? '?'}" from ${p.codeSource ?? 'the PLC code'}: ` +
+        'this is what starts after a PLC restart';
+      break;
     default:
       what = tool;
   }
