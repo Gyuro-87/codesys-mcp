@@ -1,6 +1,8 @@
 # Changelog
 
-## unreleased
+## 0.25.2 — 2026-12-29
+
+Fix: a regular CODESYS shutdown is no longer reported as a crash.
 
 ### Fixed
 - After a regular `shutdown_codesys` (and after a save that outlived its time limit and then quit CODESYS by itself), `get_codesys_status` showed `Last Error: CODESYS process died unexpectedly`: the 2 s health check saw CODESYS quit before the shutdown had moved to `stopping` (finding F3). A quit the server asked for now ends in `stopped` without an error, and a completed shutdown clears an older error. A CODESYS that ends without being asked to is still reported as died unexpectedly.
