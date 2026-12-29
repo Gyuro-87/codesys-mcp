@@ -302,6 +302,23 @@ Throwaway copies of a test project; the local Control Win runtime only for the l
 | P9 | `compile_project` with the path of a project that is not open | `the open project is X, the call asked for Y` at once |
 | P10 | `open_project` with a missing file, then with a corrupt file | Refused before closing / error, the previous project is open again |
 
+## Diagnostics (0.25.0)
+
+Fresh test project copy (one device, one application, `PLC_PRG` fault generator with `xFault`, a `VAR RETAIN`
+and a persistent list), local Control Win only. Details and results: `dev/SPEC_DIAGNOSTICS.md` 7.1.
+
+| # | Step | Expected |
+|---|---|---|
+| D1 | `read_device_log` with defaults | Newest first, warning and higher only |
+| D2 | Write `xFault := TRUE`, then `get_application_state` | `Exception active: yes` with a pointer to `read_device_log` |
+| D3 | `read_device_log` `minSeverity: exception` | `DivisionByZero` first |
+| D4 | `limit: 5`, `minSeverity: debug` | 5 entries, truncated, matched > 5 |
+| D5 | Unknown `logger` | Error with the logger list |
+| D6 | Runtime stopped, `read_device_log` | "Not logged in ... connection was lost (PLC runtime stopped?)", no password hint |
+| R1-R3 | Warm reset after D2, start; known RETAIN / PERSISTENT values; cold reset | Exception cleared, runs again; warm keeps both; cold loses RETAIN only |
+| R6 | Halted on a breakpoint, `reset_application` | Refused, nothing changed |
+| R8 | Project with several applications, no `applicationName` | Error with the list |
+
 ## Notes
 
 - `connect_to_device` is known to fail with `Stack empty` after enabling

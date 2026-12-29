@@ -85,7 +85,9 @@ try:
     primary_project = ensure_project_open(PROJECT_FILE_PATH)
     online_app, target_app = ensure_online_connection(primary_project)
     if not ot_logged_in(online_app):
-        raise RuntimeError("Not logged in to the PLC. Call connect_to_device first.")
+        # The IDE logs out by itself when the runtime stops (acceptance D6).
+        raise LogRefused(u"Not logged in to the PLC: call connect_to_device first. If it was logged in, "
+                         u"the connection was lost (PLC runtime stopped?).")
     device = as_device(primary_project)
     om, lm = ol_internals()
     import System

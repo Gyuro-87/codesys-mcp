@@ -154,6 +154,10 @@ The `set_device_parameter.py` and `create_project_archive.py` scripts have multi
 
 36. **The boot application holds the code on the PLC, not the project** (0.24.0, probe V4). Online `create_boot_application()` while logged in saves the running PLC code, also when the project differs, without an error or a dialog, and the application keeps running; `create_boot_application.py` compares the codes first (`compare_plc_code`) and refuses a difference unless `fromPlcCode`. CODESYS also creates the boot application by itself on a full download when the application setting `BootApplicationSettings.CreateBootApplicationOnDownload` is on (default; `...OnOnlineChange` off): read it with `ObjectMgr.GetObjectToRead(handle, guid)`. Never `GetObjectToModify` just to read or to toggle a setting per call: it marks the project changed, also when released with `SetObject(mo, False, None)`, and an unreleased one locks the object ("This object is already in use") until the project is closed (probe E6a).
 
+37. **The PLC log has no scripting API; read it through the IDE logger service** (0.25.0, `read_device_log.py`, probes P1-P2 in `dev/SPEC_DIAGNOSTICS.md`). `OnlineMgr.GetOnlineDevice(deviceGuid).CreateLoggerServiceHandler()` -> `_3S.CoDeSys.Core.Online.ILoggerServiceHandler` (`Begin/EndGetLoggerNames`, `Begin/EndGetLoggerEntries(cb, state, UInt32 0, DateTime.MinValue, logger)`, `Begin/EndGetComponentName(UInt32[])`). The requests complete only while the primary thread pumps messages: a blocking `WaitOne` never finishes inside a script; wait with `system.delay(10)` (0.02 s), hard limit 10 s. A handler accumulates entries over repeated requests: one new handler per request. The severity is only in the private field `_severity` (`LogSeverity`: Warnings 0, Informations 1, Errors 2, Exceptions 3, DebugMessages 5; not ordered). `TimeStamp` is `Kind=Unspecified` (Control Win logs UTC). The PLC clock is not readable (P7). The IDE logs out by itself when the runtime stops.
+38. **`reset(ResetOption.Warm / Cold)` removes every force** and leaves the application stopped (probes P5, P6); warm keeps RETAIN and PERSISTENT, cold keeps PERSISTENT. Halted on a breakpoint `application_state` is `halt_on_bp` (P8): `reset_application` refuses then. `operation_state` is a flag field: 32 = exception, 16 = forces active, 4096 = boot application valid.
+39. **Claude Code auto mode did not prompt for `confirm_online_action`** (0.25.0 acceptance R4, twice, no allow rule): `anthropic/requiresUserInteraction` is not a guarantee there. The README says so; don't claim the prompt "also in auto mode".
+
 ## Development workflow
 
 ```powershell
@@ -163,7 +167,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (431 currently; codesys-detect registry parsing fails off Windows)
+# All tests (449 currently; codesys-detect registry parsing fails off Windows)
 npm test
 
 # Type check only
@@ -213,6 +217,7 @@ From the v0.6.2 deep-test audit + the 2026-05-19 SP21+ regression audit. None ar
 - `dev/SPEC_VISU_ELEMENTS.md` - spec and probe notes: meter / bar / slider / spin box elements (step 1, 0.18.0) and removing input actions (step 2).
 - `dev/SPEC_ONLINE_SAFETY.md` - spec and probe notes: write / force separation (step 1, 0.20.0; probes F1-F6, acceptance W1-W9) and the confirmation gate / audit log (step 2, 0.21.0; probes G1-G5, acceptance S1-S11; follow-up 0.22.0: `confirm_online_action`, S1-S14; spec closed).
 - `dev/SPEC_RELIABILITY.md` - spec and probe notes: no lost work, no false results, project switching (step 1, 0.23.0; probes L1-L5, R6, acceptance P1-P11). Step 2 (arrays, boot application, several applications) not started.
+- `dev/SPEC_DIAGNOSTICS.md` - spec, probe notes (P1-P8) and acceptance (D1-D7, R1-R8) of the diagnostics release 0.25.0: `read_device_log`, `reset_application`.
 - `dev/SPEC_SOURCE_MIRROR.md` - spec and probe notes: source mirror export / diff (step A) and import / PLCopenXML (step B), both in `src/mirror/`.
 - `dev/PLAN_SOURCE_MIRROR.md` - work plan with stop points for step A (0.15.0) of the source mirror.
 - `dev/check-scripts.ps1` - static checker (ASCII, template refs, orphans).

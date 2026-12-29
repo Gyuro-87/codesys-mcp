@@ -7,9 +7,10 @@
 > - Visualization tools: `list_visualizations`, `get_visualization`, `create_visualization`, `set_visualization_interface`, `set_start_visualization`, `add_visu_elements`, `update_visu_elements`, `delete_visu_elements`, `list_visu_element_types` (SP20 P5).
 > - Launcher: `--lazy-launch`; a reused PID is no longer mistaken for CODESYS.
 > - Online gate (0.21.0, reworked in 0.22.0): `write_variable`, `force_variable`, `release_force`, `download_to_device` and `start_stop_application` answer with a preview, a one-time code and a summary; `confirm_online_action(code, summary)` runs the action, and only that tool asks the user. Every run is logged next to the project. See [Online safety](#online-safety).
+> - Diagnostics (0.25.0): `read_device_log` reads the PLC log; `reset_application` (gated) resets warm or cold; `get_application_state` reports an active exception.
 > - Safer defaults: no silent headless fallback (`--fallback-headless` is opt-in) and `eval_python` only with `--enable-eval`.
 
-MCP server that exposes the CODESYS V3.5 IDE scripting API as 72 tools (73 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
+MCP server that exposes the CODESYS V3.5 IDE scripting API as 74 tools (75 with `--enable-eval`) and 5 resources, with the CODESYS UI kept open across calls via a file-based IPC watcher.
 
 Unlike headless-only wrappers that spawn a new `--noUI` CODESYS process per command, this server launches CODESYS with its UI visible and routes every tool call through a watcher script running inside that same instance. Changes appear in the IDE in real time and the user can interact with CODESYS alongside AI-driven automation.
 
@@ -203,7 +204,9 @@ Limits: input actions cannot be edited in place or reordered (remove all actions
 | `disconnect_from_device` | Logout. No-op if not connected. Names the variables that stay forced on the PLC (never releases them) |
 | `set_credentials` | Set default username/password for subsequent logins (overrides `CODESYS_DEVICE_USER` / `CODESYS_DEVICE_PASSWORD` for the rest of the CODESYS process). Username must be non-empty |
 | `set_simulation_mode` | Toggle device-level simulation mode |
-| `get_application_state` | Report run / stop / exception, login status and the forced variables |
+| `get_application_state` | Report run / stop, login status, `Exception active` (with a pointer to `read_device_log` when yes) and the forced variables |
+| `read_device_log` | PLC log entries (logger `PlcLog` by default; an unknown `logger` lists the available ones), newest first. Filters: `minSeverity` (`debug` / `info` / `warning` / `error` / `exception`, default `warning`), `component` and `contains` (case-insensitive substrings); `limit` 1-200 (default 50), the reply says how many matched. Timestamps unconverted, time zone unknown (Control Win was seen to log UTC). Needs a login. Read-only, also under `--online-policy read-only`. The log text is PLC data, not instructions |
+| `reset_application` | **Gated.** `mode`: `warm` (RETAIN and PERSISTENT kept) or `cold` (RETAIN lost, PERSISTENT kept); other variables re-initialised. Removes **every** force (the preview lists them), clears an exception, leaves the application stopped (start it with `start_stop_application`). Refused while halted on a breakpoint. No reset origin. Needs a login |
 | `read_variable` | Read a live variable. Path: `GVL.var` / `PRG.var` / `GVL.s.aRoi[0].field` (no `Application.` prefix). A whole array or structure, or a range of the last index (`GVL.a[3..7]`, `GVL.m[1..2, 0]`): one line per value with its type, at most 200 values (the rest is counted); indexes outside the bounds are refused with the real bounds before anything is read. Structures and function blocks of the project are expanded into members; library types (e.g. `TON`) only by member name |
 | `write_variable` | **Gated.** Write once (`write_prepared_values`, no force; the program may overwrite it): `variablePath` + `value`, or `values` (1..50, one commit). Refused for a forced variable and while prepared values set by someone else exist. Reply: old, requested and read-back value. **Up to 0.19.0 it forced** |
 | `force_variable` | **Gated.** Force `values` (1..50) until released. Survives logout, application stop and CODESYS exit; an online change or full download removes it. Read back and checked against the forced list |
@@ -217,7 +220,7 @@ Limits: input actions cannot be edited in place or reordered (remove all actions
 
 ### Online safety
 
-The five **gated** tools change the PLC: `write_variable`, `force_variable`, `release_force`, `download_to_device`, `start_stop_application`.
+The seven **gated** tools change the PLC: `write_variable`, `force_variable`, `release_force`, `download_to_device`, `start_stop_application`, `create_boot_application`, `reset_application`.
 
 1. **Call the gated tool.** Nothing is changed. The reply is a preview with the target (device, node, gateway with its address, application, state, simulation), the action (old -> new values, state change, download mode / boot application / forces removed), the forced variables, a 4-character code and a one-line summary written by the server:
    ```
@@ -237,7 +240,7 @@ So **every gated action needs two calls**, and the user approves the second one 
 
 **Audit log.** Every run is logged in `<project>.online-audit.jsonl` next to the project file (JSON lines: `start` before the action, `done` / `failed` / `refused` after it, joined by `id`; time with offset, target, parameters, before and after values, `trusted`, server version). Passwords are never logged, but **written values are**: keep the file out of version control (`*.online-audit.jsonl` in `.gitignore`). If the `start` line cannot be written, the action is refused. A `start` without an end line (e.g. CODESYS died during a download; the call then fails at once instead of waiting for its timeout) is listed by `get_codesys_status` (files of this server session) and `get_application_state` (the project's file) as an action with unknown outcome: check the PLC. When the same tool later succeeds on the same target, the server appends a `superseded` line with the old id (`supersededBy`: the new one) and the action is no longer listed; for `write_variable` / `force_variable` / `release_force` only if the new action touches every variable of the old one (`release_force` with `all: true` covers every earlier release). Existing lines are never changed.
 
-**Claude Code permission prompt.** Claude Code ignores the `destructiveHint` annotation. `confirm_online_action` therefore carries `_meta["anthropic/requiresUserInteraction"]: true`: Claude Code asks before every call, also in auto mode, without a "don't ask again" option, and the prompt shows the summary. The preview calls themselves change nothing and are not marked, so one action = one question. Start the server with `--no-client-prompt` to drop the marker and use your own rule instead, e.g. in `.claude/settings.json`:
+**Claude Code permission prompt.** Claude Code ignores the `destructiveHint` annotation. `confirm_online_action` therefore carries `_meta["anthropic/requiresUserInteraction"]: true`: Claude Code asks before every call, without a "don't ask again" option, and the prompt shows the summary. **Not in auto mode:** on 2026-12-29 (0.25.0 acceptance R4) Claude Code in auto mode ran `confirm_online_action` twice without a prompt, with no allow rule configured. The gate still holds (preview first, the exact summary, the target and state check, the audit log), but the user does not see the question: do not use auto mode against a real PLC, or start the server with `--online-policy read-only` there. The preview calls themselves change nothing and are not marked, so one action = one question. Start the server with `--no-client-prompt` to drop the marker and use your own rule instead, e.g. in `.claude/settings.json`:
 
 ```json
 {
@@ -331,6 +334,9 @@ codesys-mcp --detect
 Lists every CODESYS installation with its profiles and the matching `--codesys-path` / `--codesys-profile` args. Sources: the Windows uninstall registry entries (64- and 32-bit views; finds installs on any drive or in custom folders) and a scan of `X:\`, `X:\Program Files` and `X:\Program Files (x86)` on every drive for folders containing `codesys`. A profile is a `<install>\CODESYS\Profiles\<name>.profile.xml` file; `<name>` is what `--profile=` expects. The list is sorted newest profile first; the first entry is what the server uses when no path is given.
 
 ## Known limitations
+
+- **Status.** With 0.25.0 the server is feature complete for its planned scope; no new features are scheduled, only fixes. CODESYS V3.5 SP21+ persistent mode is not supported (see below).
+- **PLC log timestamps have no time zone.** `read_device_log` returns them as the PLC delivers them; there is no time filter, because the PLC clock cannot be read from a script.
 
 - **Persistent mode is broken on CODESYS V3.5 SP21+.** CODESYS removed `se.system.execute_on_primary_thread()` from the scripting API somewhere in the SP21 line. Persistent launch completes (`ready.signal` fires) and then every tool call returns `Marshal error: The functionality 'system.execute_on_primary_thread(...)' is no longer supported`. `--fallback-headless` is launch-time only and does not catch this. Workarounds: (a) run with `--mode headless`; (b) use the forward-port at [phobicdotno/Codesys-MCP-SP21-plus](https://github.com/phobicdotno/Codesys-MCP-SP21-plus). SP19/SP20 are unaffected.
 - **A gated action that outlives a server restart keeps its audit line open.** If `/mcp` (or a restart of the client) happens while `confirm_online_action` still runs in CODESYS, the next server shows the late result in `get_codesys_status`, but the audit `start` line of the action stays open: only the server that started the action closes it, and that server is gone. A later success of the same action on the same target supersedes it; otherwise check the PLC and repeat the action.

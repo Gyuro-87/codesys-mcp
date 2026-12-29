@@ -1,5 +1,19 @@
 # Changelog
 
+## unreleased
+
+Diagnostics: read the PLC log after a runtime fault, and reset the application.
+
+### Added
+- `read_device_log` (read-only, allowed under `--online-policy read-only`): PLC log entries, newest first, filtered by `minSeverity` (default `warning`), `component` and `contains` (case-insensitive), `limit` 1-200 (default 50), `logger` (default `PlcLog`; an unknown name lists the loggers of the PLC). Each entry: timestamp as the PLC delivers it, severity, component name, error id, text with the runtime markup removed. The reply says how many entries matched and whether it was truncated. There is no scripting API for the log; it is read through the IDE's logger service (`ILoggerServiceHandler`, the service of the Log tab, probe P2) with a hard limit of 10 s. The time zone of the timestamps is not reported by CODESYS: they are returned unconverted with a note (CODESYS Control Win was seen to log UTC). There is no time filter: the PLC clock cannot be read from a script (probe P7).
+- `reset_application` (gated): warm reset (RETAIN and PERSISTENT kept) or cold reset (RETAIN lost, PERSISTENT kept). The preview shows the effect on the variables, that the application stops and is not started again, and the forces that will be removed: both resets remove every force (probe P6). Refused while the application is halted on a breakpoint. Reset origin is not offered. The reply gives the state before and after and whether an exception is still active; a state that cannot be read back is reported as an unknown outcome.
+- `get_application_state` reports `Exception active: yes / no` and, for an active exception, points to `read_device_log` and `reset_application`.
+- Workflow guide: "After a runtime fault": read the log first, fix the cause, reset only after that.
+
+### Notes
+- Acceptance D7 (accented text in the log) and R5 (`reset_application` under `--online-policy read-only`) are covered by unit tests only: the test project has no `CmpLog` library, and the read-only refusal is the one shared by all gated tools.
+- Acceptance R4 (rejecting the confirmation in the client prompt) could not be run: in Claude Code **auto mode** no prompt appeared for `confirm_online_action` (twice, 2026-12-29, no allow rule configured), although the tool carries `anthropic/requiresUserInteraction`. Do not drive a real PLC from auto mode. See [Online safety](README.md#online-safety).
+
 ## 0.24.0 — 2026-12-29
 
 Reliability step 2: `read_variable` reads whole arrays, ranges and structures; `applicationName` for projects with several applications; `create_boot_application`; connection errors say what does not answer.

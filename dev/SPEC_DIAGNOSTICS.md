@@ -1,6 +1,6 @@
 # SPEC: Diagnostics (0.25.0)
 
-Status: reviewed 2026-12-29 (changes R-1..R-10 below applied), probes P1-P8 run 2026-12-29 (3.1): route B GO, reset GO, `sinceMinutes` dropped. Implementation not started. Prerequisite: 0.24.0 released (done 2026-12-29).
+Status: reviewed 2026-12-29 (changes R-1..R-10 below applied), probes P1-P8 run 2026-12-29 (3.1): route B GO, reset GO, `sinceMinutes` dropped. Implemented on `feat/diagnostics`; acceptance 7.1. Prerequisite: 0.24.0 released (done 2026-12-29).
 This is the last planned feature release. No other new tools are scheduled after it.
 
 ## 1. Goal
@@ -234,6 +234,26 @@ Live, on the test project, CODESYS Control Win V3 x64, SP20 P5.
 
 Unit tests without CODESYS: severity order, filters, limit and `truncated`, timestamp handling,
 preview text for both modes, refusal under `read-only`.
+
+### 7.1 Acceptance results (2026-12-29, SP20 P5, local Control Win)
+
+| # | Result |
+|---|---|
+| D1 | Pass: 6 entries, warning and higher, newest first |
+| D2 | Pass: state `stop`, `Exception active: yes` with the pointer |
+| D3 | Pass: `*EXCEPTION* [DivisionByZero] occurred: App=[Application], Task=[MainTask]` first (with the `*SOURCEPOSITION*` entry of the same time) |
+| D4 | Pass: 5 of 190, truncated |
+| D5 | Pass: "Unknown logger 'NoSuchLog'. Loggers on the PLC: PlcLog, .Audit.log." |
+| D6 | Pass after a change: the IDE logs out by itself when the runtime stops, so the first answer was a bare "Not logged in"; the text now says the connection was lost (runtime stopped?). No password hint. `connect_to_device` then holds on the "No connection to the device" dialog with the 0.24.0 explanation |
+| D7 | Unit test only (no `CmpLog` in the test project) |
+| R1 | Pass: preview, confirmation, exception cleared, runs after `start` |
+| R2 | Pass: `diCounter` 0, `xFault` FALSE, `diRetain` 111, `diPersistent` 222 |
+| R3 | Pass: `diRetain` 0, `diPersistent` 222; audit `start` / `done` |
+| R4 | Not run: in Claude Code auto mode no prompt appeared for `confirm_online_action` (twice, no allow rule); the reset ran. Documented in README and CLAUDE.md pitfall 39 |
+| R5 | Unit test only: `reset_application` goes through `runGated`, which refuses under `read-only` like every gated tool (live-tested in 0.21.0) |
+| R6 | Pass: "Refused: the application is halted on a breakpoint ... Nothing was changed." |
+| R7 | Schema: `mode` is `z.enum(['warm', 'cold'])` (unit test) |
+| R8 | Pass: "The project has 3 applications: ... Pass applicationName" |
 
 ## 8. Release checklist
 
