@@ -188,6 +188,8 @@ export class CodesysLauncher implements ScriptExecutor {
   private process: ChildProcess | null = null;
   private startedAt: number | null = null;
   private lastError: string | null = null;
+  /** A quit was requested (shutdown): the process ending is the expected outcome, not an error (F3). */
+  private quitting = false;
   private healthInterval: ReturnType<typeof setInterval> | null = null;
   private stateChangeCallbacks: Array<(state: CodesysState) => void> = [];
 
@@ -516,6 +518,10 @@ export class CodesysLauncher implements ScriptExecutor {
     let checked = false;
     const answerFile = this.ipcDir ? path.join(this.ipcDir, 'shutdown-answer.json') : undefined;
     if (answerFile) { try { fs.unlinkSync(answerFile); } catch { /* none */ } }
+    // From here CODESYS may quit at any moment (the quit script below): the
+    // health check must not report that as a crash (F3). Cleared again on
+    // every path where CODESYS stays open.
+    this.quitting = true;
     if (this.ipcClient && this.state === 'ready') {
       try {
         launcherLog.info(`Sending quit script (unsaved changes: ${unsaved})...`);
@@ -536,6 +542,7 @@ export class CodesysLauncher implements ScriptExecutor {
                 : `Unsaved changes in ${ans.unsaved.join(', ')}; CODESYS stays open.`;
             launcherLog.warn(`Shutdown: ${note}`);
             clearStopMarker();
+            this.quitting = false;
             return { closed: false, unsaved: ans.unsaved, checked: true, note, loggedIn: ans.loggedIn };
           }
           quitSent = true;
@@ -548,6 +555,7 @@ export class CodesysLauncher implements ScriptExecutor {
         // saving ends (nothing is closed if saving fails). Not "stays open".
         if (unsaved === 'save' && err instanceof StillRunningError) {
           clearStopMarker();
+          // Saving goes on and CODESYS quits by itself afterwards: keep quitting set.
           const secs = Math.round(SAVE_TIMEOUT_MS / 1000);
           const note = err instanceof DialogPendingError
             ? `Saving waits for a dialog in CODESYS (${err.message.replace(DIALOG_PENDING_NOTE, '')}). Once it is answered, saving goes on, then CODESYS closes the projects and quits by itself; if saving fails, nothing is closed.`
@@ -576,6 +584,7 @@ export class CodesysLauncher implements ScriptExecutor {
       const note = 'The unsaved-changes check got no answer (a script still runs or a dialog is open); CODESYS stays open.';
       launcherLog.warn(`Shutdown: ${note}`);
       clearStopMarker();
+      this.quitting = false;
       return { closed: false, unsaved: found, checked, note };
     }
 
@@ -644,6 +653,9 @@ export class CodesysLauncher implements ScriptExecutor {
     this.pid = null;
     this.process = null;
     this.ipcClient = null;
+    // A requested quit is not an error; an older error is history now.
+    this.lastError = null;
+    this.quitting = false;
     this.setState('stopped');
     launcherLog.info('Shutdown complete');
     return {
@@ -741,17 +753,35 @@ export class CodesysLauncher implements ScriptExecutor {
         checking = false;
       }
       if (identity === 'match' || identity === 'unknown') return;
-      if (this.state === 'ready' && this.pid === pid) {
-        launcherLog.error(identity === 'mismatch'
-          ? `Health check: PID ${pid} now belongs to another program; CODESYS is gone`
-          : 'Health check: CODESYS process died');
-        this.lastError = 'CODESYS process died unexpectedly';
-        this.pid = null;
-        this.process = null;
-        this.setState('error');
-        this.stopHealthMonitor();
-      }
+      this.processGone(pid, identity);
     }, HEALTH_CHECK_INTERVAL_MS);
+  }
+
+  /**
+   * Health check found the CODESYS process gone. After a requested quit
+   * (shutdown, also a save that outlived its limit and quits by itself) that
+   * is the expected end: state 'stopped', no error (F3). Otherwise a crash.
+   */
+  private processGone(pid: number, identity: string): void {
+    if (this.state !== 'ready' || this.pid !== pid) return;
+    if (this.quitting) {
+      launcherLog.info('Health check: CODESYS has quit as requested');
+      this.lastError = null;
+      this.quitting = false;
+      this.pid = null;
+      this.process = null;
+      this.stopHealthMonitor();
+      this.setState('stopped');
+      return;
+    }
+    launcherLog.error(identity === 'mismatch'
+      ? `Health check: PID ${pid} now belongs to another program; CODESYS is gone`
+      : 'Health check: CODESYS process died');
+    this.lastError = 'CODESYS process died unexpectedly';
+    this.pid = null;
+    this.process = null;
+    this.setState('error');
+    this.stopHealthMonitor();
   }
 
   private stopHealthMonitor(): void {

@@ -107,3 +107,43 @@ describe('shutdown while logged in to a PLC (0.23.1, F4)', () => {
     expect(reply).not.toMatch(/discard/);
   });
 });
+
+describe('a requested quit is not a crash (F3)', () => {
+  const status = (l: CodesysLauncher) => l.getStatus() as unknown as { state: string; lastError: string | null };
+  const gone = (l: CodesysLauncher) => (l as unknown as { processGone(pid: number, id: string): void }).processGone(4242, 'gone');
+
+  it('the health check sees CODESYS quit during shutdown_codesys: stopped, no error', async () => {
+    let alive = true;
+    const { l } = readyLauncher(async () => {
+      alive = false;
+      gone(l); // the 2 s health check fires while the quit script runs
+      throw new Error('no result: CODESYS quit');
+    });
+    (l as unknown as Record<string, unknown>).isRunning = () => alive;
+    const o = await l.shutdown('refuse');
+    expect(o.closed).toBe(true);
+    expect(status(l)).toMatchObject({ state: 'stopped', lastError: null });
+  });
+
+  it('without a shutdown the same finding is a crash', () => {
+    const { l } = readyLauncher(async () => undefined);
+    gone(l);
+    expect(status(l)).toMatchObject({ state: 'error', lastError: 'CODESYS process died unexpectedly' });
+  });
+
+  it('a save that outlived its limit quits by itself later: stopped, no error', async () => {
+    const { l } = readyLauncher(async () => { throw new StillRunningError(running); });
+    const o = await l.shutdown('save');
+    expect(o.closed).toBe(false);
+    gone(l);
+    expect(status(l)).toMatchObject({ state: 'stopped', lastError: null });
+  });
+
+  it('CODESYS kept open (unsaved changes): a later death is a crash again', async () => {
+    const { l } = readyLauncher(async () => ({ success: true, output: 'UNSAVED_JSON: {"unsaved":["A.project"],"saved":[],"kept":true,"loggedIn":[]}' }));
+    const o = await l.shutdown('refuse');
+    expect(o.closed).toBe(false);
+    gone(l);
+    expect(status(l)).toMatchObject({ state: 'error', lastError: 'CODESYS process died unexpectedly' });
+  });
+});
