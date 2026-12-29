@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { IpcConfig, IpcResult, IpcCommand, RequestId } from './types';
 import { ipcLog } from './logger';
 import { currentTool } from './call-context';
+import { dialogHint } from './device-credentials';
 
 /** Default IPC configuration */
 export const DEFAULT_IPC_CONFIG: Omit<IpcConfig, 'baseDir'> = {
@@ -111,7 +112,7 @@ export class StillRunningError extends Error {
 export class DialogPendingError extends StillRunningError {
   constructor(running: RunningCommand, dialog: string) {
     super(running);
-    this.message = dialog + DIALOG_PENDING_NOTE;
+    this.message = dialog + dialogHint(dialog) + DIALOG_PENDING_NOTE;
     this.name = 'DialogPendingError';
   }
 }

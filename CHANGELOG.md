@@ -3,6 +3,7 @@
 ## unreleased
 
 ### Fixed
+- A failed login no longer always blames the credentials. "No connection to the device" (runtime not running, or the node is not the PLC) and "Network call failed" (gateway not running) get their own hint without the password advice; the authentication hint stays for real authentication errors. A modal dialog that holds an online call is explained: "Device User Logon" means the credentials were not accepted (Cancel ends the call), "No connection to the device" that the runtime does not answer.
 - Lazy launch (`--lazy-launch`): when CODESYS ends while the server uses it (closed by hand, quit by the previous server's stop script after `/mcp`, crashed), the next call starts it again. Before, every call failed with "launcher state is 'error'" until `launch_codesys`.
 
 ## 0.23.1 — 2026-12-29
