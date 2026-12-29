@@ -1,6 +1,6 @@
 # Spec: reliability - no lost work, no false results, project switching (0.23.0 - 0.24.0)
 
-Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 released in 0.23.0** (2026-12-28), acceptance P1-P11 and the review runs in 2.8. Step 2: probes V1-V6 and acceptance T1-T10 written (4.1, 4.2).
+Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 released in 0.23.0** (2026-12-28), acceptance P1-P11 and the review runs in 2.8. Step 2: probes V1-V6 run (4.3, 2026-12-29), acceptance T1-T10 written (4.2); implementation not started.
 Target: CODESYS V3.5 SP20 Patch 5, persistent mode. Based on 0.22.0.
 
 ## 0. Findings in the current code (read, not yet reproduced)
@@ -183,9 +183,39 @@ Run on a copy of a test project and the local Control Win only.
 | T9 | After a call with `applicationName` the original application stays active in the IDE and the project is not marked as changed |
 | T10 | Runtime not running: the error says so and does not mention the password. With a wrong password the current hint stays |
 
-### 4.3 Probe results
+### 4.3 Probe results (2026-12-29)
 
-Not run yet.
+Test project made for the probes (Control Win device, GVL with `ARRAY[0..9] OF INT`, `ARRAY[-3..3] OF DINT`,
+`ARRAY[N_LOW..N_HIGH] OF REAL` with constants, BOOL / STRING / WSTRING arrays, `ARRAY[1..2, 0..2]`, an array of arrays,
+an array of a structure, `ARRAY[1..300] OF INT`), local Control Win, SP20 P5. Online calls through `with_executor`.
+
+| # | Result |
+|---|---|
+| V1 | `read_value` of a **whole array** raises `ValueError: Type 'Array' is not a literal type` for every kind (elementary, STRING, WSTRING, several dimensions, array of arrays, array of structures). A **structure** (a whole one or an array element) raises `Invalid pointer size`. Elements work: `GVL.aInt[3]` -> `'INT#30'`, negative index `aNeg[-3]`, constant index `aInt[GVL.N_LOW]`, `a2D[2,1]` (not `a2D[2][1]`: `Invalid expression`), `aOfA[2][3]`, members `aStruct[2].sName`. Values are typed literals as strings: `INT#30`, `REAL#2.5`, `DINT#-30`, `TRUE`, `'alpha'`, `"wide1"`. An index out of the bounds gives the same `Invalid expression` as an unknown name. `read_value` also evaluates expressions (`SIZEOF(GVL.aInt)` -> `USINT#20`, `GVL.aInt[1] + 1`); `LOWER_BOUND` / `UPPER_BOUND` are refused |
+| V2 | The compiler model has reliable bounds: `LanguageModelMgr.GetCompileContext(appGuid).GetSignature('GVL')` -> variable -> `CompiledType` (`ArrayType`) -> `Dimensions[i].LowerBorderInt(scope)` / `UpperBorderInt(scope)` with `scope = compileContext.CreateGlobalScope()`. Constant bounds come back resolved (`N_LOW..N_HIGH` -> `2..6`), negative bounds and every dimension of `ARRAY[1..2, 0..2]` too; `GetNumOfElements(scope)` gives the count, `Base` the element type (`ARRAY [1..3] OF INT` for an array of arrays, `ST_Item` for structures, whose members come from `GetSignature('ST_Item')`). Without the scope the raw bound is an expression (`N_LOW`, `VariableExpression`). Signature lookup is case-insensitive, names come back upper case (`AINT`). Programs work the same way (`GetSignature('PLC_PRG')`) |
+| V3 | `read_value` costs 0.2-0.5 s per call: 200 elements one by one took **41 s**. `read_values(tuple)` exists and reads 200 elements in 0.3-0.5 s, 300 in 0.5 s, 1000 in 0.44 s (returns a .NET `List[str]`: no negative indexing). **One bad expression fails the whole batch** (out of the bounds or unknown: `Invalid expression`; a whole array or a structure: the V1 errors), and `failed_expressions` is empty, so the bad one is not named. Indexes must therefore be checked against the V2 bounds before reading, and structures expanded into members |
+| V4 | Online `create_boot_application()` while logged in: returns in 40-80 ms, the application **keeps running** (cycle counter goes on), no dialog. With project code that **differs** from the PLC it raises nothing either and builds the boot application from the code **running on the PLC**, not from the project (cold start of the runtime afterwards: the value set by the old init code, 7, not the new one, 46). The project's `.bootinfo` stayed the file of the last download. Offline `ScriptApplication.create_boot_application(path)` writes `.app` + `.crc` from the project code in 0.5 s, no dialog, project not dirty. The mismatch is detectable: `OnlineManager.APEnvironment.OnlineMgr.GetApplication(appGuid).CodeId` (code on the PLC, after login) against `GetCompileContext(appGuid).CodeId` **after `application.generate_code()`** (a `build()` leaves it 0, without either it is the id of the last code generation). Application object settings (read via `ObjectMgr`): `CreateBootApplicationOnDownload = True`, `CreateBootApplicationOnOnlineChange = False` |
+| V5 | Two devices each with `Application` (a second root device added by `project.add(name, 4096, '0000 0004', version)`; CODESYS adds `Plc Logic/Application`) and a second application under one device (`App2`; no scripting API to create one, added by hand in the IDE, no dialog). Unambiguous name: the device-relative path (`Device/Application`, `Device2/Application`, `Device/App2`) or the GUID; the bare name is ambiguous. Setting `project.active_application` does **not** mark the project dirty but **does switch it in the user's IDE** (bold entry moved). `create_online_application(app)` with a non-active application, its `login(Keep)`, `read_value` and `logout` all work **without changing the active application**, so the tools never need to set it. The active application set by a script is what the project reopens with |
+| V6 | Runtime process not running: the first `connect_to_device` opened a modal dialog `No connection to the device. Please rescan your network.` [OK]; the next attempt raised after ~9 s `Login failed: Unable to connect to the device for item 'Device.Application' due to the following reason: No connection to the device. Please rescan your network.Do you want to continue with the items?`. The gateway scan lists other nodes but not the saved one. Gateway service stopped: no dialog, `... Network error: Network call failed...`, scan `Gateway scan failed: Network error: Network call failed. Not connected`. Both got the authentication hint. Wrong password: the **Device User Logon** dialog every time (27 s until Cancel). Only in a fresh CODESYS process: once a login succeeded, any user name or password logs in again as the first user (`current_logged_on_username = admin`) until CODESYS restarts; `logout`, `device.disconnect()` and `clear_all_credentials()` do not reset it. The Control Win service can show `Stopped` while its process still runs |
+
+#### Findings outside step 2
+
+| # | Finding | Effect |
+|---|---|---|
+| F1 | **`login(OnlineChangeOption.Keep)` performs an online change when the project code differs from the PLC.** Seen three times (PLC `CodeId` changed to the project's, cycle counter went on, new values active), against the stub text "Do not online update. Do not download." | `connect_to_device` (0.23.0) writes edited code to the PLC without preview, confirmation or audit line. `download_to_device` logs in with Keep before its own login to read the state, so `mode full` can first do an online change (inside a confirmed download) |
+| F2 | `CreateBootApplicationOnDownload = True` is the application default | `download_to_device` with `createBootApplication: false` still leaves a boot application of the downloaded code on the PLC; the parameter does not do what it says |
+| F3 | After a deliberate `shutdown_codesys` the status shows `Last Error: CODESYS process died unexpectedly` | Misleading status |
+
+### 4.4 Proposals (for review)
+
+| # | Proposal |
+|---|---|
+| E1 | F1 first, as 0.23.1: before any Keep login generate the code and compare the `CodeId`s is not possible (the PLC id is known only after login), so `connect_to_device` and the state read of `download_to_device` must not log in when the project differs. Probe first whether `OnlineDevice` / application list gives the PLC code id without an application login; otherwise log in with `Force`-free alternatives or refuse with "project differs from the PLC, use download_to_device" |
+| E2 | Arrays: `read_variable` accepts `X[a..b]` and a whole array; bounds from V2, checked before the read (T3); elements read with one `read_values` call, structures expanded into members, at most 200 values, rest counted (T2) |
+| E3 | `create_boot_application`: gated, logged in only, builds from the code on the PLC (V4). With a `CodeId` mismatch after `generate_code()` it refuses ("the PLC runs other code than the project; the boot application would save the PLC code") unless `fromPlcCode: true` is given; the summary names the code source (T6) |
+| E4 | `applicationName` = device-relative path or bare name when unique; the object is passed to `create_online_application` / `generate_code` / `build` directly; `active_application` is never set (V5, T9). Several applications without a name: error with the paths (T7) |
+| E5 | `connect_to_device` hint by error: `No connection to the device` / saved node missing from the scan -> runtime not running; `Network call failed` -> gateway not running; the authentication hint only when the logon dialog is reported or the text says so (T10) |
+| E6 | `download_to_device`: either write `CreateBootApplicationOnDownload` per call or drop `createBootApplication: false` and document the default (F2) |
 
 ## 3. Decisions for review
 
