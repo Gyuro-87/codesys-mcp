@@ -1,6 +1,6 @@
 # SPEC: Diagnostics (0.25.0)
 
-Status: reviewed 2026-12-29 (changes R-1..R-10 below applied), probes P1-P8 run 2026-12-29 (3.1): route B GO, reset GO, `sinceMinutes` dropped. Implemented on `feat/diagnostics`; acceptance 7.1. Prerequisite: 0.24.0 released (done 2026-12-29).
+Status: closed, released in 0.25.0 (2026-12-29). Reviewed 2026-12-29 (changes R-1..R-10 below applied); probes P1-P8 (3.1): route B GO, reset GO, `sinceMinutes` dropped; acceptance 7.1.
 This is the last planned feature release. No other new tools are scheduled after it.
 
 ## 1. Goal

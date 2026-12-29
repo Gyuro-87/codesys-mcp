@@ -1,6 +1,6 @@
 # Changelog
 
-## unreleased
+## 0.25.0 — 2026-12-29
 
 Diagnostics: read the PLC log after a runtime fault, and reset the application.
 
