@@ -1,6 +1,6 @@
 # Spec: reliability - no lost work, no false results, project switching (0.23.0 - 0.24.0)
 
-Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 released in 0.23.0** (2026-12-28), acceptance P1-P11 and the review runs in 2.8. Step 2: probes V1-V6 run (4.3, 2026-12-29), acceptance T1-T10 written (4.2); implementation not started. Findings F1 and F4 fixed in 0.23.1.
+Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 released in 0.23.0** (2026-12-28), acceptance P1-P11 and the review runs in 2.8. Step 2: probes V1-V6 run (4.3, 2026-12-29), implemented for 0.24.0 (E2-E6), acceptance T1-T10 run live 2026-12-29 (4.5). Findings F1 and F4 fixed in 0.23.1, F2 in 0.24.0.
 Target: CODESYS V3.5 SP20 Patch 5, persistent mode. Based on 0.22.0.
 
 ## 0. Findings in the current code (read, not yet reproduced)
@@ -233,3 +233,21 @@ an array of a structure, `ARRAY[1..300] OF INT`), local Control Win, SP20 P5. On
 | D3 | Switch projects without asking | Only in `open_project`, only when nothing can be lost and nobody is logged in |
 | D4 | New calls while an old script still runs | Refuse at once instead of queueing |
 | D5 | Step 2 in the same release | No, step 1 alone is large enough and more urgent |
+
+### 4.5 Acceptance results (2026-12-29, SP20 P5, local CODESYS Control Win, Gateway-1/0001)
+
+| # | Result |
+|---|---|
+| T1 | Pass. `GVL.aInt[3..7]` 5 values `INT#30..INT#70` with type; `GVL.aNeg` -3..3; `GVL.a2D` 6 values `[1,0]..[2,2]`; constant bounds `aConst` [2..6]; `GVL.aStruct` 9 members; STRING / WSTRING. One `read_values` call |
+| T2 | Pass. `GVL.aBig` (300): the first 200 and "100 more value(s) not shown (300 in total ...)" |
+| T3 | Pass. `[3..12]`, `[7..3]`, `aStruct[4].iId`: refused with the real bounds, nothing read; the reply is the reason only |
+| T4 | Pass. `GVL.iPlain = INT#48 (INT)`: same value, now with the declared type instead of "unknown" |
+| T5 | Pass. Preview, one confirmation (a code expired once while the prompt was open; the new code ran), audit `start` + `done`; summary "... from the PLC code, which is the project code: this is what starts after a PLC restart"; application kept running. After a runtime restart the application started by itself from the new boot application (init-block marker `GVL.stOne.iId` 7 -> 46) |
+| T6 | Pass. Project changed (48 -> 49) without download: refused ("The PLC runs other code than the project ..."); with `fromPlcCode` the preview says "the PLC code, which DIFFERS from the project"; not run |
+| T7 | Pass. No `applicationName` with 3 applications: "The project has 3 applications: Device/Application, Device2/Application, Device/App2 ..."; bare `Application` ambiguous; `Device/App2` and `Device2/Application` answer for their own application; the gate target of `Device2/Application` is `Device2` (before: the first device) |
+| T8 | Pass by unit test (one application: no name needed); every earlier one-application call path unchanged |
+| T9 | Pass. After calls with `applicationName` the IDE's active application unchanged, project not dirty; a unit test fails on any `active_application =` in a script |
+| T10 | Pass. Runtime not running: "Hint: the PLC does not answer: the runtime is not running, or the saved node is not the PLC ..." without the password advice. Wrong password: unchanged hint (unit test); the Device User Logon dialog is explained when it holds a call |
+
+E6 (F2): `createBootApplication: false` refused in mode auto with the setting "Implicit boot application on download" on (default); nothing downloaded.
+Found during the run: `connect_to_device` lacked `_text_utils` in its helper list (NameError `_to_unicode` from `_app_select`); fixed before the release with a unit test on every helper list.
