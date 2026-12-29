@@ -53,6 +53,12 @@ def as_applications(project):
     return out
 
 
+def _as_refuse(msg):
+    """The whole answer of the tool (server: APP_ERROR line); nothing was done."""
+    print("APP_ERROR: %s" % msg)
+    raise ValueError(msg)
+
+
 def _as_list(apps):
     return u', '.join(l for l, _ in apps)
 
@@ -72,11 +78,11 @@ def as_select(project, default_active=False):
         if not hit:
             hit = [a for l, a in apps if l.split(u'/')[-1].lower() == low]
             if len(hit) > 1:
-                raise ValueError(u"applicationName '%s' is ambiguous: %s. Give the device too, e.g. '%s'."
+                _as_refuse(u"applicationName '%s' is ambiguous: %s. Give the device too, e.g. '%s'."
                                  % (want, _as_list([(l, a) for l, a in apps if l.split(u'/')[-1].lower() == low]),
                                     [l for l, a in apps if l.split(u'/')[-1].lower() == low][0]))
         if not hit:
-            raise ValueError(u"No application '%s' in the project. Applications: %s." % (want, _as_list(apps) or u'none'))
+            _as_refuse(u"No application '%s' in the project. Applications: %s." % (want, _as_list(apps) or u'none'))
         app = hit[0]
     elif len(apps) == 1:
         app = apps[0][1]
@@ -89,7 +95,7 @@ def as_select(project, default_active=False):
         if default_active and active is not None:
             app = active
         else:
-            raise ValueError(u"The project has %d applications: %s. Pass applicationName (e.g. '%s'); the IDE's active application is not used."
+            _as_refuse(u"The project has %d applications: %s. Pass applicationName (e.g. '%s'); the IDE's active application is not used."
                              % (len(apps), _as_list(apps), apps[0][0]))
     if app is not None:
         print("DEBUG: application: %s" % [l for l, a in apps if a.guid == app.guid][:1])

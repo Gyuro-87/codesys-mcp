@@ -152,6 +152,11 @@ export function formatOnlineResult(r: OnlineResult): { text: string; isError: bo
 }
 
 /** One-line reason of a failed script (its SCRIPT_ERROR line), else null. */
+/** The APP_ERROR line of _app_select.py (application refused before anything was done), or null. */
+export function appRefusal(output: string): string | null {
+  return /^APP_ERROR: (.+)$/m.exec(output)?.[1]?.trim() ?? null;
+}
+
 export function scriptErrorReason(output: string): string | null {
   return output.match(/SCRIPT_ERROR: (.+)$/m)?.[1]?.trim() ?? null;
 }

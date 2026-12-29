@@ -94,3 +94,11 @@ describe('applicationName placeholder', () => {
     expect(SRC).toContain(`if n == '{' + 'APPLICATION_NAME' + '}':`);
   });
 });
+
+describe('appRefusal', () => {
+  it('takes the APP_ERROR line only', async () => {
+    const { appRefusal } = await import('../../src/online-values');
+    expect(appRefusal("DEBUG: x\nAPP_ERROR: No application 'x' in the project. Applications: D/A.\nTraceback ...\nSCRIPT_ERROR: ...")).toBe("No application 'x' in the project. Applications: D/A.");
+    expect(appRefusal('SCRIPT_ERROR: other')).toBeNull();
+  });
+});

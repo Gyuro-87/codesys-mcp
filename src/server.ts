@@ -45,7 +45,7 @@ import {
 import { validateInterfaceDeclaration } from './visu-interface';
 import {
   MAX_ONLINE_ITEMS, OnlinePayload, OnlineResult, encodeOnlinePayload, forcedFromOutput, formatOnlineResult,
-  releasePayload, scriptErrorReason, valueItems,
+  releasePayload, scriptErrorReason, appRefusal, valueItems,
 } from './online-values';
 import { Gate, formatTrustedTarget } from './online/gate';
 import { AuditLog, auditPathFor, unfinishedActions } from './online/audit';
@@ -96,6 +96,10 @@ function formatToolResponse(result: IpcResult, successMessage: string): PlainRes
 
 /** Reply of a script that did not succeed: its output and error. */
 function failureResponse(result: IpcResult): PlainResponse {
+  // Refused before anything was done (_app_select: several applications,
+  // unknown or ambiguous applicationName): the reason is the whole answer.
+  const refused = appRefusal(result.output);
+  if (refused) return { content: [{ type: 'text' as const, text: refused }], isError: true };
   const text = `Operation failed. Output:\n${result.output}${result.error ? '\nError: ' + result.error : ''}${credentialHint(result.output)}`;
   return { content: [{ type: 'text' as const, text }], isError: true };
 }
@@ -2284,6 +2288,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
   }
 
   function failureText(result: IpcResult): string {
+    const refused = appRefusal(result.output);
+    if (refused) return refused;
     const reason = scriptErrorReason(result.output);
     return reason ? `${reason}${credentialHint(result.output)}` : failureResponse(result).content[0].text;
   }
