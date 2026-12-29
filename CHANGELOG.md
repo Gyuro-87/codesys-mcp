@@ -1,6 +1,6 @@
 # Changelog
 
-## unreleased
+## 0.23.1 — 2026-12-29
 
 Fixes: `connect_to_device` could change the code on the PLC; `/mcp` while logged in to a PLC blocked CODESYS on a dialog.
 

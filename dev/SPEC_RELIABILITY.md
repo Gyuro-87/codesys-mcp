@@ -1,6 +1,6 @@
 # Spec: reliability - no lost work, no false results, project switching (0.23.0 - 0.24.0)
 
-Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 released in 0.23.0** (2026-12-28), acceptance P1-P11 and the review runs in 2.8. Step 2: probes V1-V6 run (4.3, 2026-12-29), acceptance T1-T10 written (4.2); implementation not started.
+Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 released in 0.23.0** (2026-12-28), acceptance P1-P11 and the review runs in 2.8. Step 2: probes V1-V6 run (4.3, 2026-12-29), acceptance T1-T10 written (4.2); implementation not started. Findings F1 and F4 fixed in 0.23.1.
 Target: CODESYS V3.5 SP20 Patch 5, persistent mode. Based on 0.22.0.
 
 ## 0. Findings in the current code (read, not yet reproduced)
@@ -205,6 +205,7 @@ an array of a structure, `ARRAY[1..300] OF INT`), local Control Win, SP20 P5. On
 | F1 | **`login(OnlineChangeOption.Keep)` performs an online change when the project code differs from the PLC.** Seen three times (PLC `CodeId` changed to the project's, cycle counter went on, new values active), against the stub text "Do not online update. Do not download." | `connect_to_device` (0.23.0) writes edited code to the PLC without preview, confirmation or audit line. `download_to_device` logs in with Keep before its own login to read the state, so `mode full` can first do an online change (inside a confirmed download) |
 | F2 | `CreateBootApplicationOnDownload = True` is the application default | `download_to_device` with `createBootApplication: false` still leaves a boot application of the downloaded code on the PLC; the parameter does not do what it says |
 | F3 | After a deliberate `shutdown_codesys` the status shows `Last Error: CODESYS process died unexpectedly` | Misleading status |
+| F4 | `/mcp` while an application is logged in: the stop script closes the (saved) project, which asks "This operation will close all connections and logout from all applications" [OK / Cancel] | CODESYS blocked on a modal dialog until answered by hand. Fixed in 0.23.1 (CODESYS stays open while logged in) |
 
 ### 4.4 Proposals (for review)
 
