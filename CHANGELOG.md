@@ -2,6 +2,9 @@
 
 ## unreleased
 
+### Added
+- `read_variable` reads a whole array or structure and a range of the last index (`GVL.aValues[3..7]`, `GVL.aGrid[1..2, 0]`): one line per value with its type, at most 200 values with the rest counted. Bounds come from the compiler model (constant and negative bounds resolved) and are checked before the read: an index outside them or a reversed range is refused with the real bounds, nothing is read. All values are read with one `read_values` call (200 values in about 0.5 s instead of about 40 s one by one). Structures and function blocks of the project are expanded into members; a library type (e.g. `TON`) is refused with a pointer to reading its members by name. A plain value is read as before, now with its declared type instead of "unknown".
+
 ### Fixed
 - A failed login no longer always blames the credentials. "No connection to the device" (runtime not running, or the node is not the PLC) and "Network call failed" (gateway not running) get their own hint without the password advice; the authentication hint stays for real authentication errors. A modal dialog that holds an online call is explained: "Device User Logon" means the credentials were not accepted (Cancel ends the call), "No connection to the device" that the runtime does not answer.
 - Lazy launch (`--lazy-launch`): when CODESYS ends while the server uses it (closed by hand, quit by the previous server's stop script after `/mcp`, crashed), the next call starts it again. Before, every call failed with "launcher state is 'error'" until `launch_codesys`.

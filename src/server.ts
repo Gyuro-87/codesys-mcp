@@ -29,6 +29,7 @@ import { SearchResult, LibraryInfoResult, formatSearch, formatLibraryInfo } from
 import { RefactorResult, checkIdentifier, formatRefactorResult } from './refactor';
 import { serverLog, setLogLevel } from './logger';
 import { credentialHint, deviceCredentialStatus } from './device-credentials';
+import { formatReadVariable, ReadVariableResult } from './read-variable-format';
 import { formatLibraryList, LibraryReference } from './libraries';
 import { DeviceSpec, DeviceProjectResult, deviceProjectParams, formatDeviceProjectResult } from './project-create';
 import {
@@ -2199,10 +2200,10 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'read_variable',
-    "Read a live variable from the running PLC. Path format: 'GVL_Name.varname' or 'PRG_Name.varname' (no 'Application.' prefix). Struct members: 'GVL.stFrame.aRoi[0].iValueMm'. Connect first.",
+    "Read a live variable from the PLC: a value, a whole array or structure, or a range 'GVL.a[3..7]' (max 200 values). Path 'GVL.x' / 'PRG.x', no 'Application.'. Connect first.",
     {
       projectFilePath: z.string().describe("Path to the project file."),
-      variablePath: z.string().describe("Variable path. Examples: 'GVL_TestControl.iScenario', 'PLC_PRG.bMotor', 'GVL_Cameras.stCam.aRoi[3].iValueMm'. No 'Application.' prefix."),
+      variablePath: z.string().describe("Variable path. Examples: 'GVL.iCount', 'PLC_PRG.bMotor', 'GVL.stCam.aRoi[3].iValueMm', a whole array 'GVL.aValues', a range of the last index 'GVL.aValues[3..7]' or 'GVL.aGrid[1..2, 0..1]'. No 'Application.' prefix."),
     },
     { readOnlyHint: true },
     async (args: { projectFilePath: string; variablePath: string }) => {
@@ -2213,7 +2214,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           PROJECT_FILE_PATH: escaped,
           VARIABLE_PATH: args.variablePath.trim(),
         },
-        ['_text_utils', 'ensure_project_open', 'ensure_online_connection']
+        ['_text_utils', 'ensure_project_open', 'ensure_online_connection', '_var_resolve']
       );
       const result = await executor.executeScript(script);
 
@@ -2225,11 +2226,11 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       // Parse the structured RESULT_JSON block; multi-line struct values
       // survive intact via this channel (the previous regex Value: capture
       // truncated at the first newline).
-      const parsed = parseResultJson<{ variable: string; value: string | null; type: string | null; raw: string | null; application: string }>(result.output);
+      const parsed = parseResultJson<ReadVariableResult>(result.output);
       if (!parsed.ok) {
         return unreadableResponse(parsed.error, false);
       }
-      const text = `${parsed.data.variable} = ${parsed.data.value ?? 'N/A'} (${parsed.data.type ?? 'unknown'})`;
+      const text = formatReadVariable(parsed.data);
       return {
         content: [{ type: 'text' as const, text }],
         isError: false,
