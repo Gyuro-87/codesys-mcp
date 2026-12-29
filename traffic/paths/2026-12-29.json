@@ -1,0 +1,20 @@
+[
+  {
+    "path": "/Gyuro-87/codesys-mcp",
+    "title": "Overview",
+    "count": 13,
+    "uniques": 8
+  },
+  {
+    "path": "/Gyuro-87/codesys-mcp/releases",
+    "title": "/releases",
+    "count": 2,
+    "uniques": 1
+  },
+  {
+    "path": "/Gyuro-87/codesys-mcp/releases/tag/v0.23.0",
+    "title": "/releases/tag/v0.23.0",
+    "count": 1,
+    "uniques": 1
+  }
+]
