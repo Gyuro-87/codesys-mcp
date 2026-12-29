@@ -35,7 +35,8 @@ def _login(online_app, mode):
       - `.Try`   = try online change; if not possible, full download
       - `.Force` = force online change; if not possible, terminate with
                    no change
-      - `.Keep`  = log in only; no online change, no download
+      - `.Keep`  = documented as "log in only", but does an online change
+                   when the project differs (SP20 P5, F1): never used
 
     Returns a short label of the option that succeeded.
 
@@ -108,9 +109,11 @@ def _app_state(online_app):
 def _state_before_download(online_app):
     """State of the application on the PLC before the download.
 
-    Reading the state needs a login. When not logged in yet, log in with
-    OnlineChangeOption.Keep (no online change, no download); the download
-    login that follows logs out and in again anyway (login() docstring).
+    Reading the state needs a login. When not logged in yet, log in without
+    transfer (login_without_transfer); never with OnlineChangeOption.Keep,
+    which does an online change when the project differs (0.23.1, F1), so a
+    'full' download would start with an online change. The download login
+    that follows logs out and in again anyway (login() docstring).
     Returns None when the state cannot be determined.
     """
     try:
@@ -118,13 +121,11 @@ def _state_before_download(online_app):
     except Exception:
         logged_in = False
     if not logged_in:
-        if not hasattr(script_engine, 'OnlineChangeOption'):
-            return None
         try:
-            with_executor(online_app.login, script_engine.OnlineChangeOption.Keep, False)
-            print("DEBUG: Logged in with Keep to read the state before the download.")
+            login_without_transfer(online_app.application)
+            print("DEBUG: Logged in (no transfer) to read the state before the download.")
         except Exception as e:
-            print("WARN: Keep login to read the previous state failed: %s" % e)
+            print("WARN: login to read the previous state failed: %s" % e)
             return None
     return _app_state(online_app)
 

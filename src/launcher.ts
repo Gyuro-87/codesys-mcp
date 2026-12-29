@@ -53,10 +53,12 @@ export interface ShutdownOutcome {
   note: string;
   /** 'save': saving still runs in CODESYS after its limit; the script closes CODESYS when it ends. */
   pending?: 'save';
+  /** Applications logged in to a PLC: nothing was closed (closing would ask to log out in a dialog). */
+  loggedIn?: string[];
 }
 
 /** Answer of the unsaved check: 'UNSAVED_JSON: {"unsaved":[...],"saved":[...],"saveError":...}'. */
-export function parseUnsavedLine(output: string): { unsaved: string[]; saved: string[]; saveError: string | null; kept: boolean } | null {
+export function parseUnsavedLine(output: string): { unsaved: string[]; saved: string[]; saveError: string | null; kept: boolean; loggedIn: string[] } | null {
   const m = output.match(/^UNSAVED_JSON: (.+)$/m);
   if (!m) return null;
   try {
@@ -66,6 +68,7 @@ export function parseUnsavedLine(output: string): { unsaved: string[]; saved: st
       saved: Array.isArray(j.saved) ? j.saved.map(String) : [],
       saveError: j.saveError ? String(j.saveError) : null,
       kept: !!j.kept,
+      loggedIn: Array.isArray(j.loggedIn) ? j.loggedIn.map(String) : [],
     };
   } catch {
     return null;
@@ -75,7 +78,11 @@ export function parseUnsavedLine(output: string): { unsaved: string[]; saved: st
 /**
  * IronPython: list projects with unsaved changes; with SAVE save them first;
  * with QUIT close everything and exit CODESYS, unless GUARD and something is
- * unsaved (then 'kept'). ASCII only.
+ * unsaved, or an application is logged in to a PLC (then 'kept'). ASCII only.
+ * Logged in: closing a project asks "This operation will close all connections
+ * and logout from all applications" in a modal dialog (0.23.1, F4: a clean
+ * /mcp while connected blocked CODESYS on it), so nothing is closed then,
+ * whatever the mode. A login state that cannot be read counts as logged in.
  */
 export function unsavedScript(opts: { save: boolean; quit: boolean; guard: boolean; answerFile?: string }): string {
   // The answer also goes to a file: when the script quits CODESYS, the watcher
@@ -111,10 +118,31 @@ if SAVE:
         except Exception as e:
             save_error = '%s: %s' % (_p(p), e)
             break
+try:
+    _mcp_logged_in
+except NameError:
+    def _mcp_logged_in():
+        try:
+            import System
+            from System.Reflection import BindingFlags
+        except ImportError:
+            return []
+        try:
+            asms = [a for a in System.AppDomain.CurrentDomain.GetAssemblies() if a.GetName().Name == 'OnlineManager.plugin']
+            env = asms[0].GetType('_3S.CoDeSys.OnlineManager.APEnvironment')
+            om = env.GetProperty('OnlineMgr', BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static).GetValue(None, None)
+            names = []
+            for a in om.GetLoggedInApplications(False):
+                prop = a.GetType().GetProperty('ApplicationName', BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                names.append(str(prop.GetValue(a, None)) if prop is not None else '?')
+            return names
+        except Exception as e:
+            return ['unknown (%s)' % e]
+logged_in = _mcp_logged_in()
 kept = False
-if QUIT and (save_error is not None or (GUARD and unsaved and not SAVE)):
+if QUIT and (save_error is not None or logged_in or (GUARD and unsaved and not SAVE)):
     kept = True
-ANSWER = json.dumps({'unsaved': unsaved, 'saved': saved, 'saveError': save_error, 'kept': kept}, ensure_ascii=False)
+ANSWER = json.dumps({'unsaved': unsaved, 'saved': saved, 'saveError': save_error, 'kept': kept, 'loggedIn': logged_in}, ensure_ascii=False)
 ANSWER_FILE = ${answerFile}
 if ANSWER_FILE:
     try:
@@ -500,12 +528,15 @@ export class CodesysLauncher implements ScriptExecutor {
           checked = true;
           found = ans.unsaved;
           if (ans.kept) {
+            const savedNote = ans.saved.length ? ` Saved: ${ans.saved.join(', ')}.` : '';
             const note = ans.saveError
               ? `Saving failed (${ans.saveError}); nothing was closed.`
-              : `Unsaved changes in ${ans.unsaved.join(', ')}; CODESYS stays open.`;
+              : ans.loggedIn.length
+                ? `Logged in to a PLC (${ans.loggedIn.join(', ')}); nothing was closed, CODESYS stays open.${savedNote}`
+                : `Unsaved changes in ${ans.unsaved.join(', ')}; CODESYS stays open.`;
             launcherLog.warn(`Shutdown: ${note}`);
             clearStopMarker();
-            return { closed: false, unsaved: ans.unsaved, checked: true, note };
+            return { closed: false, unsaved: ans.unsaved, checked: true, note, loggedIn: ans.loggedIn };
           }
           quitSent = true;
         }

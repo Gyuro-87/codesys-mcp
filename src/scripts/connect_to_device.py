@@ -30,32 +30,13 @@ try:
     online_app, target_app = ensure_online_connection(primary_project)
     app_name = getattr(target_app, 'get_name', lambda: "Unknown")()
 
-    if not hasattr(online_app, 'login'):
-        raise TypeError("Online application does not support login().")
-
-    # CODESYS V3 login signature is `login(OnlineChangeOption, bool)`.
-    # Enum values on `scriptengine.OnlineChangeOption` are Force, Keep,
-    # Never, Try. The 2nd arg controls whether differently-named
-    # applications already on the PLC are deleted (False = keep them).
-    # Call via with_executor so the scripting executor lifecycle is
-    # driven, otherwise login can also hit "Stack empty" the same way
-    # create_online_application does.
-    # OnlineChangeOption.Keep: "Try to login. Do not online update. Do not
-    # download. Keep as it is." A plain connect must never change the PLC
-    # code (Try would do an online change, or a full download, whenever
-    # the project differs). Code transfer is download_to_device's job.
-    print("DEBUG: Calling login...")
-    if hasattr(script_engine, 'OnlineChangeOption'):
-        with_executor(
-            online_app.login,
-            script_engine.OnlineChangeOption.Keep,
-            False,
-        )
-        print("DEBUG: Logged in (OnlineChangeOption.Keep, keep_foreign=False).")
-    else:
-        # Older CODESYS SPs without the public OnlineChangeOption enum.
-        with_executor(online_app.login)
-        print("DEBUG: Logged in (no OnlineChangeOption available).")
+    # Never the scripting login(OnlineChangeOption.Keep): on SP20 P5 it does
+    # an online change when the project differs from the PLC (0.23.1, F1).
+    # login_without_transfer uses the IDE's own application login, which
+    # leaves the PLC code alone, and compares the project code with it.
+    print("DEBUG: Calling login (no transfer)...")
+    code = login_without_transfer(target_app)
+    print("DEBUG: Logged in; code compare: %r" % (code,))
 
     state = "connected"
     if hasattr(online_app, 'application_state'):
@@ -66,6 +47,7 @@ try:
 
     print("Connected to device for application: %s" % app_name)
     print("Application State: %s" % state)
+    print(code_check_line(code))
     if IP_ADDRESS or NODE_ADDRESS:
         print("Node address: %s" % node_addr)
     print("SCRIPT_SUCCESS: Connected to device successfully.")

@@ -88,7 +88,7 @@ describe('shutdown: unsaved check and quit script (spec 2.1)', () => {
 
   it('refuse / keep: nothing is closed while a project is unsaved, the project is named', () => {
     const { out, log } = runUnsaved(two, { save: false, quit: true, guard: true });
-    expect(parseUnsavedLine(out)).toEqual({ unsaved: ['C:/a.project'], saved: [], saveError: null, kept: true });
+    expect(parseUnsavedLine(out)).toEqual({ unsaved: ['C:/a.project'], saved: [], saveError: null, kept: true, loggedIn: [] });
     expect(log).toBe('');
   });
 
@@ -123,6 +123,30 @@ describe('shutdown: unsaved check and quit script (spec 2.1)', () => {
     expect(parseUnsavedLine(out)?.unsaved).toEqual(['C:/odd.project']);
   });
 
+  it('logged in to a PLC: nothing is closed in any mode, the application is named (0.23.1, F4)', () => {
+    const logged = `PROJECTS.extend([Proj('C:/a.project')])\ndef _mcp_logged_in(): return ['Application']`;
+    for (const opts of [
+      { save: false, quit: true, guard: true },   // keep / refuse
+      { save: false, quit: true, guard: false },  // discard
+    ]) {
+      const { out, log } = runUnsaved(logged, opts);
+      expect(parseUnsavedLine(out)).toMatchObject({ kept: true, loggedIn: ['Application'] });
+      expect(log).toBe('');
+    }
+    const saved = runUnsaved(`PROJECTS.extend([Proj('C:/a.project', dirty=True)])\ndef _mcp_logged_in(): return ['Application']`,
+      { save: true, quit: true, guard: false });
+    expect(parseUnsavedLine(saved.out)).toMatchObject({ kept: true, saved: ['C:/a.project'], loggedIn: ['Application'] });
+    expect(saved.log).toBe('save C:/a.project');
+  });
+
+  it('a login state that cannot be read counts as logged in; outside CODESYS (no .NET) the list is empty', () => {
+    const { out, log } = runUnsaved(`PROJECTS.extend([Proj('C:/a.project')])\ndef _mcp_logged_in(): return ['unknown (boom)']`, { save: false, quit: true, guard: true });
+    expect(parseUnsavedLine(out)?.kept).toBe(true);
+    expect(log).toBe('');
+    const plain = runUnsaved(`PROJECTS.extend([Proj('C:/a.project')])`, { save: false, quit: true, guard: true });
+    expect(parseUnsavedLine(plain.out)).toMatchObject({ kept: false, loggedIn: [] });
+  });
+
   it('the script is ASCII only (IronPython 2.7 without a coding header)', () => {
     for (const o of [true, false]) expect(/^[\x00-\x7f]*$/.test(unsavedScript({ save: o, quit: o, guard: o }))).toBe(true);
   });
@@ -131,7 +155,7 @@ describe('shutdown: unsaved check and quit script (spec 2.1)', () => {
     const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-ans-')), 'shutdown-answer.json');
     const { out, log } = runUnsaved(`PROJECTS.extend([Proj('C:/a.project', dirty=True)])`, { save: true, quit: true, guard: false, answerFile: f });
     expect(log).toBe('save C:/a.project|close C:/a.project|exit');
-    expect(JSON.parse(fs.readFileSync(f, 'utf8'))).toEqual({ unsaved: ['C:/a.project'], saved: ['C:/a.project'], saveError: null, kept: false });
+    expect(JSON.parse(fs.readFileSync(f, 'utf8'))).toEqual({ unsaved: ['C:/a.project'], saved: ['C:/a.project'], saveError: null, kept: false, loggedIn: [] });
     expect(parseUnsavedLine(out)?.saved).toEqual(['C:/a.project']);
   });
 

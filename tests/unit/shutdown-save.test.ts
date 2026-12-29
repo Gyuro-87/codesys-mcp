@@ -78,3 +78,32 @@ describe("shutdown_codesys(unsaved: 'save'): own time limit for saving", () => {
     expect(o.note).toBe('Saved: C:/a.project.');
   });
 });
+
+describe('shutdown while logged in to a PLC (0.23.1, F4)', () => {
+  const answer = (o: object) => async () => ({ success: true, output: `UNSAVED_JSON: ${JSON.stringify(o)}\nSCRIPT_SUCCESS`, error: '', timestamp: 0 });
+
+  it('keep (server stop, /mcp): nothing closed, CODESYS stays, the application is named', async () => {
+    const { l, dir } = readyLauncher(answer({ unsaved: [], saved: [], saveError: null, kept: true, loggedIn: ['Application'] }));
+    const o = await l.shutdown('keep');
+    expect(o.closed).toBe(false);
+    expect(o.loggedIn).toEqual(['Application']);
+    expect(o.note).toBe('Logged in to a PLC (Application); nothing was closed, CODESYS stays open.');
+    expect(fs.existsSync(path.join(dir, STOPPING_SIGNAL))).toBe(false);
+    expect((l as unknown as { state: string }).state).toBe('ready');
+  });
+
+  it('save: the note also names what was saved', async () => {
+    const { l } = readyLauncher(answer({ unsaved: ['C:/a.project'], saved: ['C:/a.project'], saveError: null, kept: true, loggedIn: ['Application'] }));
+    const o = await l.shutdown('save');
+    expect(o.note).toBe('Logged in to a PLC (Application); nothing was closed, CODESYS stays open. Saved: C:/a.project.');
+  });
+
+  it('the shutdown_codesys reply asks for disconnect_from_device, not for save / discard', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'server.ts'), 'utf8');
+    const at = src.indexOf('outcome.loggedIn.length');
+    expect(at).toBeGreaterThan(0);
+    const reply = src.slice(at, src.indexOf('};', at));
+    expect(reply).toMatch(/Call disconnect_from_device first/);
+    expect(reply).not.toMatch(/discard/);
+  });
+});

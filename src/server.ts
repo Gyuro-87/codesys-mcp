@@ -336,6 +336,12 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           isError: false,
         };
       }
+      if (!outcome.closed && outcome.loggedIn && outcome.loggedIn.length) {
+        return {
+          content: [{ type: 'text' as const, text: `Refused: ${outcome.note} Call disconnect_from_device first (closing a project while logged in asks to log out in a dialog), then shutdown_codesys again.${forcedNote}` }],
+          isError: true,
+        };
+      }
       if (!outcome.closed) {
         const how = outcome.checked
           ? `Refused: unsaved changes in ${outcome.unsaved.join(', ')}. Nothing was closed. ` +
@@ -2034,7 +2040,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
   s.tool(
     'connect_to_device',
-    'Log in to the PLC (Keep: never changes the PLC code). Choose the PLC with nodeAddress (+ ipAddress); ipAddress alone lists the scan nodes.',
+    'Log in to the PLC without transferring code; says if the project differs from the PLC. Choose the PLC with nodeAddress (+ ipAddress); ipAddress alone lists the scan nodes.',
     {
       projectFilePath: z.string().describe("Path to the project file."),
       ipAddress: z.string().optional().describe("Optional PLC IP address, only together with nodeAddress (the node address does not contain the IP; alone the call fails with the node list of the gateway scan). Leave both unset to use the address configured on the device, or simulation mode."),
@@ -2056,7 +2062,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       const result = await executor.executeScript(script, 60_000);
       const node = result.output.match(/^Node address: (.+)$/m)?.[1]?.trim();
       const warn = result.output.match(/^Kind warning: (.+)$/m)?.[1]?.trim();
+      const code = result.output.match(/^Code: (.+)$/m)?.[1]?.trim();
       return formatToolResponse(result, `Connected to device for ${args.projectFilePath}${node ? ` (node ${node})` : ''}.` +
+        (code ? ` Code: ${code}` : '') +
         (warn ? ` WARNING: ${warn}.` : ''));
     }
   );
@@ -2487,7 +2495,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
       ),
       restoreState: z.boolean().optional().describe(
         "Default true: if the application was running before the download, start it again afterwards (a full download leaves it in STOP). " +
-        "Reading the previous state needs a login; when not logged in, a Keep login (no download) is done first."
+        "Reading the previous state needs a login; when not logged in, a login without code transfer is done first."
       ),
       createBootApplication: z.boolean().optional().describe(
         "Default true: create the boot application after the download, so the change survives a power cycle of the PLC."

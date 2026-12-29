@@ -1,5 +1,17 @@
 # Changelog
 
+## unreleased
+
+Fixes: `connect_to_device` could change the code on the PLC; `/mcp` while logged in to a PLC blocked CODESYS on a dialog.
+
+> **Safety fix.** The scripting `login(OnlineChangeOption.Keep)` is documented as "do not online update, do not download", but on SP20 P5 it performs an **online change when the project code differs from the PLC** (seen three times on CODESYS Control Win: the PLC code id changed to the project's, the cycle counter went on, the new values were active). `connect_to_device` used it, so connecting with an edited project wrote the edit to the PLC without preview, confirmation or audit line. `download_to_device` used it to read the state before its own login, so a `mode: full` download could start with an online change.
+
+### Fixed
+- `connect_to_device` logs in with the IDE's own application login, which never transfers code, and compares the project code with the code on the PLC (code generation, then code and data id). The reply says "the project code is the code on the PLC" or "the project differs from the code on the PLC; nothing was transferred". If that login is not available in the CODESYS version, the call fails without logging in; there is no fallback to `Keep`.
+- `download_to_device` reads the state before the download with the same login.
+- A unit test fails when any script logs in with `OnlineChangeOption.Keep`.
+- `/mcp` or a client exit while an application is logged in to a PLC left CODESYS blocked on the modal question "This operation will close all connections and logout from all applications": the server stop closed the (saved) project, which needs a logout. CODESYS now stays open then and the next server adopts it. `shutdown_codesys` refuses while logged in ("call disconnect_from_device first"), also with `unsaved: 'save'` / `'discard'`; with `'save'` it still saves.
+
 ## 0.23.0 — 2026-12-28
 
 Reliability: no lost work, no false results, project switching (dev/SPEC_RELIABILITY.md step 1). Live-verified on SP20 P5 with CODESYS Control Win V3 x64 (probes L1-L5, acceptance P1-P11).

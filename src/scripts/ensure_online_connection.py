@@ -1,7 +1,7 @@
 # ensure_online_connection.py
 #
 # Shared helper module for every online (logged-in) CODESYS V3
-# operation. Exports three functions:
+# operation. Exports these functions:
 #
 #   - ensure_online_connection(primary_project)
 #       Returns (online_application, target_app). Handles missing
@@ -16,6 +16,12 @@
 #       be invoked via with_executor - without it, calls can hit
 #       "Stack empty" the same way create_online_application does.
 #
+#   - login_without_transfer(target_app)
+#       Logs in without ever transferring code and tells whether the
+#       project code is the code on the PLC. Never use the scripting
+#       login(OnlineChangeOption.Keep) for that: on SP20 P5 it does an
+#       online change when the project differs (0.23.1, finding F1).
+#
 #   - resolve_device_address(primary_project, node_address, ip_address)
 #       Scans the gateway and sets the device address to the chosen
 #       Network/Block-Driver node (e.g. "0301.10F7") that the login
@@ -24,7 +30,7 @@
 #       the IP (0.21.0, P7 / G4), and must be of the project's device
 #       kind.
 #
-# Why all three live in one file: every online tool already includes
+# Why they live in one file: every online tool already includes
 # `ensure_online_connection` as a script helper. Bundling the others
 # here means no tool registration in server.ts has to change to pick
 # up the workarounds, and there's no "did the build copy the right
@@ -78,7 +84,6 @@ def with_executor(fn, *args):
     Use this to wrap every call into `scriptengine.online` or the
     `OnlineApplication` returned by `ensure_online_connection`:
 
-        with_executor(online_app.login, scriptengine.OnlineChangeOption.Keep, False)
         with_executor(online_app.start)
         value = with_executor(online_app.read_value, 'GVL.x')
         with_executor(online_app.set_prepared_value, 'GVL.x', '42')
@@ -321,6 +326,99 @@ def check_saved_address(primary_project):
 
 
 _MCP_EXPLICIT_CRED_KEY = 'codesys-mcp.explicit-credentials-user'
+
+
+_ZERO_ID = u'00000000-0000-0000-0000-000000000000'
+
+
+def ol_internals():
+    """(OnlineMgr, LanguageModelMgr) of OnlineManager.plugin, or RuntimeError.
+
+    Internal API (reflection, SP20 P5), no stub: OnlineMgr.GetApplication(guid)
+    is the IDE's online application (IsLoggedIn, Login(bool), CodeId, DataId);
+    LanguageModelMgr.GetCompileContext(guid) has the project's CodeId / DataId.
+    """
+    import System
+    from System.Reflection import BindingFlags
+    asms = [a for a in System.AppDomain.CurrentDomain.GetAssemblies()
+            if a.GetName().Name == 'OnlineManager.plugin']
+    env = asms[0].GetType('_3S.CoDeSys.OnlineManager.APEnvironment') if asms else None
+    if env is None:
+        raise RuntimeError("OnlineManager internals not reachable in this CODESYS version")
+    flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static
+    om = env.GetProperty('OnlineMgr', flags).GetValue(None, None)
+    lm = env.GetProperty('LanguageModelMgr', flags).GetValue(None, None)
+    if om is None or lm is None:
+        raise RuntimeError("OnlineManager internals not reachable in this CODESYS version")
+    return om, lm
+
+
+def compare_plc_code(target_app, ioa, lm):
+    """Compare the code on the PLC (ioa, logged in) with the project code.
+
+    Generates the project code first: without it the compile context holds
+    the ids of the last code generation, a build() alone leaves them 0
+    (probe V4). Returns {same: True/False/None, plc, project, reason}.
+    """
+    plc = (unicode(ioa.CodeId), unicode(ioa.DataId))
+    if plc[0] == _ZERO_ID:
+        return {u'same': None, u'plc': plc[0], u'project': None,
+                u'reason': u'the PLC reported no code id'}
+    try:
+        target_app.generate_code()
+    except Exception as e:
+        return {u'same': None, u'plc': plc[0], u'project': None,
+                u'reason': u'code generation failed (%s)' % e}
+    cc = lm.GetCompileContext(target_app.guid)
+    if cc is None:
+        # generate_code does not raise on compile errors; the context is gone.
+        return {u'same': None, u'plc': plc[0], u'project': None,
+                u'reason': u'the project does not compile'}
+    proj = (unicode(cc.CodeId), unicode(cc.DataId))
+    return {u'same': plc == proj, u'plc': plc[0], u'project': proj[0], u'reason': u''}
+
+
+def login_without_transfer(target_app, internals=None):
+    """Log in to target_app without transferring code; compare the code.
+
+    The scripting login(OnlineChangeOption.Keep) is documented as "do not
+    online update, do not download" but on SP20 P5 performs an online change
+    when the project differs from the PLC (0.23.1, F1, seen three times).
+    The IDE's own application login (OnlineApplication.Login(False)) logs in
+    and leaves the code alone; the choice "download / online change" is made
+    by the layers above it. There is no fallback to Keep: without the
+    internals the call fails and nothing is changed.
+
+    Returns the compare_plc_code dict plus u'loggedIn': True.
+    """
+    try:
+        om, lm = internals or ol_internals()
+    except Exception as e:
+        raise RuntimeError(
+            u"%s. Not logged in: the scripting login could change the PLC code "
+            u"(it does an online change when the project differs). Log in in the "
+            u"IDE (Online -> Login) instead." % unicode(e).rstrip(u'.'))
+    ioa = om.GetApplication(target_app.guid)
+    if ioa is None:
+        raise RuntimeError(u"No online application for '%s'." % target_app.get_name())
+    if not ioa.IsLoggedIn:
+        ok = with_executor(ioa.Login, False)
+        if not ok or not ioa.IsLoggedIn:
+            raise RuntimeError(u"Login to '%s' failed; nothing was transferred to the PLC."
+                               % target_app.get_name())
+    res = compare_plc_code(target_app, ioa, lm)
+    res[u'loggedIn'] = True
+    return res
+
+
+def code_check_line(res):
+    """One 'Code: ...' line for the tool reply."""
+    if res.get(u'same') is True:
+        return u"Code: the project code is the code on the PLC."
+    if res.get(u'same') is False:
+        return (u"Code: the project differs from the code on the PLC; nothing was transferred. "
+                u"Values are those of the PLC code; download_to_device transfers the project.")
+    return u"Code: not compared (%s); nothing was transferred." % res.get(u'reason', u'')
 
 
 def apply_device_credentials():
