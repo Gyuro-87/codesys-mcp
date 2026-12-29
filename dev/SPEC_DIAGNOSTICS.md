@@ -1,6 +1,6 @@
 # SPEC: Diagnostics (0.25.0)
 
-Status: reviewed 2026-12-29 (changes R-1..R-10 below applied), probes P1-P8 next. Prerequisite: 0.24.0 released (done 2026-12-29).
+Status: reviewed 2026-12-29 (changes R-1..R-10 below applied), probes P1-P8 run 2026-12-29 (3.1): route B GO, reset GO, `sinceMinutes` dropped. Implementation not started. Prerequisite: 0.24.0 released (done 2026-12-29).
 This is the last planned feature release. No other new tools are scheduled after it.
 
 ## 1. Goal
@@ -76,6 +76,34 @@ invalid pointer instead.
 | P7 | Can the PLC clock be read from a script (device / application member, service)? | Needed for `sinceMinutes`; NO-GO drops the parameter, never the PC clock |
 | P8 | What do `application_state` / `operation_state` report while the application is halted on a breakpoint (set by the user in the IDE)? | A distinct value that `reset_application` can refuse on (R6) |
 
+### 3.1 Probe results (2026-12-29, SP20 P5, local CODESYS Control Win V3 x64, Gateway-1/0001)
+
+Test project: a copy of the step-2 array project with one device and one application, `PLC_PRG` as above
+plus `nCycle`, a persistent list `PersistentVars` (`diPersistent`) created by script
+(`application.create_persistentvars(name)`, then `textual_declaration.replace(...)`), downloaded with
+`download_to_device`.
+
+| # | Result | Decision |
+|---|---|---|
+| P1 | Route A: neither the online application (`application_state`, `operation_state`, `reset`, ...) nor the online device (`download_file`, `get_file_list_of_directory`, `reset_origin`, ...) has a log member, also not in the .NET method list | NO-GO |
+| P2 | Route B works. `OnlineManager.APEnvironment.OnlineMgr.GetOnlineDevice(deviceGuid)` (an `IOnlineDevice3`, connected after a login) -> `CreateLoggerServiceHandler()` -> `_3S.CoDeSys.Core.Online.ILoggerServiceHandler` (Core `Online` assembly, not the editor plugin) with `BeginGetLoggerNames(cb, state)` / `EndGetLoggerNames` (`['PlcLog', '.Audit.log']`), `BeginGetLoggerEntries(cb, state, UInt32 startHandle, DateTime, loggerName)` / `EndGetLoggerEntries` (`ILoggerEntries[]`, oldest first, the whole buffer since the runtime start: 186-189 entries) and `BeginGetComponentName(cb, state, UInt32[] ids)` / `EndGetComponentName` (Hashtable id -> name: 2 `CmpApp`, 17 ?, 19 `CmpLog`, 97 `CmpUserMgr`, ...). The request completes only while the primary thread is free: `IsCompleted` stayed false for 5 s of blocking wait, was true after the script returned, and completes in 0.01-0.02 s when the wait loop calls `se.system.delay(10)` (`Application.DoEvents` is not needed). Entry members: `TimeStamp` (DateTime, `Kind=Unspecified`), `TimestampTick`, `TimeFormat` (`HighResDateTime`), `EntryHandle` (running number), `CmpID`, `ErrorID`, `InfoID`, `Info` (text, with markup such as `<app>...</app>`). The severity is only in the private field `_severity` (`_3S.CoDeSys.Core.Online.LogSeverity`: `Warnings`=0, `Informations`=1, `Errors`=2, `Exceptions`=3, `All_Entries`=4, `DebugMessages`=5, `LoggingError`=-1; not ordered by importance) | GO |
+| P3 | Not needed (P2 GO) | - |
+| P4 | Division by zero raises an exception on Control Win. Application state `stop`, `operation_state` 4129 (`program_loaded` 1 + `exception` 32 + `bootproject_valid` 4096). Log: `Exceptions`, CmpID 17, ErrorID 258: `*EXCEPTION* [<excpt>DivisionByZero</excpt>] occurred: App=[<app>Application</app>], Task=[<task>MainTask</task>]`, followed by `*SOURCEPOSITION* App=[...] area=<area>3</area>, offset=<off>42479</off>` (a position, not a POU name). The timestamps match UTC (download at 14:43 local = 13:43 in the log), but the DateTime carries no zone | GO |
+| P5 | `online_app.reset(se.ResetOption.Warm)` / `(se.ResetOption.Cold)` through `with_executor`: no dialog, 0.25-0.75 s, returns None; state stays `stop`, the exception bit is cleared (4129 -> 4097); `start_stop_application start` runs the application again | GO |
+| P6 | Warm: normal variables re-initialised (`diCounter` 0, `diDivisor` 1, `xFault` FALSE), `diRetain` 111 and `diPersistent` 222 kept. Cold: `diRetain` 0, `diPersistent` 222 kept. **Both remove every active force** (force bit 16 gone, forced list empty) | GO; the preview names the forces that are removed |
+| P7 | No clock, time or date member on any interface of the online device | NO-GO: `sinceMinutes` dropped |
+| P8 | Halted on a breakpoint set in the IDE: `application_state` = `ApplicationState.halt_on_bp`, `operation_state` 4097 | GO: `reset_application` refuses on `halt_on_bp` |
+
+Consequences for the implementation:
+
+- `read_device_log` reads through `ILoggerServiceHandler`; the wait loop uses `se.system.delay(10)` with a hard limit of 10 s.
+- Severity mapping by name (`DebugMessages` debug, `Informations` info, `Warnings` warning, `Errors` error, `Exceptions` exception); filtering in TypeScript by that order.
+- Markup in `Info` is removed for `text` (`<app>Application</app>` -> `Application`); the raw text is not returned.
+- `timezoneKnown: false`, timestamp without `Z` (spec rule), with a note in the README that Control Win was seen to log UTC.
+- Component names from `BeginGetComponentName`; an id without a name is returned as the number.
+- `exceptionActive` = `operation_state & 32`.
+- `reset_application` preview: the forces that will be removed (all of them).
+
 ### Decision rule
 
 - First working route in the order A, B, C is used. Only one route is implemented.
@@ -90,7 +118,7 @@ invalid pointer instead.
 
 ## 4. `read_device_log`
 
-Description (max. 150 characters): `Read PLC log entries (newest first), filtered by severity, component, text or time. Read-only.`
+Description (max. 150 characters): `Read PLC log entries (newest first), filtered by severity, component or text. Read-only.`
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
@@ -99,7 +127,6 @@ Description (max. 150 characters): `Read PLC log entries (newest first), filtere
 | `minSeverity` | `debug` / `info` / `warning` / `error` / `exception` | `warning` | Lowest severity returned |
 | `component` | string | - | Case-insensitive substring |
 | `contains` | string | - | Case-insensitive substring of the text |
-| `sinceMinutes` | int | - | Only entries newer than this, measured on the **PLC clock**. Only if P7 is GO |
 
 Result:
 
@@ -130,7 +157,6 @@ Rules:
 - Allowed under `--online-policy read-only`. No confirmation, no audit line.
 - Return the timestamp as delivered by the PLC. If its time zone cannot be determined, omit
   the `Z` and set `timezoneKnown: false`. Never convert by guess.
-- If the PLC clock cannot be read, `sinceMinutes` returns an error instead of using the PC clock.
 - Zero matches is a success with `entries: []`. A failed read is always an error.
 - Fields the chosen route does not deliver are omitted, not filled with placeholders.
 - Log text is untrusted data. Say so in the workflow guide.
