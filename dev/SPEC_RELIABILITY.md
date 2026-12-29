@@ -1,6 +1,6 @@
 # Spec: reliability - no lost work, no false results, project switching (0.23.0 - 0.24.0)
 
-Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 released in 0.23.0** (2026-12-28), acceptance P1-P11 and the review runs in 2.8. Step 2 not started.
+Status: **reviewed 2026-12-24, D1-D5 approved as proposed. Step 1 released in 0.23.0** (2026-12-28), acceptance P1-P11 and the review runs in 2.8. Step 2: probes V1-V6 and acceptance T1-T10 written (4.1, 4.2).
 Target: CODESYS V3.5 SP20 Patch 5, persistent mode. Based on 0.22.0.
 
 ## 0. Findings in the current code (read, not yet reproduced)
@@ -155,7 +155,37 @@ Changes against 2.1-2.5, from the probes:
 | Boot application | `create_boot_application` as its own tool, **gated** like a download: it decides what the PLC runs after a power cycle |
 | Several applications | `applicationName` on the online and compile tools; with more than one application and no name: error with the list instead of silently taking the active one |
 
-Probes and acceptance for step 2 are written after step 1 is released.
+### 4.1 Probes
+
+Run on a copy of a test project and the local Control Win only.
+
+| # | Question |
+|---|---|
+| V1 | What does `read_value` return for a whole array (elementary type, structure, STRING, several dimensions)? |
+| V2 | Where can the bounds be read reliably, also when the declaration uses a constant or a negative index? |
+| V3 | How long does reading 200 elements take? Is there a batch read (`read_values`), and does one bad element spoil the others? |
+| V4 | `create_boot_application` while logged in: does it stop the application? What happens when the project code differs from what runs on the PLC: an error, a dialog, or a boot application from the old / the new code? |
+| V5 | Two applications under one device, and two devices each with an application named `Application`: how is one named unambiguously? Does setting `active_application` mark the project as changed, and does it switch in the user's IDE too? |
+| V6 | What exact error comes when the runtime is not running, when the gateway is not running, and with a wrong password? |
+
+### 4.2 Acceptance (after the implementation)
+
+| # | Test |
+|---|---|
+| T1 | `GVL.a[3..7]`, a whole array, a negative lower bound, two dimensions: the right elements, with their type |
+| T2 | An array of more than 200 elements: the first 200 and the number left out |
+| T3 | A range outside the bounds or reversed: an error with the real bounds, no partial result |
+| T4 | Reading a plain variable: the same as in 0.23.0 |
+| T5 | `create_boot_application`: preview, one confirmation question, audit line. The summary says that this is what starts after a PLC restart. After a runtime restart the application starts |
+| T6 | Project code differs from the PLC: as V4 found, but never silently from the old code |
+| T7 | Several applications, no `applicationName`: an error with the list; with a name the tool runs on that one and the summary shows it |
+| T8 | One application: nothing changes, `applicationName` is not needed |
+| T9 | After a call with `applicationName` the original application stays active in the IDE and the project is not marked as changed |
+| T10 | Runtime not running: the error says so and does not mention the password. With a wrong password the current hint stays |
+
+### 4.3 Probe results
+
+Not run yet.
 
 ## 3. Decisions for review
 
