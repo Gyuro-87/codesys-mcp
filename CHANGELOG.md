@@ -1,6 +1,8 @@
 # Changelog
 
-## unreleased
+## 0.24.0 — 2026-12-29
+
+Reliability step 2: `read_variable` reads whole arrays, ranges and structures; `applicationName` for projects with several applications; `create_boot_application`; connection errors say what does not answer.
 
 ### Added
 - `create_boot_application` (gated): saves the code running on the PLC as its boot application, the code the PLC starts after a restart; the application keeps running. CODESYS always saves the PLC code, also when the project differs (probe V4), so the tool compares the project code with the PLC code (in the preview and again right before the action) and refuses a difference or a comparison that is not possible unless `fromPlcCode: true`. The summary names the code source and says that this starts after a PLC restart.

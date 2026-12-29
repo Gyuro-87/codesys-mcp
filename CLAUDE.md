@@ -163,7 +163,7 @@ pwsh dev/check-scripts.ps1
 # Build (cleans dist/, runs tsc, copies scripts/)
 npm run build
 
-# All tests (430 currently; codesys-detect registry parsing fails off Windows)
+# All tests (431 currently; codesys-detect registry parsing fails off Windows)
 npm test
 
 # Type check only
