@@ -1,5 +1,13 @@
 # Changelog
 
+## unreleased
+
+### Added
+- `read_variable` reads a whole program or global variable list by its name (`PLC_PRG`, `GVL`): every variable, expanded like a structure, at most 200 values with the rest counted. Variables that cannot be read as a whole are left out and named in the header: `VAR_TEMP`, constants, `VAR_EXTERNAL`, instances of library types (read their members by name, e.g. `PLC_PRG.fbTimer.ET`); the compiler's hidden header of a persistent list is skipped.
+
+### Fixed
+- `read_variable` with a program name returned the whole script output with a traceback ("The monitoring expression uses an invalid area or area offset"). A name that is not a program or global variable list of the compiled application (unknown, or a GVL not used by the code) now gets one line, and any failed single read gives only the CODESYS reason (e.g. "Reading 'PLC_PRG.x' failed: Invalid expression").
+
 ## 0.25.0 — 2026-12-29
 
 Diagnostics: read the PLC log after a runtime fault, and reset the application.

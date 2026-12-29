@@ -28,7 +28,7 @@ class T(object):
 INT = T('Int', 'INT'); REAL = T('Real', 'REAL'); S20 = T('String', 'STRING(20)')
 def arr(dims, base): return T('Array', 'ARRAY', dims, base)
 class V(object):
-    def __init__(self, n, t): self.OrgName = n; self.Name = n.upper(); self.CompiledType = t
+    def __init__(self, n, t, flags='Local, IsCompiled'): self.OrgName = n; self.Name = n.upper(); self.CompiledType = t; self.Flags = flags
 class Sig(object):
     def __init__(self, pt, vs): self.POUType = pt; self.AllVariables = vs
     def __getitem__(self, n):
@@ -43,6 +43,10 @@ SIGS = {
       V('stOne', ITEM), V('fbT', TON), V('eCol', COLOR)]),
   'ST_ITEM': Sig('Type', [V('iId', INT), V('rValue', REAL), V('sName', S20)]),
   'E_COLOR': Sig('Type', [V('Red', COLOR), V('Green', COLOR)]),
+  'PRG': Sig('Program', [V('xRun', T('Bool', 'BOOL')), V('stIt', ITEM), V('tTmp', INT, 'Local, Temp, IsCompiled'),
+      V('cMax', INT, 'Local, Constant, IsCompiled'), V('fbTimer', TON), V('iIn', INT, 'Input, IsCompiled')]),
+  'PLIST': Sig('VarGlobal', [V('__dwChecksum', INT, 'Retain, Persistent, Global'), V('diP', INT, 'Retain, Persistent, Global')]),
+  'NOVARS': Sig('Program', [V('tOnly', INT, 'Local, Temp')]),
 }
 class Cc(object):
     def GetSignature(self, n): return SIGS.get(n.upper())
@@ -130,6 +134,29 @@ describe.skipIf(!python)('_var_resolve (0.24.0, T1-T4)', () => {
   });
 });
 
+describe.skipIf(!python)('_var_resolve: a whole program or GVL by its name', () => {
+  it('a program: readable variables expanded, the rest named', () => {
+    const r = plan('PRG');
+    expect(r.leaves.map((l: string[]) => l[0])).toEqual(['PRG.xRun', 'PRG.stIt.iId', 'PRG.stIt.rValue', 'PRG.stIt.sName', 'PRG.iIn']);
+    expect(r.total).toBe(5);
+    expect(r.header).toBe('PRG: 5 value(s) of PROGRAM PRG; not read: tTmp (VAR_TEMP), cMax (constant), fbTimer (type TON: read its members by name)');
+  });
+
+  it('a GVL: limit 200 with the true total; a persistent list without its implicit header', () => {
+    const g = plan('GVL');
+    expect(g.leaves).toHaveLength(200);
+    expect(g.total).toBe(10 + 7 + 6 + 6 + 9 + 300 + 1 + 3 + 1);
+    expect(g.header).toContain('not read: fbT (type TON');
+    expect(plan('PLIST')).toEqual({ header: 'PLIST: 1 value(s) of VAR_GLOBAL list PLIST', total: 1, leaves: [['PLIST.diP', 'INT']] });
+  });
+
+  it('nothing readable, an unknown or unused name, a type name: an error, nothing read', () => {
+    expect(plan('NOVARS')).toEqual({ header: 'NOVARS: 0 value(s) of PROGRAM NOVARS; not read: tOnly (VAR_TEMP)', total: 0, leaves: [] });
+    expect(err('Nope')).toContain("'Nope' is not a program or global variable list of the compiled application");
+    expect(err('ST_Item')).toContain("'ST_Item' is a Type, not a program or global variable list");
+  });
+});
+
 describe('formatReadVariable', () => {
   it('a plain value: the 0.23.0 line', () => {
     expect(formatReadVariable({ variable: 'GVL.i', value: 'INT#4', type: 'INT', raw: null, application: 'Application' })).toBe('GVL.i = INT#4 (INT)');
@@ -147,5 +174,13 @@ describe('formatReadVariable', () => {
       'GVL.aBig[1] = INT#0 (INT)',
       "299 more value(s) not shown (300 in total, the limit is 1). Read the rest with a range, e.g. 'GVL.aBig[a..b]'.",
     ]);
+  });
+
+  it('a whole program or GVL: the rest is read by variable path, not by a range', () => {
+    const t = formatReadVariable({
+      variable: 'GVL', value: null, type: null, raw: null, application: 'A', header: 'GVL: 2 value(s) of VAR_GLOBAL list GVL',
+      elements: [{ path: 'GVL.a', type: 'INT', value: 'INT#0' }], total: 2,
+    });
+    expect(t).toContain("Read the rest by variable path, e.g. 'GVL.<name>' (arrays with a range).");
   });
 });

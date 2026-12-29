@@ -48,6 +48,8 @@ try:
     except ValueError as e:
         raise ReadRefused(_to_unicode(str(e)))
 
+    if plan is not None and not plan['leaves']:
+        raise ReadRefused(u"%s. Nothing readable as a whole; read single variables." % plan['header'])
     if plan is not None:
         paths = [p for p, _t in plan['leaves']]
         try:
@@ -72,7 +74,12 @@ try:
         sys.exit(0)
 
     if hasattr(online_app, 'read_value'):
-        result = with_executor(online_app.read_value, VARIABLE_PATH)
+        try:
+            result = with_executor(online_app.read_value, VARIABLE_PATH)
+        except Exception as e:
+            # Only the CODESYS reason (e.g. "invalid area or area offset" for a
+            # name that is not a variable), not the traceback.
+            raise ReadRefused(u"Reading '%s' failed: %s" % (_to_unicode(VARIABLE_PATH), _to_unicode(str(e)).strip()))
         if result is not None:
             raw_repr = _to_unicode(repr(result))
             if hasattr(result, 'value'):

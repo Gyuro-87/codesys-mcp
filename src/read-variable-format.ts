@@ -32,7 +32,11 @@ export function formatReadVariable(r: ReadVariableResult): string {
   if (r.total == null) {
     lines.push(`${shown} value(s) shown; the total is unknown.`);
   } else if (r.total > shown) {
-    lines.push(`${r.total - shown} more value(s) not shown (${r.total} in total, the limit is ${shown}). Read the rest with a range, e.g. '${r.variable.replace(/\[[^\]]*\]$/, '')}[a..b]'.`);
+    const more = `${r.total - shown} more value(s) not shown (${r.total} in total, the limit is ${shown}).`;
+    // A whole program or GVL ('PLC_PRG'): no range on it, read its variables by path.
+    lines.push(r.variable.includes('.')
+      ? `${more} Read the rest with a range, e.g. '${r.variable.replace(/\[[^\]]*\]$/, '')}[a..b]'.`
+      : `${more} Read the rest by variable path, e.g. '${r.variable}.<name>' (arrays with a range).`);
   }
   return lines.join('\n');
 }
