@@ -1,5 +1,10 @@
 # Changelog
 
+## unreleased
+
+### Fixed
+- Lazy launch (`--lazy-launch`): when CODESYS ends while the server uses it (closed by hand, quit by the previous server's stop script after `/mcp`, crashed), the next call starts it again. Before, every call failed with "launcher state is 'error'" until `launch_codesys`.
+
 ## 0.23.1 — 2026-12-29
 
 Fixes: `connect_to_device` could change the code on the PLC; `/mcp` while logged in to a PLC blocked CODESYS on a dialog.

@@ -14,7 +14,7 @@ import { StillRunningError } from './ipc';
 import { tagToolHandlers } from './call-context';
 import { HeadlessExecutor } from './headless';
 import { ScriptManager } from './script-manager';
-import { ExecutorProxy, UnavailableExecutor } from './executor-proxy';
+import { ExecutorProxy, UnavailableExecutor, rearmLazyOnError } from './executor-proxy';
 import { parseResultJson, unreadableResultText } from './result-parser';
 import {
   PouTextResult, PouEdit, SectionName, applyEdits, unifiedDiff, encodePayload, formatPouCode, formatReplaceResult,
@@ -202,6 +202,18 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
     );
     executor.swap(persistentLauncher, launchReady);
   };
+
+  // CODESYS ended while it was the active executor (closed by hand, quit by
+  // the previous server's stop script after /mcp, crashed): in lazy mode the
+  // next call starts it again instead of failing with "launcher state is
+  // 'error'" until launch_codesys. A failed launch never gets here: during a
+  // launch the active executor is still the previous one.
+  if (launcher && config.lazyLaunch) {
+    rearmLazyOnError(launcher, executor, () => fallbackExecutor(NOT_LAUNCHED), startPersistentInBackground, () => {
+      executionMode = fallbackState();
+      serverLog.warn('CODESYS ended; lazy launch re-armed, the next call starts it again.');
+    });
+  }
 
   const scriptManager = new ScriptManager();
   const workspaceDir = config.workspaceDir;

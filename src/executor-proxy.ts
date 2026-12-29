@@ -118,3 +118,25 @@ export class ExecutorProxy implements ScriptExecutor {
     return this.inner.executeScript(content, timeoutMs);
   }
 }
+
+/**
+ * Lazy mode: when the active persistent executor ends ('error': CODESYS
+ * closed by hand, quit by the previous server's stop script after /mcp,
+ * crashed), route calls to `fallback()` and arm `starter` again, so the next
+ * call starts CODESYS instead of failing until launch_codesys. A failed launch
+ * is not affected: during a launch the active executor is still the previous one.
+ */
+export function rearmLazyOnError(
+  launcher: ScriptExecutor & { onStateChange(cb: (state: string) => void): void },
+  proxy: ExecutorProxy,
+  fallback: () => ScriptExecutor,
+  starter: () => void,
+  onRearm?: () => void,
+): void {
+  launcher.onStateChange((state) => {
+    if (state !== 'error' || proxy.current() !== launcher) return;
+    proxy.swapNow(fallback());
+    proxy.setLazyStarter(starter);
+    onRearm?.();
+  });
+}

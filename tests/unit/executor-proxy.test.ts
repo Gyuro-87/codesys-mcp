@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ExecutorProxy, UnavailableExecutor } from '../../src/executor-proxy';
+import { ExecutorProxy, UnavailableExecutor, rearmLazyOnError } from '../../src/executor-proxy';
 import { IpcResult, ScriptExecutor } from '../../src/types';
 
 function fake(tag: string): ScriptExecutor & { calls: number } {
@@ -73,5 +73,45 @@ describe('UnavailableExecutor (headless fallback disabled)', () => {
     expect(after.error).toBe('not running');
     proxy.swapNow(fake('persistent'));
     expect((await proxy.executeScript('c')).output).toBe('persistent');
+  });
+});
+
+describe('rearmLazyOnError (CODESYS ended while active, lazy mode)', () => {
+  function launcherFake() {
+    const cbs: Array<(s: string) => void> = [];
+    const l = Object.assign(fake('persistent'), {
+      onStateChange: (cb: (s: string) => void) => { cbs.push(cb); },
+      emit: (s: string) => cbs.forEach((cb) => cb(s)),
+    });
+    return l;
+  }
+
+  it('the next call starts CODESYS again instead of failing on the dead launcher', async () => {
+    const dead = launcherFake();
+    const proxy = new ExecutorProxy(fake('startup'));
+    proxy.swapNow(dead);
+    const fresh = fake('fresh');
+    const starter = vi.fn(() => proxy.swap(fresh, Promise.resolve()));
+    const onRearm = vi.fn();
+    rearmLazyOnError(dead, proxy, () => fake('fallback'), starter, onRearm);
+
+    dead.emit('error');
+    expect(onRearm).toHaveBeenCalledTimes(1);
+    expect(proxy.isLazyPending()).toBe(true);
+    expect((await proxy.executeScript('a')).output).toBe('fresh');
+    expect(starter).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores other states and a launcher that is not the active executor (failed launch)', () => {
+    const l = launcherFake();
+    const proxy = new ExecutorProxy(fake('startup'));
+    const starter = vi.fn();
+    rearmLazyOnError(l, proxy, () => fake('fallback'), starter);
+    l.emit('error');                  // not active: a launch that failed
+    expect(proxy.isLazyPending()).toBe(false);
+    proxy.swapNow(l);
+    l.emit('ready');
+    l.emit('stopping');
+    expect(proxy.isLazyPending()).toBe(false);
   });
 });
