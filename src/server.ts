@@ -2220,6 +2220,9 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
 
       const success = result.success && result.output.includes('SCRIPT_SUCCESS');
       if (!success) {
+        // Path / bounds refused, or the batch read failed: only the reason.
+        const refused = /^READ_ERROR: (.+)$/m.exec(result.output);
+        if (refused) return { content: [{ type: 'text' as const, text: refused[1].trim() }], isError: true };
         return failureResponse(result);
       }
 

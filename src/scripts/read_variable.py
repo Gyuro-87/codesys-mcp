@@ -2,6 +2,11 @@ import sys, scriptengine as script_engine, os, traceback
 
 VARIABLE_PATH = "{VARIABLE_PATH}"
 
+
+class ReadRefused(Exception):
+    """Refused before or by the read; the message is the whole answer."""
+    pass
+
 try:
     print("DEBUG: read_variable script: Variable='%s', Project='%s'" % (VARIABLE_PATH, PROJECT_FILE_PATH))
     primary_project = ensure_project_open(PROJECT_FILE_PATH)
@@ -34,18 +39,21 @@ try:
         scope = cc.CreateGlobalScope() if cc is not None else None
     except Exception as e:
         print("DEBUG: compiler model not available: %s" % e)
-    res = vr_resolve(cc, scope, VARIABLE_PATH)
-    if res is not None:
-        plan = vr_plan(cc, scope, res)
-        if plan is None:
-            var_type = vr_typename(res['type'], scope)
+    try:
+        res = vr_resolve(cc, scope, VARIABLE_PATH)
+        if res is not None:
+            plan = vr_plan(cc, scope, res)
+            if plan is None:
+                var_type = vr_typename(res['type'], scope)
+    except ValueError as e:
+        raise ReadRefused(_to_unicode(str(e)))
 
     if plan is not None:
         paths = [p for p, _t in plan['leaves']]
         try:
             values = list(with_executor(online_app.read_values, tuple(paths)))
         except Exception as e:
-            raise RuntimeError(u"Reading the %d element(s) failed: %s (one bad element fails the whole read and CODESYS does not name it; the project code may differ from the PLC code)." % (len(paths), _to_unicode(str(e))))
+            raise ReadRefused(u"Reading the %d element(s) failed: %s (one bad element fails the whole read and CODESYS does not name it; the project code may differ from the PLC code)." % (len(paths), _to_unicode(str(e))))
         if len(values) != len(paths):
             raise RuntimeError(u"read_values returned %d value(s) for %d element(s)." % (len(values), len(paths)))
         elements = [{u"path": p, u"type": t, u"value": _to_unicode(unicode(v) if not isinstance(v, unicode) else v)}
@@ -93,6 +101,11 @@ try:
 
     print("SCRIPT_SUCCESS: Variable read successfully.")
     sys.exit(0)
+except ReadRefused as e:
+    # Path / bounds check (_var_resolve) or the batch read: nothing partial.
+    print("READ_ERROR: %s" % e.args[0])
+    print("SCRIPT_ERROR: %s" % e.args[0])
+    sys.exit(1)
 except Exception as e:
     detailed_error = traceback.format_exc()
     error_message = "Error reading variable '%s' in project %s: %s\n%s" % (VARIABLE_PATH, PROJECT_FILE_PATH, e, detailed_error)
