@@ -102,3 +102,15 @@ describe('appRefusal', () => {
     expect(appRefusal('SCRIPT_ERROR: other')).toBeNull();
   });
 });
+
+describe('helper lists with _app_select', () => {
+  it('always include _text_utils before it (_to_unicode)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'server.ts'), 'utf8');
+    const lists = src.match(/\[[^\[\]]*'_app_select'[^\[\]]*\]/g) ?? [];
+    expect(lists.length).toBeGreaterThan(5);
+    for (const l of lists) {
+      expect(l, l).toContain("'_text_utils'");
+      expect(l.indexOf("'_text_utils'"), l).toBeLessThan(l.indexOf("'_app_select'"));
+    }
+  });
+});

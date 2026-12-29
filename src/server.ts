@@ -2083,7 +2083,7 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           GATEWAY_NAME: (args.gatewayName || '').trim(),
           NODE_ADDRESS: (args.nodeAddress || '').trim(),
         },
-        ['ensure_project_open', '_app_select', 'ensure_online_connection']
+        ['_text_utils', 'ensure_project_open', '_app_select', 'ensure_online_connection']
       );
       const result = await executor.executeScript(script, 60_000);
       const node = result.output.match(/^Node address: (.+)$/m)?.[1]?.trim();
