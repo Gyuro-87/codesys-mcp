@@ -207,6 +207,12 @@ an array of a structure, `ARRAY[1..300] OF INT`), local Control Win, SP20 P5. On
 | F3 | After a deliberate `shutdown_codesys` the status shows `Last Error: CODESYS process died unexpectedly` | Misleading status |
 | F4 | `/mcp` while an application is logged in: the stop script closes the (saved) project, which asks "This operation will close all connections and logout from all applications" [OK / Cancel] | CODESYS blocked on a modal dialog until answered by hand. Fixed in 0.23.1 (CODESYS stays open while logged in) |
 
+#### Probe E6a (2026-12-29): how to skip the boot application per call
+
+- `ObjectMgr.GetObjectToModify(handle, appGuid)` alone marks the project dirty, and `SetObject(mo, False, None)` (release without commit) leaves it dirty. A modify object that is never released locks the application ("This object is already in use") until the project is closed. Toggling `BootApplicationSettings.CreateBootApplicationOnDownload` per call would therefore leave every download with an unsaved project: rejected.
+- `IOnlineApplication` (internal, `OnlineMgr.GetApplication(guid)`) has `Download(bool bOnlineChange, BootProjectTransferMode transferMode)` (also with `IDownloadInfo` / `maxDownloadSize`); `BootProjectTransferMode` = `UseProjectSetting` (0), `SkipBootProjectTransfer` (1), `ForceBootProjectTransfer` (2). This skips the boot application per call without touching the project. It also has `CreateBootProject()` (no arguments), a candidate for E3.
+- Plan for E6: `createBootApplication: false` downloads through `Download(bOnlineChange, SkipBootProjectTransfer)` inside `with_executor`, after the login without transfer; `true` keeps the current path. Not tried live yet (needs a download).
+
 ### 4.4 Proposals (for review)
 
 | # | Proposal |
