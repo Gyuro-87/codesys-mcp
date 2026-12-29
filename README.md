@@ -240,7 +240,7 @@ So **every gated action needs two calls**, and the user approves the second one 
 
 **Audit log.** Every run is logged in `<project>.online-audit.jsonl` next to the project file (JSON lines: `start` before the action, `done` / `failed` / `refused` after it, joined by `id`; time with offset, target, parameters, before and after values, `trusted`, server version). Passwords are never logged, but **written values are**: keep the file out of version control (`*.online-audit.jsonl` in `.gitignore`). If the `start` line cannot be written, the action is refused. A `start` without an end line (e.g. CODESYS died during a download; the call then fails at once instead of waiting for its timeout) is listed by `get_codesys_status` (files of this server session) and `get_application_state` (the project's file) as an action with unknown outcome: check the PLC. When the same tool later succeeds on the same target, the server appends a `superseded` line with the old id (`supersededBy`: the new one) and the action is no longer listed; for `write_variable` / `force_variable` / `release_force` only if the new action touches every variable of the old one (`release_force` with `all: true` covers every earlier release). Existing lines are never changed.
 
-**Claude Code permission prompt.** Claude Code ignores the `destructiveHint` annotation. `confirm_online_action` therefore carries `_meta["anthropic/requiresUserInteraction"]: true`: Claude Code asks before every call, without a "don't ask again" option, and the prompt shows the summary. **Not in auto mode:** on 2026-12-29 (0.25.0 acceptance R4) Claude Code in auto mode ran `confirm_online_action` twice without a prompt, with no allow rule configured. The gate still holds (preview first, the exact summary, the target and state check, the audit log), but the user does not see the question: do not use auto mode against a real PLC, or start the server with `--online-policy read-only` there. The preview calls themselves change nothing and are not marked, so one action = one question. Start the server with `--no-client-prompt` to drop the marker and use your own rule instead, e.g. in `.claude/settings.json`:
+**Claude Code permission prompt: add an `ask` rule.** Put this in your user settings (`~/.claude/settings.json`; the name after `mcp__` is the server name from `claude mcp list`):
 
 ```json
 {
@@ -250,7 +250,9 @@ So **every gated action needs two calls**, and the user approves the second one 
 }
 ```
 
-(`ask` wins over `allow`; `deny` wins over both.) Reading tools carry `readOnlyHint: true`.
+Measured with Claude Code 2.1.358 (0.25.0 acceptance R4, 2026-12-29): in **auto mode** with this rule, Claude Code asked before `confirm_online_action` and the prompt showed the summary (R4b). Without the rule, in auto mode, it ran `confirm_online_action` three times without a question (R4a), although the tool carries `_meta["anthropic/requiresUserInteraction"]: true` (sent as a Boolean in `tools/list`). The marker is still sent (it drops with `--no-client-prompt`), but do not rely on it alone. `ask` wins over `allow`; `deny` wins over both. The preview calls change nothing and are not covered by the rule, so one action = one question.
+
+In addition: avoid auto mode for sessions that reach a real PLC, and use `--online-policy read-only` where nothing may be changed. The gate itself (preview first, the exact summary, the target and state check right before the action, the audit log) works in every mode; the `ask` rule is what puts the question in front of the user. Claude Code ignores the `destructiveHint` annotation. Reading tools carry `readOnlyHint: true`.
 
 `eval_python` bypasses the gate: it is refused together with `read-only`, and should stay off (`--enable-eval`) on machines that reach real PLCs.
 

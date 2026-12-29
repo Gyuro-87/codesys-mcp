@@ -12,7 +12,7 @@ Diagnostics: read the PLC log after a runtime fault, and reset the application.
 
 ### Notes
 - Acceptance D7 (accented text in the log) and R5 (`reset_application` under `--online-policy read-only`) are covered by unit tests only: the test project has no `CmpLog` library, and the read-only refusal is the one shared by all gated tools.
-- Acceptance R4 (rejecting the confirmation in the client prompt) could not be run: in Claude Code **auto mode** no prompt appeared for `confirm_online_action` (twice, 2026-12-29, no allow rule configured), although the tool carries `anthropic/requiresUserInteraction`. Do not drive a real PLC from auto mode. See [Online safety](README.md#online-safety).
+- **Permission prompt: use an `ask` rule.** Acceptance R4, Claude Code 2.1.358: in auto mode, `confirm_online_action` ran without a question although it carries `anthropic/requiresUserInteraction` (Boolean in `tools/list`, R4a); with `"permissions": { "ask": ["mcp__codesys__confirm_online_action"] }` in `~/.claude/settings.json` auto mode asked (R4b). The README now recommends the `ask` rule first; it said before that the marker alone prompts "also in auto mode". See [Online safety](README.md#online-safety).
 
 ## 0.24.0 — 2026-12-29
 

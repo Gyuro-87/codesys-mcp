@@ -249,7 +249,7 @@ preview text for both modes, refusal under `read-only`.
 | R1 | Pass: preview, confirmation, exception cleared, runs after `start` |
 | R2 | Pass: `diCounter` 0, `xFault` FALSE, `diRetain` 111, `diPersistent` 222 |
 | R3 | Pass: `diRetain` 0, `diPersistent` 222; audit `start` / `done` |
-| R4 | Not run: in Claude Code auto mode no prompt appeared for `confirm_online_action` (twice, no allow rule); the reset ran. Documented in README and CLAUDE.md pitfall 39 |
+| R4 | Claude Code 2.1.358, `client prompt on confirm_online_action: on`, `tools/list` carries `_meta["anthropic/requiresUserInteraction"]: true` (Boolean). R4a, auto mode without a rule: no prompt (three runs: two cold resets, one write `xFault` FALSE -> FALSE). R4b, `permissions.ask: ["mcp__codesys__confirm_online_action"]` in the user settings, new session, auto mode: the prompt appeared before the write. So the rejection itself was not run; the `ask` rule is the recommendation (README, CLAUDE.md pitfall 39) |
 | R5 | Unit test only: `reset_application` goes through `runGated`, which refuses under `read-only` like every gated tool (live-tested in 0.21.0) |
 | R6 | Pass: "Refused: the application is halted on a breakpoint ... Nothing was changed." |
 | R7 | Schema: `mode` is `z.enum(['warm', 'cold'])` (unit test) |
