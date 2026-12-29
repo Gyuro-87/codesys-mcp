@@ -35,6 +35,20 @@ export interface PreviewData {
   // create_boot_application
   codeSource?: string;
   codeSame?: boolean | null;
+  // reset_application (stateNow, forcesRemoved above)
+  resetMode?: string;
+  exceptionActive?: boolean | null;
+}
+
+/** Effect of a reset on the variables (dev/SPEC_DIAGNOSTICS.md 5.2, probe P6). */
+export function resetEffect(mode: string | undefined): string {
+  return mode === 'cold'
+    ? 'normal variables re-initialised, RETAIN LOST, PERSISTENT kept'
+    : 'normal variables re-initialised, RETAIN and PERSISTENT kept';
+}
+
+function forcesText(fr: string[] | null | undefined): string {
+  return fr === null || fr === undefined ? 'unknown' : fr.length ? fr.join(', ') : 'none';
 }
 
 function sim(v: GateTarget[string]): string {
@@ -84,6 +98,12 @@ export function actionLines(tool: string, p: PreviewData, sessionForced: Set<str
       lines.push(`${pad}forces removed by the download: ${fr === null || fr === undefined ? 'unknown (not logged in)' : fr.length ? fr.join(', ') : 'none'}`);
       break;
     }
+    case 'reset_application':
+      lines.push(`${pad}${p.resetMode ?? '?'} reset: ${resetEffect(p.resetMode)}`);
+      lines.push(`${pad}the application is stopped (state ${p.stateNow ?? '?'} -> stop) and is not started again: use start_stop_application`);
+      if (p.exceptionActive) lines.push(`${pad}the exception of the application is cleared`);
+      lines.push(`${pad}forces removed by the reset (all of them): ${forcesText(p.forcesRemoved)}`);
+      break;
     case 'create_boot_application':
       lines.push(`${pad}saves ${p.codeSource ?? 'the PLC code'} as the boot application`);
       lines.push(`${pad}this is the code the PLC starts after a restart or power cycle; the running application is not stopped`);
@@ -145,6 +165,10 @@ export function summaryLine(tool: string, info: GateInfo, p: PreviewData): strin
         `forces removed: ${fr === null || fr === undefined ? 'unknown' : fr.length ? fr.join(', ') : 'none'}`;
       break;
     }
+    case 'reset_application':
+      what = `${p.resetMode ?? '?'} reset of application "${t.application ?? '?'}" ${p.stateNow ?? '?'} -> stop, ` +
+        `${resetEffect(p.resetMode)}, forces removed: ${forcesText(p.forcesRemoved)}`;
+      break;
     case 'create_boot_application':
       what = `create boot application of "${t.application ?? '?'}" from ${p.codeSource ?? 'the PLC code'}: ` +
         'this is what starts after a PLC restart';

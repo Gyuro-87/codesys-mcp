@@ -50,6 +50,7 @@ import {
 import { Gate, formatTrustedTarget } from './online/gate';
 import { AuditLog, auditPathFor, unfinishedActions } from './online/audit';
 import { GateInfo, PreviewData, formatPreview, formatTarget, summaryLine } from './gate-preview';
+import { DEFAULT_LIMIT, DEFAULT_MIN_SEVERITY, LogQuery, RawLog, SEVERITIES, exceptionLine, filterLog, formatLog, resetFinish } from './device-log';
 import { COLLECT_HELPERS, Collected, collectParams, formatExport, fromCollected } from './mirror';
 import { RawMirror } from './mirror/format';
 import { loadSnapshot, writeSnapshot } from './mirror/writer';
@@ -2200,6 +2201,8 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
         `State: ${stateMatch ? stateMatch[1].trim() : 'Unknown'}`,
         `Logged In: ${loggedInMatch ? loggedInMatch[1].trim() : 'Unknown'}`,
       ];
+      const exception = result.output.match(/^Exception Active: (yes|no)$/m)?.[1];
+      if (exception) lines.push(exceptionLine(exception === 'yes'));
       const forced = forcedFromOutput(result.output, 'Forced variables');
       if (forced) lines.push(`Forced variables: ${forced.length}${forced.length ? ` (${forced.join(', ')})` : ''}`);
       const open = unfinishedNote([auditPathFor(escaped)]);
@@ -2637,6 +2640,65 @@ export async function startMcpServer(config: ServerConfig): Promise<void> {
           return { text: `Boot application ${boot}. It starts after a restart of the PLC. Application state: ${after}.`, isError: false, after: { bootApplication: boot, state: after } };
         },
       });
+    }
+  );
+
+  gatedTool(
+    'reset_application',
+    'Reset the application (warm or cold). Stops it and re-initialises variables. Needs confirmation.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
+      mode: z.enum(['warm', 'cold']).describe(
+        "warm: RETAIN and PERSISTENT kept. cold: RETAIN lost, PERSISTENT kept. Both re-initialise the other variables, " +
+        "remove every force and leave the application stopped (start it with start_stop_application)."
+      ),
+    },
+    async (args: { projectFilePath: string; applicationName?: string; mode: 'warm' | 'cold' }) => {
+      const escaped = resolvePath(args.projectFilePath, workspaceDir);
+      return runGated({
+        tool: 'reset_application', projectFilePath: args.projectFilePath,
+        params: { projectFilePath: escaped, ...(appName(args) ? { applicationName: appName(args) } : {}), mode: args.mode },
+        run: (gateB64) => executor.executeScript(scriptManager.prepareScriptWithHelpers(
+          'reset_application',
+          { PROJECT_FILE_PATH: escaped, APPLICATION_NAME: appName(args), RESET_MODE: args.mode, GATE_B64: gateB64 },
+          GATED_HELPERS
+        )),
+        finish: (result) => {
+          if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) return { text: failureText(result), isError: true };
+          return resetFinish(args.mode, result.output);
+        },
+      });
+    }
+  );
+
+  s.tool(
+    'read_device_log',
+    'Read PLC log entries (newest first), filtered by severity, component or text. Read-only. Connect first.',
+    {
+      projectFilePath: z.string().describe("Path to the project file."),
+      applicationName: zApplicationName,
+      logger: z.string().min(1).optional().describe("Logger name (default: PlcLog, the runtime log). An unknown name returns the available names."),
+      limit: z.number().int().min(1).max(200).optional().describe(`Maximum entries returned after filtering (default ${DEFAULT_LIMIT}).`),
+      minSeverity: z.enum(SEVERITIES).optional().describe(`Lowest severity returned (default ${DEFAULT_MIN_SEVERITY}).`),
+      component: z.string().optional().describe("Case-insensitive substring of the component name, e.g. 'CmpApp'."),
+      contains: z.string().optional().describe("Case-insensitive substring of the entry text."),
+    },
+    { readOnlyHint: true },
+    async (args: { projectFilePath: string; applicationName?: string; logger?: string } & LogQuery) => {
+      const escaped = resolvePath(args.projectFilePath, workspaceDir);
+      const result = await executor.executeScript(scriptManager.prepareScriptWithHelpers(
+        'read_device_log',
+        { PROJECT_FILE_PATH: escaped, APPLICATION_NAME: appName(args), LOGGER_NAME: args.logger?.trim() ?? '' },
+        GATED_HELPERS
+      ));
+      if (!(result.success && result.output.includes('SCRIPT_SUCCESS'))) {
+        const refused = /^LOG_ERROR: (.+)$/m.exec(result.output);
+        return textResponse(refused ? refused[1].trim() : failureText(result), true);
+      }
+      const parsed = parseResultJson<RawLog>(result.output);
+      if (!parsed.ok) return unreadableResponse(parsed.error, false);
+      return textResponse(formatLog(filterLog(parsed.data, args), args), false);
     }
   );
 

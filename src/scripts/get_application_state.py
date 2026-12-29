@@ -27,9 +27,18 @@ try:
         except Exception:
             pass
 
+    # operation_state is a flag field; 32 = exception (0.25.0, probe P4).
+    exception_active = "unknown"
+    if is_logged_in == "True" and hasattr(online_app, 'operation_state'):
+        try:
+            exception_active = "yes" if int(with_executor(lambda: online_app.operation_state)) & 32 else "no"
+        except Exception:
+            pass
+
     print("Application: %s" % app_name)
     print("State: %s" % state)
     print("Logged In: %s" % is_logged_in)
+    print("Exception Active: %s" % exception_active)
     # Never logs in; only when the session is logged in already.
     ov_print_forced("Forced variables", ov_forced_if_logged_in(online_app))
     print("SCRIPT_SUCCESS: Application state retrieved.")
